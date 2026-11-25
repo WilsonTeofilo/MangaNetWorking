@@ -1,8 +1,8 @@
 import { useState, useMemo, useEffect } from 'react';
-import { Work, Chapter, Creator } from '../../types';
+import { Work, Chapter, Creator, VolumeSummary } from '../../types';
 import { workApi, AuthorSummaryDto } from '../../api/workApi';
 import { userApi, ReadingProgressDto } from '../../api/authApi';
-import { mapChapterSummary } from '../../utils/apiMappers';
+import { mapChapterSummary, mapVolumeSummary } from '../../utils/apiMappers';
 import { useAuth } from '../../context/AuthContext';
 import { useModals } from '../../context/ModalContext';
 import { isChapterEarlyAccess } from '../../utils/discoveryAlgorithm';
@@ -62,12 +62,14 @@ export function useWorkDetailData({
   };
 
   const [realChapters, setRealChapters] = useState<Chapter[] | null>(null);
+  const [realVolumes, setRealVolumes] = useState<VolumeSummary[] | null>(null);
   const [chaptersError, setChaptersError] = useState(false);
   const [apiAuthor, setApiAuthor] = useState<AuthorSummaryDto | null>(null);
 
   useEffect(() => {
     let active = true;
     setRealChapters(null);
+    setRealVolumes(null);
     setChaptersError(false);
     setApiAuthor(null);
 
@@ -77,6 +79,11 @@ export function useWorkDetailData({
         if (!active) return;
         setApiAuthor(dto.author ?? null);
         setRealChapters((dto.chapters ?? []).map((c) => mapChapterSummary(c, dto.id)));
+        setRealVolumes(
+          Array.isArray(dto.volumes) && dto.volumes.length > 0
+            ? dto.volumes.map((v) => mapVolumeSummary(v, dto.id))
+            : []
+        );
         setWorkLikes(Number(dto.totalLikes ?? 0));
         setFavoritesCount(Number(dto.totalFavorites ?? 0));
       })
@@ -84,6 +91,7 @@ export function useWorkDetailData({
         if (!active) return;
         setChaptersError(true);
         setRealChapters([]);
+        setRealVolumes([]);
       });
 
     return () => {
@@ -138,6 +146,38 @@ export function useWorkDetailData({
     return sorted;
   }, [realChapters, sortOrder]);
 
+  const volumes = useMemo<VolumeSummary[]>(() => {
+    if (realVolumes && realVolumes.length > 0) {
+      const sortedVols = [...realVolumes].map((vol) => ({
+        ...vol,
+        chapters: [...vol.chapters].sort((a, b) =>
+          sortOrder === 'asc' ? a.number - b.number : b.number - a.number
+        ),
+      }));
+      sortedVols.sort((a, b) =>
+        sortOrder === 'asc' ? a.volumeNumber - b.volumeNumber : b.volumeNumber - a.volumeNumber
+      );
+      return sortedVols;
+    }
+
+    if (chapters.length > 0) {
+      return [
+        {
+          id: 'volume-1-fallback',
+          volumeNumber: 1,
+          title: 'Volume 1',
+          coverUrl: work.coverUrl || undefined,
+          status: work.status === 'completed' ? 'COMPLETED' : 'IN_PROGRESS',
+          illustrationCount: 0,
+          maxIllustrations: 0,
+          chapters,
+        },
+      ];
+    }
+
+    return [];
+  }, [realVolumes, chapters, sortOrder, work.coverUrl, work.status]);
+
   const firstChapter = chapters[0];
 
   useEffect(() => {
@@ -183,6 +223,7 @@ export function useWorkDetailData({
   return {
     creator,
     chapters,
+    volumes,
     firstChapter,
     chaptersError,
     sortOrder,

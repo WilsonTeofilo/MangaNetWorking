@@ -27,6 +27,7 @@ export function WorkDetailPage({
   const {
     creator,
     chapters,
+    volumes,
     firstChapter,
     chaptersError,
     sortOrder,
@@ -92,6 +93,9 @@ export function WorkDetailPage({
         <WorkChapterList
           work={work}
           chapters={chapters}
+          volumes={volumes}
+          resumeChapter={resumeChapter}
+          chapterFinished={chapterFinished}
           chaptersError={chaptersError}
           sortOrder={sortOrder}
           onToggleSortOrder={() => setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc')}

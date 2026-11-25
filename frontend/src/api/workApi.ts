@@ -1,4 +1,5 @@
 import { request } from './client';
+import { ChapterType, VolumeStatus } from '../types';
 
 export interface CreateWorkPayload {
   title: string;
@@ -20,7 +21,7 @@ export interface CreateChapterPayload {
   format?: 'IMAGE_PAGES' | 'PROSE';
   content?: string;
   blocksJson?: string;
-  chapterType?: 'REGULAR' | 'PROLOGUE' | 'SPECIAL';
+  chapterType?: ChapterType;
 }
 
 /** Resumo de uma obra na lista "Minhas obras" (espelha `CreatorWorkSummaryResponseDto`). */
@@ -83,6 +84,19 @@ export interface ChapterSummaryDto {
   views: number;
   likes: number;
   format?: 'IMAGE_PAGES' | 'PROSE';
+  chapterType?: ChapterType | null;
+  volumeId?: string | null;
+}
+
+export interface VolumeSummaryDto {
+  id: string;
+  volumeNumber: number;
+  title: string;
+  coverUrl?: string | null;
+  status: VolumeStatus;
+  illustrationCount: number;
+  maxIllustrations: number;
+  chapters: ChapterSummaryDto[];
 }
 
 export interface AuthorSummaryDto {
@@ -112,6 +126,7 @@ export interface WorkDetailsDto {
   totalFavorites: number;
   author?: AuthorSummaryDto | null;
   chapters: ChapterSummaryDto[];
+  volumes?: VolumeSummaryDto[];
 }
 
 /** `GET /api/works/{slug}/chapters/{chapterNumber}` */
@@ -125,7 +140,9 @@ export interface ChapterReadDto {
   format: 'IMAGE_PAGES' | 'PROSE';
   content?: string | null;
   blocksJson?: string | null;
-  chapterType?: 'REGULAR' | 'PROLOGUE' | 'SPECIAL' | null;
+  chapterType?: ChapterType | null;
+  authorNoteTop?: string | null;
+  authorNoteBottom?: string | null;
   likes: number;
   likedByMe?: boolean;
   authorHandle: string;
@@ -349,7 +366,7 @@ export const workApi = {
     content?: string;
     blocksJson?: string;
     format?: 'IMAGE_PAGES' | 'PROSE';
-    chapterType?: 'REGULAR' | 'PROLOGUE' | 'SPECIAL';
+    chapterType?: ChapterType;
     publicReleaseAt?: string;
   }) {
     return request(`/works/${encodeURIComponent(workId)}/chapters/${chapterNumber}`, {

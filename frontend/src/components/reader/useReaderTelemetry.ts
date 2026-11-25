@@ -106,54 +106,44 @@ export function useReaderTelemetry({
     const handleScroll = () => {
       if (chapterFinished) return;
 
-      const textBlocks = proseBlocks.filter((b) => b.type === 'text');
-      if (textBlocks.length === 0) return;
+      const article = document.querySelector('[data-prose-article="true"]');
+      if (!article) return;
 
-      const blockElements = document.querySelectorAll('[data-prose-block]');
-      if (blockElements.length === 0) return;
+      const rect = article.getBoundingClientRect();
+      const articleTop = window.scrollY + rect.top;
+      const articleBottom = articleTop + rect.height;
+      const maxScrollForArticle = Math.max(0, articleBottom - window.innerHeight);
 
-      const viewportHeight = window.innerHeight;
-      let firstVisibleIndex = -1;
+      let progress = 0;
+      if (maxScrollForArticle <= articleTop) {
+        progress = window.scrollY > 20 && rect.bottom <= window.innerHeight + 40 ? 100 : 0;
+      } else {
+        const current = Math.max(0, window.scrollY - articleTop);
+        const span = Math.max(1, maxScrollForArticle - articleTop);
+        progress = Math.min(100, Math.max(0, Math.round((current / span) * 100)));
+      }
 
-      blockElements.forEach((el, idx) => {
-        const rect = el.getBoundingClientRect();
-        const isVisible = rect.top < viewportHeight && rect.bottom > 0;
-        if (isVisible && firstVisibleIndex === -1) {
-          firstVisibleIndex = idx;
-        }
-      });
+      const topBar = document.getElementById('prose-progress-bar-top');
+      if (topBar) topBar.style.width = `${progress}%`;
 
-      if (firstVisibleIndex !== -1) {
-        const progress = Math.round(
-          (firstVisibleIndex / Math.max(1, blockElements.length - 1)) * 100
-        );
-
-        const topBar = document.getElementById('prose-progress-bar-top');
-        const bottomBar = document.getElementById('prose-progress-bar');
-        if (topBar) topBar.style.width = `${progress}%`;
-        if (bottomBar) bottomBar.style.width = `${progress}%`;
-
-        for (const checkpoint of PROSE_CHECKPOINTS) {
-          if (progress >= checkpoint && !checkpointsSentRef.current.has(checkpoint)) {
-            checkpointsSentRef.current.add(checkpoint);
-            userApi
-              .trackReadingProgress({
-                workId,
-                chapterId,
-                page: Math.max(1, progress),
-                totalPages: 100,
-              })
-              .catch(() => {});
-
-            if (checkpoint === 100) {
-              onFinishChapter();
-            }
+      for (const checkpoint of PROSE_CHECKPOINTS) {
+        if (progress >= checkpoint && !checkpointsSentRef.current.has(checkpoint)) {
+          if (checkpoint === 100 && window.scrollY <= 20) {
+            continue;
           }
-        }
+          checkpointsSentRef.current.add(checkpoint);
+          userApi
+            .trackReadingProgress({
+              workId,
+              chapterId,
+              page: Math.max(1, progress),
+              totalPages: 100,
+            })
+            .catch(() => {});
 
-        if (progress >= 100 && !checkpointsSentRef.current.has(100)) {
-          checkpointsSentRef.current.add(100);
-          onFinishChapter();
+          if (checkpoint === 100) {
+            onFinishChapter();
+          }
         }
       }
     };

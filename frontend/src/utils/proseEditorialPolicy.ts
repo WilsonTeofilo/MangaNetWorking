@@ -8,7 +8,8 @@ export const PROSE_EDITORIAL_POLICY = {
   specialMinimum: 300,
 } as const;
 
-export type ChapterType = 'REGULAR' | 'PROLOGUE' | 'SPECIAL';
+import type { ChapterType } from '../types';
+export type { ChapterType };
 
 export interface ProseBlockText {
   type: 'text';

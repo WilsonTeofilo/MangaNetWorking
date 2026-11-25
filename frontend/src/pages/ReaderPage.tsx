@@ -1,4 +1,5 @@
-﻿import { Work, Chapter } from '../types';
+﻿import { useEffect } from 'react';
+import { Work, Chapter } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { useModals } from '../context/ModalContext';
 import { AdOverlay } from '../components/ads/AdOverlay';
@@ -11,6 +12,7 @@ import { ReaderHeader } from '../components/reader/ReaderHeader';
 import { ReaderProgressBar } from '../components/reader/ReaderProgressBar';
 import { ReaderNavigationFooter } from '../components/reader/ReaderNavigationFooter';
 import { ReaderEarlyAccessLock } from '../components/reader/ReaderEarlyAccessLock';
+import { PROSE_THEME_STYLES } from '../components/reader/readerTypes';
 
 interface ReaderPageProps {
   work: Work;
@@ -54,35 +56,86 @@ export function ReaderPage({
     onFinishChapter: state.finishChapter,
   });
 
+  // Atalhos de teclado ← / → entre capítulos para prosa (cruzando volumes)
+  useEffect(() => {
+    if (state.chapterFormat !== 'PROSE') return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (state.adSlot !== null) return;
+
+      const target = e.target as HTMLElement | null;
+      if (target) {
+        const tag = target.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable) {
+          return;
+        }
+      }
+
+      if (document.querySelector('[data-prose-lightbox="true"]')) {
+        return;
+      }
+
+      if (e.key === 'ArrowLeft' && state.prevChapterNumber !== null) {
+        e.preventDefault();
+        onNavigateChapter(state.prevChapterNumber);
+      } else if (e.key === 'ArrowRight' && state.nextChapterNumber !== null) {
+        e.preventDefault();
+        onNavigateChapter(state.nextChapterNumber);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [
+    state.chapterFormat,
+    state.adSlot,
+    state.prevChapterNumber,
+    state.nextChapterNumber,
+    onNavigateChapter,
+  ]);
+
   const isFavorited = user.favorites.includes(work.id);
+  const prosePalette =
+    state.chapterFormat === 'PROSE'
+      ? PROSE_THEME_STYLES[state.proseSettings.theme] ?? PROSE_THEME_STYLES.dark
+      : null;
 
   return (
-    <div className="min-h-screen bg-[var(--mn-ink)] text-[var(--mn-paper)] flex flex-col select-none font-body">
-      {/* 1. Header do Reader */}
-      <ReaderHeader
-        work={work}
-        chapter={chapter}
-        chapterFormat={state.chapterFormat}
-        currentPage={state.currentPage}
-        totalPages={state.totalPages}
-        readingMode={state.readingMode}
-        proseSettings={state.proseSettings}
-        supportEnabled={state.supportEnabled}
-        onBack={onBack}
-        onUpdateProseSettings={state.updateProseSettings}
-        onChangeReadingMode={state.changeReadingMode}
-        onOpenDonate={openDonate}
-        onOpenReport={openReport}
-      />
+    <div
+      style={
+        prosePalette
+          ? { backgroundColor: prosePalette.pageBg, color: prosePalette.text }
+          : undefined
+      }
+      className="min-h-screen bg-[var(--mn-ink)] text-[var(--mn-paper)] flex flex-col select-none font-body transition-colors duration-200"
+    >
+      {/* 1. Header + Barra de Progresso agrupados em um único sticky para evitar recorte */}
+      <div className="sticky top-0 z-40">
+        <ReaderHeader
+          work={work}
+          chapter={chapter}
+          chapterFormat={state.chapterFormat}
+          currentPage={state.currentPage}
+          totalPages={state.totalPages}
+          readingMode={state.readingMode}
+          proseSettings={state.proseSettings}
+          supportEnabled={state.supportEnabled}
+          onBack={onBack}
+          onUpdateProseSettings={state.updateProseSettings}
+          onChangeReadingMode={state.changeReadingMode}
+          onOpenDonate={openDonate}
+          onOpenReport={openReport}
+        />
 
-      {/* 2. Barra de Progresso Fina no Topo */}
-      <ReaderProgressBar
-        chapterFormat={state.chapterFormat}
-        currentPage={state.currentPage}
-        totalPages={state.totalPages}
-      />
+        <ReaderProgressBar
+          chapterFormat={state.chapterFormat}
+          currentPage={state.currentPage}
+          totalPages={state.totalPages}
+        />
+      </div>
 
-      {/* 3. Área Principal do Leitor */}
+      {/* 2. Área Principal do Leitor */}
       <main className="flex-1 max-w-[800px] mx-auto w-full py-4 px-2 flex flex-col items-center">
         {state.earlyAccessLocked ? (
           <ReaderEarlyAccessLock authorName={work.authorName} onBack={onBack} />
@@ -90,8 +143,12 @@ export function ReaderPage({
           <ProseReaderView
             chapterNumber={chapter.number}
             totalChapters={work.totalChapters || chapter.number}
+            hasNextChapter={state.hasNextChapter}
+            nextChapterNumber={state.nextChapterNumber}
             proseBlocks={state.proseBlocks}
             proseContent={state.proseContent}
+            authorNoteTop={state.authorNoteTop}
+            authorNoteBottom={state.authorNoteBottom}
             proseSettings={state.proseSettings}
             chapterFinished={state.chapterFinished}
             chapterLiked={state.chapterLiked}
@@ -151,16 +208,20 @@ export function ReaderPage({
         </div>
       </main>
 
-      {/* 4. Footer com Favoritar e Navegação */}
+      {/* 3. Footer com Favoritar e Navegação */}
       <ReaderNavigationFooter
         work={work}
         chapter={chapter}
         isFavorited={isFavorited}
+        hasPrevChapter={state.hasPrevChapter}
+        prevChapterNumber={state.prevChapterNumber}
+        hasNextChapter={state.hasNextChapter}
+        nextChapterNumber={state.nextChapterNumber}
         onToggleFavorite={() => toggleFavorite(work.id)}
         onNavigateChapter={onNavigateChapter}
       />
 
-      {/* 5. Anúncio em Overlay */}
+      {/* 4. Anúncio em Overlay */}
       <AdOverlay
         open={state.adSlot !== null}
         slot={state.adSlot ?? 'start'}

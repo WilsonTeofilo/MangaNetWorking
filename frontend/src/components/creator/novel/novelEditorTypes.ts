@@ -11,6 +11,10 @@ export const CHAPTER_TYPE_LABEL: Record<ChapterType, string> = {
   REGULAR: 'Capítulo regular',
   PROLOGUE: 'Prólogo (capítulo 0)',
   SPECIAL: 'Conteúdo especial',
+  FRONTISPIECE: 'Abertura ilustrada',
+  INTERLUDE: 'Interlúdio',
+  EPILOGUE: 'Epílogo',
+  AFTERWORD: 'Posfácio',
 };
 
 export interface ChapterDraft {

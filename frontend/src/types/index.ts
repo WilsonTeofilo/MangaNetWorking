@@ -10,6 +10,17 @@ export type Genre =
   | 'Drama'
   | 'Comédia';
 
+export type ChapterType =
+  | 'REGULAR'
+  | 'PROLOGUE'
+  | 'SPECIAL'
+  | 'FRONTISPIECE'
+  | 'INTERLUDE'
+  | 'EPILOGUE'
+  | 'AFTERWORD';
+
+export type VolumeStatus = 'IN_PROGRESS' | 'COMPLETED';
+
 export interface Chapter {
   id: string;
   workId: string;
@@ -27,8 +38,23 @@ export interface Chapter {
   likedByMe?: boolean;
   commentsCount: number;
   format?: 'IMAGE_PAGES' | 'PROSE';
+  chapterType?: ChapterType;
+  volumeId?: string;
   content?: string;
   blocksJson?: string;
+  authorNoteTop?: string;
+  authorNoteBottom?: string;
+}
+
+export interface VolumeSummary {
+  id: string;
+  volumeNumber: number;
+  title: string;
+  coverUrl?: string;
+  status: VolumeStatus;
+  illustrationCount: number;
+  maxIllustrations: number;
+  chapters: Chapter[];
 }
 
 export interface CreatorMission {
@@ -87,6 +113,7 @@ export interface Work {
   rating: number;
   updatedAt: string; // ISO
   chapters?: Chapter[];
+  volumes?: VolumeSummary[];
   // Algorithmic computed properties
   discoveryScore?: number;
   trendingScore?: number;

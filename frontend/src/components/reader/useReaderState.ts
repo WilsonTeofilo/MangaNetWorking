@@ -9,11 +9,13 @@ import {
   DEFAULT_PROSE_SETTINGS,
   ProseBlock,
   ProseSettings,
+  ProseTheme,
   ReadingMode,
 } from './readerTypes';
 import { AdSlot } from '../ads/AdOverlay';
 
 const AD_EVERY_PAGES = 30;
+const VALID_PROSE_THEMES: ProseTheme[] = ['dark', 'sepia', 'light', 'amoled'];
 
 interface UseReaderStateProps {
   work: Work;
@@ -42,6 +44,20 @@ export function useReaderState({
     chapter.format === 'PROSE' ? chapter.content ?? null : null
   );
   const [proseBlocks, setProseBlocks] = useState<ProseBlock[]>([]);
+  const [authorNoteTop, setAuthorNoteTop] = useState<string | null>(chapter.authorNoteTop ?? null);
+  const [authorNoteBottom, setAuthorNoteBottom] = useState<string | null>(chapter.authorNoteBottom ?? null);
+  const [orderedChapterNumbers, setOrderedChapterNumbers] = useState<number[]>(() => {
+    if (work.volumes && work.volumes.length > 0) {
+      const sortedVols = [...work.volumes].sort((a, b) => a.volumeNumber - b.volumeNumber);
+      return sortedVols.flatMap((v) =>
+        [...v.chapters].sort((a, b) => a.number - b.number).map((c) => c.number)
+      );
+    }
+    if (work.chapters && work.chapters.length > 0) {
+      return [...work.chapters].sort((a, b) => a.number - b.number).map((c) => c.number);
+    }
+    return [];
+  });
   const [earlyAccessLocked, setEarlyAccessLocked] = useState(false);
   const [chapterLikes, setChapterLikes] = useState(Number(chapter.likes ?? 0));
   const [chapterLiked, setChapterLiked] = useState(Boolean(chapter.likedByMe));
@@ -63,11 +79,13 @@ export function useReaderState({
       const raw = window.localStorage.getItem('mn-prose-settings');
       if (raw) {
         const parsed = JSON.parse(raw);
+        const rawTheme = parsed.theme as ProseTheme;
         return {
           fontSize: Number(parsed.fontSize) || DEFAULT_PROSE_SETTINGS.fontSize,
           lineHeight: Number(parsed.lineHeight) || DEFAULT_PROSE_SETTINGS.lineHeight,
           maxWidth: Number(parsed.maxWidth) || DEFAULT_PROSE_SETTINGS.maxWidth,
           serif: parsed.serif !== false,
+          theme: VALID_PROSE_THEMES.includes(rawTheme) ? rawTheme : DEFAULT_PROSE_SETTINGS.theme,
         };
       }
     } catch {}
@@ -148,6 +166,8 @@ export function useReaderState({
     setChapterFormat(chapter.format ?? 'IMAGE_PAGES');
     setProseContent(chapter.format === 'PROSE' ? chapter.content ?? null : null);
     setProseBlocks([]);
+    setAuthorNoteTop(chapter.authorNoteTop ?? null);
+    setAuthorNoteBottom(chapter.authorNoteBottom ?? null);
     setCurrentPage(initialPage && initialPage > 1 ? initialPage : 1);
     setChapterFinished(false);
     setCumulativePages(0);
@@ -180,6 +200,8 @@ export function useReaderState({
         if (resp.format === 'PROSE') {
           setChapterFormat('PROSE');
           setProseContent(resp.content ?? '');
+          setAuthorNoteTop(resp.authorNoteTop ?? null);
+          setAuthorNoteBottom(resp.authorNoteBottom ?? null);
           if (resp.blocksJson) {
             try {
               const blocksDto = JSON.parse(resp.blocksJson);
@@ -269,6 +291,53 @@ export function useReaderState({
     }
   }, [currentPage, cumulativePages, chapterFormat]);
 
+  // Carrega ordem de capítulos entre volumes caso work não tenha vindo com volumes/chapters
+  useEffect(() => {
+    if (orderedChapterNumbers.length > 0) return;
+    let active = true;
+    workApi
+      .getWorkBySlug(work.slug)
+      .then((dto) => {
+        if (!active) return;
+        if (Array.isArray(dto.volumes) && dto.volumes.length > 0) {
+          const sortedVols = [...dto.volumes].sort((a, b) => a.volumeNumber - b.volumeNumber);
+          setOrderedChapterNumbers(
+            sortedVols.flatMap((v) =>
+              [...(v.chapters ?? [])]
+                .sort((a, b) => a.chapterNumber - b.chapterNumber)
+                .map((c) => c.chapterNumber)
+            )
+          );
+        } else if (Array.isArray(dto.chapters) && dto.chapters.length > 0) {
+          setOrderedChapterNumbers(
+            [...dto.chapters]
+              .sort((a, b) => a.chapterNumber - b.chapterNumber)
+              .map((c) => c.chapterNumber)
+          );
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [work.slug, orderedChapterNumbers.length]);
+
+  const currentIdxInOrder = orderedChapterNumbers.indexOf(chapter.number);
+  const prevChapterNumber =
+    currentIdxInOrder > 0
+      ? orderedChapterNumbers[currentIdxInOrder - 1]
+      : orderedChapterNumbers.length === 0 && chapter.number > 1
+      ? chapter.number - 1
+      : null;
+  const nextChapterNumber =
+    currentIdxInOrder >= 0 && currentIdxInOrder < orderedChapterNumbers.length - 1
+      ? orderedChapterNumbers[currentIdxInOrder + 1]
+      : orderedChapterNumbers.length === 0 && chapter.number < (work.totalChapters || 10)
+      ? chapter.number + 1
+      : null;
+  const hasPrevChapter = prevChapterNumber !== null;
+  const hasNextChapter = nextChapterNumber !== null;
+
   const totalPages = pages.length || chapter.pages?.length || 24;
 
   return {
@@ -282,6 +351,12 @@ export function useReaderState({
     chapterFormat,
     proseContent,
     proseBlocks,
+    authorNoteTop,
+    authorNoteBottom,
+    prevChapterNumber,
+    nextChapterNumber,
+    hasPrevChapter,
+    hasNextChapter,
     earlyAccessLocked,
     chapterLikes,
     chapterLiked,

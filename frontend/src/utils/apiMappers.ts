@@ -1,5 +1,5 @@
-import { Work, Chapter } from '../types';
-import { FeedWorkDto, WorkDetailsDto, ChapterSummaryDto, CatalogWorkDto, CatalogReleaseDto } from '../api/workApi';
+import { Work, Chapter, VolumeSummary } from '../types';
+import { FeedWorkDto, WorkDetailsDto, ChapterSummaryDto, VolumeSummaryDto, CatalogWorkDto, CatalogReleaseDto } from '../api/workApi';
 
 const VALID_GENRES = [
   'Ação',
@@ -193,6 +193,24 @@ export function mapChapterSummary(dto: ChapterSummaryDto, workId: string): Chapt
     likes: dto.likes ?? 0,
     commentsCount: 0,
     format: dto.format ?? 'IMAGE_PAGES',
+    chapterType: dto.chapterType ?? 'REGULAR',
+    volumeId: dto.volumeId ?? undefined,
+  };
+}
+
+/** Mapeia um resumo de volume (`VolumeSummaryDto`) para `VolumeSummary`. */
+export function mapVolumeSummary(dto: VolumeSummaryDto, workId: string): VolumeSummary {
+  return {
+    id: dto.id,
+    volumeNumber: dto.volumeNumber,
+    title: dto.title,
+    coverUrl: dto.coverUrl ?? undefined,
+    status: dto.status ?? 'IN_PROGRESS',
+    illustrationCount: dto.illustrationCount ?? 0,
+    maxIllustrations: dto.maxIllustrations ?? 0,
+    chapters: Array.isArray(dto.chapters)
+      ? dto.chapters.map((c) => mapChapterSummary(c, workId))
+      : [],
   };
 }
 
@@ -200,6 +218,9 @@ export function mapChapterSummary(dto: ChapterSummaryDto, workId: string): Chapt
 export function mapWorkDetailsToWork(dto: WorkDetailsDto): Work {
   const chapters = Array.isArray(dto.chapters)
     ? dto.chapters.map((c) => mapChapterSummary(c, dto.id))
+    : [];
+  const volumes = Array.isArray(dto.volumes)
+    ? dto.volumes.map((v) => mapVolumeSummary(v, dto.id))
     : [];
 
   return {
@@ -223,5 +244,6 @@ export function mapWorkDetailsToWork(dto: WorkDetailsDto): Work {
     rating: 0,
     updatedAt: '',
     chapters,
+    volumes,
   };
 }

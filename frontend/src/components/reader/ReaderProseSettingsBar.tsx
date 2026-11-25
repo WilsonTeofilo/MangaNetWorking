@@ -1,6 +1,8 @@
 ﻿import { useState } from 'react';
 import { Minus, Plus, Settings2, X } from 'lucide-react';
-import { ProseSettings } from './readerTypes';
+import { PROSE_THEME_STYLES, ProseSettings, ProseTheme } from './readerTypes';
+
+const THEME_ORDER: ProseTheme[] = ['dark', 'sepia', 'light', 'amoled'];
 
 interface ReaderProseSettingsBarProps {
   settings: ProseSettings;
@@ -45,6 +47,39 @@ export function ReaderProseSettingsBar({ settings, onUpdate }: ReaderProseSettin
             >
               <X size={14} />
             </button>
+          </div>
+
+          <div className="space-y-1">
+            <p className="font-body text-[11px] text-[var(--mn-mute)]">Tema de leitura</p>
+            <div className="grid grid-cols-2 gap-1.5">
+              {THEME_ORDER.map((themeKey) => {
+                const palette = PROSE_THEME_STYLES[themeKey];
+                const active = settings.theme === themeKey;
+                return (
+                  <button
+                    key={themeKey}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onUpdate({ theme: themeKey })}
+                    className={`flex items-center gap-2 px-2 py-1.5 border font-body text-xs transition-colors ${
+                      active
+                        ? 'border-[var(--mn-yellow)] bg-[var(--mn-yellow)] text-[var(--mn-ink)] font-semibold'
+                        : 'border-[var(--mn-line)] bg-[var(--mn-ink)] text-[var(--mn-paper)] hover:border-[var(--mn-paper)]'
+                    }`}
+                  >
+                    <span
+                      className="w-3.5 h-3.5 border shrink-0"
+                      style={{
+                        backgroundColor: palette.swatchBg,
+                        borderColor: palette.swatchBorder,
+                      }}
+                      aria-hidden="true"
+                    />
+                    <span>{palette.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="space-y-1">

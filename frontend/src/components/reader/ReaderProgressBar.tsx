@@ -11,7 +11,7 @@ export function ReaderProgressBar({
 }: ReaderProgressBarProps) {
   if (chapterFormat === 'PROSE') {
     return (
-      <div className="w-full h-1 bg-[var(--mn-ink-2)] sticky top-14 z-30" aria-hidden="true">
+      <div className="w-full h-1 bg-[var(--mn-ink-2)]" aria-hidden="true">
         <div
           id="prose-progress-bar-top"
           className="h-full bg-[var(--mn-yellow)] transition-all duration-200"

@@ -1,7 +1,10 @@
+export type ProseTheme = 'dark' | 'sepia' | 'light' | 'amoled';
+
 export interface ProseBlock {
-  type: 'text' | 'illustration' | 'separator';
+  type: 'text' | 'illustration' | 'separator' | 'system_box';
   content: {
     text?: string;
+    title?: string;
     fileId?: string;
     altText?: string;
     width?: number;
@@ -15,6 +18,7 @@ export interface ProseSettings {
   lineHeight: number;
   maxWidth: number;
   serif: boolean;
+  theme: ProseTheme;
 }
 
 export type ReadingMode = 'paginated' | 'vertical';
@@ -24,4 +28,74 @@ export const DEFAULT_PROSE_SETTINGS: ProseSettings = {
   lineHeight: 1.9,
   maxWidth: 720,
   serif: true,
+  theme: 'dark',
+};
+
+export interface ProseThemePalette {
+  label: string;
+  swatchBg: string;
+  swatchBorder: string;
+  pageBg: string;
+  text: string;
+  muted: string;
+  surface: string;
+  border: string;
+  systemBoxBg: string;
+  systemBoxBorder: string;
+  systemBoxTitle: string;
+}
+
+export const PROSE_THEME_STYLES: Record<ProseTheme, ProseThemePalette> = {
+  dark: {
+    label: 'Escuro',
+    swatchBg: '#0B0B0C',
+    swatchBorder: '#3A3A40',
+    pageBg: 'var(--mn-ink)',
+    text: 'var(--mn-paper)',
+    muted: 'var(--mn-mute)',
+    surface: 'var(--mn-ink-2)',
+    border: 'var(--mn-line)',
+    systemBoxBg: '#151518',
+    systemBoxBorder: 'var(--mn-yellow)',
+    systemBoxTitle: 'var(--mn-yellow)',
+  },
+  sepia: {
+    label: 'Sépia',
+    swatchBg: '#F4ECD8',
+    swatchBorder: '#C7B697',
+    pageBg: '#F4ECD8',
+    text: '#3B2F23',
+    muted: '#6E5A44',
+    surface: '#EAE0C8',
+    border: '#C7B697',
+    systemBoxBg: '#E6D9BD',
+    systemBoxBorder: '#8B5E2B',
+    systemBoxTitle: '#7A4E1D',
+  },
+  light: {
+    label: 'Claro',
+    swatchBg: '#FAF9F6',
+    swatchBorder: '#D4D0C8',
+    pageBg: '#FAF9F6',
+    text: '#1A1A1A',
+    muted: '#575550',
+    surface: '#EFECE6',
+    border: '#D4D0C8',
+    systemBoxBg: '#F0EDE5',
+    systemBoxBorder: '#1A1A1A',
+    systemBoxTitle: '#1A1A1A',
+  },
+  amoled: {
+    label: 'AMOLED',
+    swatchBg: '#000000',
+    swatchBorder: '#2A2A2E',
+    pageBg: '#000000',
+    text: '#EAEAEA',
+    muted: '#9A9AA0',
+    surface: '#0C0C0E',
+    border: '#27272A',
+    systemBoxBg: '#08080A',
+    systemBoxBorder: 'var(--mn-yellow)',
+    systemBoxTitle: 'var(--mn-yellow)',
+  },
 };
