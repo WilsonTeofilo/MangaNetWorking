@@ -24,6 +24,13 @@ export interface MembershipSubscribeRequest {
 export interface SupportCheckoutResponse { checkoutUrl: string; amountBrl: number; }
 
 /**
+ * Consulta de preço da assinatura VIP.
+ */
+export interface VipPriceResponse {
+  priceBrl: number;
+}
+
+/**
  * Assinatura VIP da plataforma (~R$ 23,00 / 30 dias). O usuário vem da sessão.
  */
 export interface VipCheckoutResponse {
@@ -57,6 +64,15 @@ export const monetizationApi = {
   createVipCheckout() {
     return request<VipCheckoutResponse>('/monetization/mercadopago/vip/checkout', {
       method: 'POST',
+    });
+  },
+
+  /**
+   * Consulta o preço vigente da assinatura VIP (TASK-128 / TASK-129).
+   */
+  getVipPrice() {
+    return request<VipPriceResponse>('/monetization/mercadopago/vip/price', {
+      method: 'GET',
     });
   },
 

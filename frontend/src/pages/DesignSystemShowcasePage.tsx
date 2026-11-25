@@ -6,14 +6,12 @@ import { Cover } from '../components/ui/Cover';
 import { Field } from '../components/ui/Field';
 import { OtpInput } from '../components/ui/OtpInput';
 import { LevelPatch } from '../components/ui/LevelPatch';
-import { XpBar } from '../components/ui/XpBar';
 import { RankRow } from '../components/ui/RankRow';
 import { Marquee } from '../components/ui/Marquee';
 import { MOCK_WORKS } from '../data/mockData';
 
 export function DesignSystemShowcasePage() {
   const [otp, setOtp] = useState('123456');
-  const [xp, setXp] = useState(340);
   const sampleWork = MOCK_WORKS[0];
 
   return (
@@ -89,10 +87,10 @@ export function DesignSystemShowcasePage() {
         </div>
       </section>
 
-      {/* 4. Patches de Nível e XP */}
+      {/* 4. Patches de Nível e Badges */}
       <section className="space-y-4">
         <h2 className="font-display text-2xl text-[var(--mn-yellow)]">
-          4. SEASONS, PATCHES E XP
+          4. SEASONS E LEVEL PATCHES
         </h2>
         <div className="flex flex-wrap gap-4 items-center">
           <LevelPatch level={1} isUnlocked={true} />
@@ -100,24 +98,6 @@ export function DesignSystemShowcasePage() {
           <LevelPatch level={3} isUnlocked={true} />
           <LevelPatch level={4} isUnlocked={true} />
           <LevelPatch level={4} isUnlocked={false} />
-        </div>
-
-        <div className="max-w-md pt-4">
-          <XpBar value={xp} max={500} />
-          <div className="flex gap-2 mt-3">
-            <button
-              onClick={() => setXp((x) => Math.max(0, x - 50))}
-              className="px-2 py-1 text-xs border border-[var(--mn-line)] font-pixel text-[var(--mn-paper)]"
-            >
-              -50 XP
-            </button>
-            <button
-              onClick={() => setXp((x) => Math.min(500, x + 50))}
-              className="px-2 py-1 text-xs border border-[var(--mn-line)] font-pixel text-[var(--mn-yellow)]"
-            >
-              +50 XP
-            </button>
-          </div>
         </div>
       </section>
 

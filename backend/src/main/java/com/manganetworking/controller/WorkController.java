@@ -4,6 +4,7 @@ import com.manganetworking.config.security.SecurityContextUtils;
 import com.manganetworking.service.user.dto.ToggleLikeResponseDto;
 import com.manganetworking.service.work.ChapterApplicationService;
 import com.manganetworking.service.work.ChapterLikeService;
+import com.manganetworking.service.work.CommentModerationService;
 import com.manganetworking.service.work.WorkApplicationService;
 import com.manganetworking.service.work.WorkCommentService;
 import com.manganetworking.service.work.dto.*;
@@ -23,17 +24,20 @@ public class WorkController {
     private final WorkApplicationService workService;
     private final ChapterApplicationService chapterService;
     private final WorkCommentService commentService;
+    private final CommentModerationService commentModerationService;
     private final ChapterLikeService chapterLikeService;
 
     public WorkController(
             WorkApplicationService workService,
             ChapterApplicationService chapterService,
             WorkCommentService commentService,
+            CommentModerationService commentModerationService,
             ChapterLikeService chapterLikeService
     ) {
         this.workService = workService;
         this.chapterService = chapterService;
         this.commentService = commentService;
+        this.commentModerationService = commentModerationService;
         this.chapterLikeService = chapterLikeService;
     }
 
@@ -188,7 +192,7 @@ public class WorkController {
             @Valid @RequestBody ReportCommentRequestDto dto
     ) {
         UUID userId = SecurityContextUtils.requireCurrentUserId();
-        commentService.reportComment(userId, workId, commentId, dto);
+        commentModerationService.reportComment(userId, workId, commentId, dto);
         return ResponseEntity.ok(Map.of("message", "Denúncia recebida. A moderação vai analisar."));
     }
 

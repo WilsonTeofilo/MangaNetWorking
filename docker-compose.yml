@@ -84,6 +84,7 @@ services:
       mailpit:
         condition: service_healthy
     environment:
+      JAVA_TOOL_OPTIONS: "-XX:-UseBASE64Intrinsics"
       SPRING_PROFILES_ACTIVE: dev
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/manganetworking
       SPRING_DATASOURCE_USERNAME: postgres

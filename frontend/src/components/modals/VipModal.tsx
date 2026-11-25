@@ -1,17 +1,43 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ApiError } from '../../api/client';
 import { Sparkles, Check, ShieldAlert, Smartphone } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { Button } from '../ui/Button';
 import { useModals } from '../../context/ModalContext';
 import { useAuth } from '../../context/AuthContext';
+import { monetizationApi } from '../../api/monetizationApi';
 
 export function VipModal() {
   const { vipData, closeVip } = useModals();
   const { user, createVipCheckout } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
+  const [isPriceLoading, setIsPriceLoading] = useState(false);
   const [priceBrl, setPriceBrl] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    if (vipData.isOpen && priceBrl === null) {
+      setIsPriceLoading(true);
+      monetizationApi.getVipPrice()
+        .then((data) => {
+          if (isMounted) {
+            setPriceBrl(data.priceBrl);
+            setIsPriceLoading(false);
+          }
+        })
+        .catch(() => {
+          if (isMounted) {
+            setIsPriceLoading(false);
+          }
+        });
+    }
+
+    return () => {
+      isMounted = false;
+    };
+  }, [vipData.isOpen, priceBrl]);
 
   const handleSubscribe = async () => {
     setIsLoading(true);
@@ -45,8 +71,10 @@ export function VipModal() {
             </span>
             <div className="flex items-baseline justify-center gap-1">
               <span className="font-body text-sm font-bold text-[var(--mn-mute)]">R$</span>
-              <span className="font-display text-4xl font-bold text-[var(--mn-paper)] tabular-nums">
-                {priceBrl === null ? '—' : new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(priceBrl)}
+              <span className={`font-display text-4xl font-bold text-[var(--mn-paper)] tabular-nums ${isPriceLoading ? 'animate-pulse opacity-75' : ''}`}>
+                {priceBrl !== null
+                  ? new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(priceBrl)
+                  : '...'}
               </span>
               <span className="font-pixel text-[12px] text-[var(--mn-mute)]">/ 30 DIAS</span>
             </div>

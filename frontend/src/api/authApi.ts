@@ -199,6 +199,13 @@ export const authApi = {
   },
 
   /**
+   * Preço vigente da assinatura VIP da plataforma (TASK-128 / TASK-129).
+   */
+  getVipPrice() {
+    return request<{ priceBrl: number }>('/monetization/mercadopago/vip/price', { method: 'GET' });
+  },
+
+  /**
    * Dev Outbox: recupera o último OTP emitido para o e-mail, permitindo concluir o 2FA
    * localmente. O endpoint só existe sob profile explícito `dev`/`test`/`local`
    * (`@Profile({"dev","test","local"})` — fail-closed); sem ele, retorna `null` (melhor esforço).
