@@ -3,6 +3,7 @@ package com.manganetworking.service.work;
 import com.manganetworking.config.exception.AccessDeniedException;
 import com.manganetworking.config.exception.ResourceNotFoundException;
 import com.manganetworking.config.security.SecurityContextUtils;
+import com.manganetworking.domain.enums.ChapterVisibility;
 import com.manganetworking.domain.enums.VolumeStatus;
 import com.manganetworking.domain.enums.WorkStatus;
 import com.manganetworking.domain.relational.ChapterEntity;
@@ -316,8 +317,13 @@ public class WorkApplicationService {
             boolean workIsPublic,
             LocalDateTime now
     ) {
-        return privilegedViewer
-                || workIsPublic
+        if (privilegedViewer) {
+            return true;
+        }
+        if (!chapter.isPubliclyVisible()) {
+            return false;
+        }
+        return workIsPublic
                 || (chapter.getPublicReleaseAt() != null && !chapter.getPublicReleaseAt().isAfter(now));
     }
 
@@ -333,7 +339,8 @@ public class WorkApplicationService {
                 cap.getLikes() != null ? cap.getLikes() : 0L,
                 cap.getFormat(),
                 cap.getChapterType(),
-                cap.getVolume() != null ? cap.getVolume().getId() : null
+                cap.getVolume() != null ? cap.getVolume().getId() : null,
+                cap.getVisibility() != null ? cap.getVisibility() : ChapterVisibility.PUBLISHED
         );
     }
 

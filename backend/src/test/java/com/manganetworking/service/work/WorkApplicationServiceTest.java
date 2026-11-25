@@ -2,6 +2,7 @@ package com.manganetworking.service.work;
 
 import com.manganetworking.config.exception.AccessDeniedException;
 import com.manganetworking.config.exception.ResourceNotFoundException;
+import com.manganetworking.domain.enums.ChapterVisibility;
 import com.manganetworking.domain.enums.Genre;
 import com.manganetworking.domain.enums.WorkStatus;
 import com.manganetworking.domain.relational.ChapterEntity;
@@ -342,6 +343,52 @@ class WorkApplicationServiceTest {
         assertEquals(1, response.volumes().get(0).volumeNumber());
         assertEquals(com.manganetworking.domain.enums.VolumeStatus.IN_PROGRESS, response.volumes().get(0).status());
         verify(volumeRepository).save(any(com.manganetworking.domain.relational.VolumeEntity.class));
+    }
+
+    @Test
+    @DisplayName("getWorkBySlug oculta capítulos PRIVATE para leitor comum, mas exibe para o autor")
+    void shouldHidePrivateChaptersFromPublicAndExposeToAuthorInWorkDetail() {
+        com.manganetworking.domain.relational.UserEntity ownerUser = new com.manganetworking.domain.relational.UserEntity();
+        UUID ownerUserId = UUID.randomUUID();
+        ownerUser.setId(ownerUserId);
+        author.setUser(ownerUser);
+
+        var volume = new com.manganetworking.domain.relational.VolumeEntity();
+        volume.setId(UUID.randomUUID());
+        volume.setWork(work);
+        volume.setVolumeNumber(1);
+        volume.setTitle("Volume 1");
+        volume.setStatus(com.manganetworking.domain.enums.VolumeStatus.IN_PROGRESS);
+
+        ChapterEntity publishedCap = chapter(1, LocalDateTime.now().minusHours(2));
+        publishedCap.setVisibility(ChapterVisibility.PUBLISHED);
+        publishedCap.setVolume(volume);
+
+        ChapterEntity privateCap = chapter(2, LocalDateTime.now().minusMinutes(10));
+        privateCap.setVisibility(ChapterVisibility.PRIVATE);
+        privateCap.setVolume(volume);
+
+        work.setTotalChapters(1);
+
+        when(workRepository.findBySlug("cronicas-de-cyberpunk")).thenReturn(Optional.of(work));
+        when(chapterRepository.findAllByWorkIdOrderByChapterNumberDesc(workId))
+                .thenReturn(List.of(privateCap, publishedCap));
+        when(volumeRepository.findAllByWorkIdOrderByVolumeNumberAsc(workId))
+                .thenReturn(List.of(volume));
+
+        // Visitante anônimo e outro usuário NÃO veem capítulo PRIVATE
+        WorkDetailsResponseDto publicResponse = workService.getWorkBySlug("cronicas-de-cyberpunk", null);
+        assertEquals(List.of(1), publicResponse.chapters().stream().map(ChapterSummaryDto::chapterNumber).toList());
+        assertEquals(List.of(1), publicResponse.volumes().get(0).chapters().stream().map(ChapterSummaryDto::chapterNumber).toList());
+        assertEquals(1, publicResponse.totalChapters());
+
+        WorkDetailsResponseDto otherReaderResponse = workService.getWorkBySlug("cronicas-de-cyberpunk", UUID.randomUUID());
+        assertEquals(List.of(1), otherReaderResponse.chapters().stream().map(ChapterSummaryDto::chapterNumber).toList());
+
+        // Autor vê ambos (PUBLISHED e PRIVATE)
+        WorkDetailsResponseDto authorResponse = workService.getWorkBySlug("cronicas-de-cyberpunk", ownerUserId);
+        assertEquals(List.of(2, 1), authorResponse.chapters().stream().map(ChapterSummaryDto::chapterNumber).toList());
+        assertEquals(List.of(1, 2), authorResponse.volumes().get(0).chapters().stream().map(ChapterSummaryDto::chapterNumber).toList());
     }
 
     private ChapterEntity chapter(int number, LocalDateTime releaseAt) {

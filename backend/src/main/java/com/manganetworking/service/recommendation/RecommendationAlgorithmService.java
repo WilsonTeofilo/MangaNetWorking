@@ -132,7 +132,10 @@ public class RecommendationAlgorithmService {
 
         CreatorEntity creator = work.getAuthor();
         List<ChapterEntity> chapters = chapterRepository.findAllByWorkIdOrderByChapterNumberDesc(work.getId());
-        ChapterEntity latestChapter = chapters.isEmpty() ? null : chapters.get(0);
+        ChapterEntity latestChapter = chapters.stream()
+                .filter(ChapterEntity::isPubliclyVisible)
+                .findFirst()
+                .orElse(null);
 
         LocalDateTime lastUpdate = latestChapter != null ? latestChapter.getCreatedAt() : work.getUpdatedAt();
 

@@ -11,6 +11,7 @@ import com.manganetworking.config.security.SecurityContextUtils;
 import com.manganetworking.service.session.SessionService;
 import com.manganetworking.domain.enums.ChapterFormat;
 import com.manganetworking.domain.enums.ChapterType;
+import com.manganetworking.domain.enums.ChapterVisibility;
 import com.manganetworking.domain.enums.MembershipStatus;
 import com.manganetworking.domain.enums.VolumeStatus;
 import com.manganetworking.domain.enums.WorkStatus;
@@ -103,6 +104,7 @@ public class ChapterApplicationService {
     public ChapterSummaryDto createChapter(UUID creatorId, UUID workId, CreateChapterRequestDto dto) {
         ChapterFormat format = dto.format();
         ChapterType chapterType = dto.chapterType();
+        ChapterVisibility visibility = dto.visibility() != null ? dto.visibility() : ChapterVisibility.PUBLISHED;
         List<String> pages = dto.pages() == null ? List.of() : dto.pages();
 
         boolean hasBlocks = dto.blocksJson() != null && !dto.blocksJson().isBlank();
@@ -126,7 +128,11 @@ public class ChapterApplicationService {
                 if (dto.blocksJson().length() > ChapterBlocksPolicy.MAX_RAW_JSON_CHARS) {
                     throw new IllegalArgumentException("O JSON de blocos excede o limite técnico de processamento.");
                 }
-                ChapterBlocksPolicy.validateChapter(dto.blocksJson(), chapterType);
+                if (visibility == ChapterVisibility.PUBLISHED) {
+                    ChapterBlocksPolicy.validateChapter(dto.blocksJson(), chapterType);
+                } else {
+                    ChapterBlocksPolicy.validateDraftChapter(dto.blocksJson(), chapterType);
+                }
                 blocksJson = ChapterBlocksPolicy.sanitizeBlocksJson(dto.blocksJson());
                 content = ChapterBlocksPolicy.blocksToPlainText(blocksJson);
             } else {
@@ -140,10 +146,10 @@ public class ChapterApplicationService {
                 if (content == null || content.isBlank() || !pages.isEmpty()) {
                     throw new IllegalArgumentException("Capítulos em prosa precisam de texto e não aceitam páginas de imagem.");
                 }
-                if (chapterType == ChapterType.REGULAR) {
-                    ProseEditorialPolicy.validateRegularChapter(content);
+                if (visibility == ChapterVisibility.PUBLISHED) {
+                    validatePlainTextForPublication(content, chapterType);
                 } else {
-                    ProseEditorialPolicy.validateSpecialOrPrologueChapter(content, chapterType);
+                    ProseEditorialPolicy.validateDraftChapter(content);
                 }
             }
         }
@@ -190,6 +196,7 @@ public class ChapterApplicationService {
         chapter.setPagesJson(pagesJson);
         chapter.setFormat(format);
         chapter.setChapterType(chapterType);
+        chapter.setVisibility(visibility);
         chapter.setContentText(content);
         chapter.setBlocksJson(blocksJson);
         chapter.setBlocksVersion(hasBlocks ? ChapterBlockDto.CURRENT_VERSION : null);
@@ -200,14 +207,16 @@ public class ChapterApplicationService {
         ChapterEntity saved = chapterRepository.save(chapter);
         replaceChapterFiles(saved.getId(), accessFiles(pages, blocksJson));
 
-        work.setTotalChapters(work.getTotalChapters() + 1);
-        if (work.getStatus() == WorkStatus.DRAFT) {
+        work.setTotalChapters((int) chapterRepository.countByWorkIdAndVisibility(work.getId(), ChapterVisibility.PUBLISHED));
+        if (visibility == ChapterVisibility.PUBLISHED && work.getStatus() == WorkStatus.DRAFT) {
             work.setStatus(WorkStatus.ONGOING);
         }
         WorkEntity updatedWork = workRepository.save(work);
 
-        publishFeedSync(updatedWork.getId(), "publicação de capítulo");
-        notificationService.notifyNewChapter(saved);
+        if (visibility == ChapterVisibility.PUBLISHED) {
+            publishFeedSync(updatedWork.getId(), "publicação de capítulo");
+            notificationService.notifyNewChapter(saved);
+        }
 
         return toSummaryDto(saved);
     }
@@ -225,6 +234,8 @@ public class ChapterApplicationService {
 
         ChapterType chapterType = dto.chapterType() != null ? dto.chapterType() : chapter.getChapterType();
         ChapterFormat format = dto.format() != null ? dto.format() : chapter.getFormat();
+        ChapterVisibility previousVisibility = chapter.getVisibility() != null ? chapter.getVisibility() : ChapterVisibility.PUBLISHED;
+        ChapterVisibility targetVisibility = dto.visibility() != null ? dto.visibility() : previousVisibility;
         List<String> pages = dto.pages() != null ? dto.pages() : readPages(chapter);
 
         validateChapterTypeAndNumber(number, chapterType);
@@ -249,7 +260,11 @@ public class ChapterApplicationService {
                 if (dto.blocksJson().length() > ChapterBlocksPolicy.MAX_RAW_JSON_CHARS) {
                     throw new IllegalArgumentException("O JSON de blocos excede o limite técnico de processamento.");
                 }
-                ChapterBlocksPolicy.validateChapter(dto.blocksJson(), chapterType);
+                if (targetVisibility == ChapterVisibility.PUBLISHED) {
+                    ChapterBlocksPolicy.validateChapter(dto.blocksJson(), chapterType);
+                } else {
+                    ChapterBlocksPolicy.validateDraftChapter(dto.blocksJson(), chapterType);
+                }
                 blocksJson = ChapterBlocksPolicy.sanitizeBlocksJson(dto.blocksJson());
                 blocksVersion = ChapterBlockDto.CURRENT_VERSION;
                 content = ChapterBlocksPolicy.blocksToPlainText(blocksJson);
@@ -261,7 +276,18 @@ public class ChapterApplicationService {
                     if (chapter.getBlocksJson() == null || chapter.getBlocksJson().isBlank()) {
                         throw new IllegalArgumentException("Frontispício deve ser publicado em formato de blocos com ao menos uma ilustração.");
                     }
-                    ChapterBlocksPolicy.validateFrontispieceChapter(chapter.getBlocksJson());
+                    if (targetVisibility == ChapterVisibility.PUBLISHED) {
+                        ChapterBlocksPolicy.validateFrontispieceChapter(chapter.getBlocksJson());
+                    } else {
+                        ChapterBlocksPolicy.validateDraftChapter(chapter.getBlocksJson(), chapterType);
+                    }
+                    blocksJson = chapter.getBlocksJson();
+                    blocksVersion = chapter.getBlocksVersion();
+                    content = chapter.getContentText();
+                } else if (dto.content() == null && chapter.getBlocksJson() != null && !chapter.getBlocksJson().isBlank()) {
+                    if (targetVisibility == ChapterVisibility.PUBLISHED) {
+                        ChapterBlocksPolicy.validateChapter(chapter.getBlocksJson(), chapterType);
+                    }
                     blocksJson = chapter.getBlocksJson();
                     blocksVersion = chapter.getBlocksVersion();
                     content = chapter.getContentText();
@@ -275,12 +301,14 @@ public class ChapterApplicationService {
                     if (content == null || content.isBlank()) {
                         throw new IllegalArgumentException("Capítulos em prosa precisam de texto.");
                     }
-                    if (dto.content() != null) {
-                        if (chapterType == ChapterType.REGULAR) {
-                            ProseEditorialPolicy.validateRegularChapter(content);
-                        } else {
-                            ProseEditorialPolicy.validateSpecialOrPrologueChapter(content, chapterType);
+                    if (targetVisibility == ChapterVisibility.PUBLISHED) {
+                        if (dto.content() != null
+                                || previousVisibility == ChapterVisibility.PRIVATE
+                                || chapterType != chapter.getChapterType()) {
+                            validatePlainTextForPublication(content, chapterType);
                         }
+                    } else if (dto.content() != null) {
+                        ProseEditorialPolicy.validateDraftChapter(content);
                     }
                     if (chapter.getBlocksJson() != null && dto.blocksJson() == null) {
                         blocksJson = chapter.getBlocksJson();
@@ -308,6 +336,7 @@ public class ChapterApplicationService {
         }
         chapter.setFormat(format);
         chapter.setChapterType(chapterType);
+        chapter.setVisibility(targetVisibility);
         chapter.setContentText(format == ChapterFormat.PROSE ? content : null);
         if (format == ChapterFormat.IMAGE_PAGES) {
             chapter.setPagesJson(writePagesJson(pages));
@@ -325,7 +354,74 @@ public class ChapterApplicationService {
 
         ChapterEntity saved = chapterRepository.save(chapter);
         replaceChapterFiles(saved.getId(), accessFiles(pages, blocksJson));
-        publishFeedSync(work.getId(), "edição de capítulo");
+
+        boolean promotedToPublished = previousVisibility == ChapterVisibility.PRIVATE
+                && targetVisibility == ChapterVisibility.PUBLISHED;
+        work.setTotalChapters((int) chapterRepository.countByWorkIdAndVisibility(work.getId(), ChapterVisibility.PUBLISHED));
+        if (targetVisibility == ChapterVisibility.PUBLISHED && work.getStatus() == WorkStatus.DRAFT) {
+            work.setStatus(WorkStatus.ONGOING);
+        }
+        workRepository.save(work);
+
+        if (targetVisibility == ChapterVisibility.PUBLISHED) {
+            publishFeedSync(work.getId(), promotedToPublished ? "publicação de capítulo" : "edição de capítulo");
+        } else if (previousVisibility == ChapterVisibility.PUBLISHED) {
+            publishFeedSync(work.getId(), "alteração de visibilidade de capítulo");
+        }
+        if (promotedToPublished) {
+            notificationService.notifyNewChapter(saved);
+        }
+
+        return toSummaryDto(saved);
+    }
+
+    @Transactional
+    public ChapterSummaryDto updateChapterVisibility(
+            UUID creatorId,
+            UUID workId,
+            Integer chapterNumber,
+            ChapterVisibility targetVisibility
+    ) {
+        if (targetVisibility == null) {
+            throw new IllegalArgumentException("A visibilidade do capítulo é obrigatória.");
+        }
+
+        WorkEntity work = workRepository.findById(workId)
+                .orElseThrow(() -> new ResourceNotFoundException("Obra não encontrada: " + workId));
+        if (work.getAuthor() == null || !creatorId.equals(work.getAuthor().getId())) {
+            throw new AccessDeniedException("Apenas o autor pode alterar a visibilidade de capítulos desta obra.");
+        }
+
+        ChapterEntity chapter = chapterRepository.findByWorkIdAndChapterNumber(workId, chapterNumber)
+                .orElseThrow(() -> new ResourceNotFoundException("Capítulo #" + chapterNumber + " não encontrado"));
+
+        ChapterVisibility previousVisibility = chapter.getVisibility() != null
+                ? chapter.getVisibility()
+                : ChapterVisibility.PUBLISHED;
+        if (previousVisibility == targetVisibility) {
+            return toSummaryDto(chapter);
+        }
+
+        if (targetVisibility == ChapterVisibility.PUBLISHED) {
+            validateChapterForPublication(work, chapter);
+        }
+
+        chapter.setVisibility(targetVisibility);
+        ChapterEntity saved = chapterRepository.save(chapter);
+
+        work.setTotalChapters((int) chapterRepository.countByWorkIdAndVisibility(work.getId(), ChapterVisibility.PUBLISHED));
+        if (targetVisibility == ChapterVisibility.PUBLISHED && work.getStatus() == WorkStatus.DRAFT) {
+            work.setStatus(WorkStatus.ONGOING);
+        }
+        workRepository.save(work);
+
+        if (targetVisibility == ChapterVisibility.PUBLISHED) {
+            publishFeedSync(work.getId(), "publicação de capítulo");
+            notificationService.notifyNewChapter(saved);
+        } else {
+            publishFeedSync(work.getId(), "alteração de visibilidade de capítulo");
+        }
+
         return toSummaryDto(saved);
     }
 
@@ -346,7 +442,7 @@ public class ChapterApplicationService {
         chapterRepository.delete(chapter);
         chapterRepository.flush();
 
-        work.setTotalChapters(Math.max(0, work.getTotalChapters() - 1));
+        work.setTotalChapters((int) chapterRepository.countByWorkIdAndVisibility(work.getId(), ChapterVisibility.PUBLISHED));
         workRepository.saveAndFlush(work);
 
         if (removedLikes > 0) {
@@ -377,6 +473,10 @@ public class ChapterApplicationService {
         boolean isEarlyAccess = chapter.isEarlyAccessForMembers();
 
         boolean privilegedViewer = isAuthorOrModerator(work, currentUserId);
+
+        if (!privilegedViewer && !chapter.isPubliclyVisible()) {
+            throw new ResourceNotFoundException("Capítulo #" + chapterNumber + " não encontrado na obra " + slug);
+        }
 
         if (isEarlyAccess && !privilegedViewer) {
             boolean isMember = false;
@@ -440,7 +540,8 @@ public class ChapterApplicationService {
                 chapter.getBlocksJson(),
                 chapter.getChapterType(),
                 chapter.getAuthorNoteTop(),
-                chapter.getAuthorNoteBottom()
+                chapter.getAuthorNoteBottom(),
+                chapter.getVisibility() != null ? chapter.getVisibility() : ChapterVisibility.PUBLISHED
         );
     }
 
@@ -456,8 +557,54 @@ public class ChapterApplicationService {
                 cap.getLikes() != null ? cap.getLikes() : 0L,
                 cap.getFormat(),
                 cap.getChapterType(),
-                cap.getVolume() != null ? cap.getVolume().getId() : null
+                cap.getVolume() != null ? cap.getVolume().getId() : null,
+                cap.getVisibility() != null ? cap.getVisibility() : ChapterVisibility.PUBLISHED
         );
+    }
+
+    private void validatePlainTextForPublication(String content, ChapterType chapterType) {
+        if (chapterType == ChapterType.REGULAR) {
+            ProseEditorialPolicy.validateRegularChapter(content);
+        } else {
+            ProseEditorialPolicy.validateSpecialOrPrologueChapter(content, chapterType);
+        }
+    }
+
+    private void validateChapterForPublication(WorkEntity work, ChapterEntity chapter) {
+        ChapterFormat format = chapter.getFormat();
+        ChapterType chapterType = chapter.getChapterType();
+        validateChapterTypeAndNumber(chapter.getChapterNumber(), chapterType);
+        if (chapterType == ChapterType.FRONTISPIECE && format != ChapterFormat.PROSE) {
+            throw new IllegalArgumentException("Frontispício aceita apenas formato PROSE com blocos.");
+        }
+        assertChapterFormatMatchesWork(work, format);
+
+        if (format == ChapterFormat.PROSE) {
+            if (chapter.getBlocksJson() != null && !chapter.getBlocksJson().isBlank()) {
+                ChapterBlocksPolicy.validateChapter(chapter.getBlocksJson(), chapterType);
+            } else {
+                if (chapterType == ChapterType.FRONTISPIECE) {
+                    throw new IllegalArgumentException("Frontispício deve ser publicado em formato de blocos com ao menos uma ilustração.");
+                }
+                if (chapter.getContentText() == null || chapter.getContentText().isBlank()) {
+                    throw new IllegalArgumentException("Capítulos em prosa precisam de texto.");
+                }
+                validatePlainTextForPublication(chapter.getContentText(), chapterType);
+            }
+        } else if (format == ChapterFormat.IMAGE_PAGES) {
+            List<String> pages = readPages(chapter);
+            if (pages.isEmpty()) {
+                throw new IllegalArgumentException("Capítulos de mangá precisam de pelo menos uma página.");
+            }
+            if (pages.size() > MAX_CHAPTER_PAGES) {
+                throw new IllegalArgumentException("O capítulo excede o limite de " + MAX_CHAPTER_PAGES + " páginas.");
+            }
+        }
+
+        if (chapter.getVolume() != null && chapter.getVolume().getId() != null) {
+            List<ChapterEntity> volumeChapters = chapterRepository.findAllByVolumeIdOrderByChapterNumberAsc(chapter.getVolume().getId());
+            VolumeQuotaPolicy.validateIllustrationQuota(work, volumeChapters, chapter.getBlocksJson(), chapter.getId());
+        }
     }
 
     private VolumeEntity resolveTargetVolumeForNewChapter(WorkEntity work, UUID requestedVolumeId) {

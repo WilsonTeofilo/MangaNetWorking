@@ -3,6 +3,7 @@ package com.manganetworking.service.work;
 import com.manganetworking.config.exception.AccessDeniedException;
 import com.manganetworking.config.exception.ResourceNotFoundException;
 import com.manganetworking.config.security.SecurityContextUtils;
+import com.manganetworking.domain.enums.ChapterVisibility;
 import com.manganetworking.domain.enums.VolumeStatus;
 import com.manganetworking.domain.enums.WorkStatus;
 import com.manganetworking.domain.relational.ChapterEntity;
@@ -179,9 +180,10 @@ public class VolumeApplicationService {
         int illustrationCount = VolumeQuotaPolicy.countVolumeIllustrations(allChapters);
         List<ChapterSummaryDto> visibleChapters = allChapters.stream()
                 .filter(chapter -> privilegedViewer
-                        || workIsPublic
-                        || (chapter.getPublicReleaseAt() != null
-                        && !chapter.getPublicReleaseAt().isAfter(now)))
+                        || (chapter.isPubliclyVisible()
+                            && (workIsPublic
+                                || (chapter.getPublicReleaseAt() != null
+                                    && !chapter.getPublicReleaseAt().isAfter(now)))))
                 .map(this::toChapterSummaryDto)
                 .toList();
 
@@ -209,7 +211,8 @@ public class VolumeApplicationService {
                 cap.getLikes() != null ? cap.getLikes() : 0L,
                 cap.getFormat(),
                 cap.getChapterType(),
-                cap.getVolume() != null ? cap.getVolume().getId() : null
+                cap.getVolume() != null ? cap.getVolume().getId() : null,
+                cap.getVisibility() != null ? cap.getVisibility() : ChapterVisibility.PUBLISHED
         );
     }
 

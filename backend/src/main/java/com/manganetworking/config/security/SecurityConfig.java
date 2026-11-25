@@ -163,6 +163,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/api/works/*").hasRole("CREATOR")
                         .requestMatchers(HttpMethod.PUT, "/api/works/*/chapters/*").hasRole("CREATOR")
                         .requestMatchers(HttpMethod.PATCH, "/api/works/*/volumes/*", "/api/works/*/chapters/*/volume").hasRole("CREATOR")
+                        .requestMatchers(HttpMethod.PATCH, "/api/works/*/chapters/*/visibility").hasRole("CREATOR")
                         .requestMatchers(HttpMethod.DELETE, "/api/works/*").hasRole("CREATOR")
                         .requestMatchers(HttpMethod.POST, "/api/works/*/comments").authenticated()
                         .requestMatchers(HttpMethod.PUT, "/api/works/*/comments/*").authenticated()

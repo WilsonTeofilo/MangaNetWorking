@@ -4,6 +4,7 @@ import com.manganetworking.config.exception.AccessDeniedException;
 import com.manganetworking.config.exception.ResourceNotFoundException;
 import com.manganetworking.domain.enums.ChapterFormat;
 import com.manganetworking.domain.enums.ChapterType;
+import com.manganetworking.domain.enums.ChapterVisibility;
 import com.manganetworking.domain.enums.VolumeStatus;
 import com.manganetworking.domain.enums.WorkFormat;
 import com.manganetworking.domain.enums.WorkStatus;
@@ -234,6 +235,44 @@ class VolumeApplicationServiceTest {
         assertEquals(18, volumes.get(0).maxIllustrations());
         assertEquals(1, volumes.get(0).chapters().size());
         assertEquals(ChapterType.FRONTISPIECE, volumes.get(0).chapters().get(0).chapterType());
+    }
+
+    @Test
+    @DisplayName("listVolumes oculta capítulos PRIVATE em obra pública para leitores, mas exibe para o autor")
+    void shouldHidePrivateChaptersInPublicWorkVolumesForReaders() {
+        ChapterEntity publishedCap = new ChapterEntity();
+        publishedCap.setId(UUID.randomUUID());
+        publishedCap.setChapterNumber(1);
+        publishedCap.setTitle("Publicado");
+        publishedCap.setFormat(ChapterFormat.PROSE);
+        publishedCap.setChapterType(ChapterType.REGULAR);
+        publishedCap.setVisibility(ChapterVisibility.PUBLISHED);
+        publishedCap.setVolume(volume1);
+        publishedCap.setPublicReleaseAt(LocalDateTime.now().minusHours(2));
+
+        ChapterEntity privateCap = new ChapterEntity();
+        privateCap.setId(UUID.randomUUID());
+        privateCap.setChapterNumber(2);
+        privateCap.setTitle("Beta Privado");
+        privateCap.setFormat(ChapterFormat.PROSE);
+        privateCap.setChapterType(ChapterType.REGULAR);
+        privateCap.setVisibility(ChapterVisibility.PRIVATE);
+        privateCap.setVolume(volume1);
+        privateCap.setPublicReleaseAt(LocalDateTime.now().minusMinutes(5));
+
+        when(workRepository.findById(workId)).thenReturn(Optional.of(lightNovelWork));
+        when(volumeRepository.findAllByWorkIdOrderByVolumeNumberAsc(workId)).thenReturn(List.of(volume1));
+        when(chapterRepository.findAllByVolumeIdOrderByChapterNumberAsc(volume1.getId()))
+                .thenReturn(List.of(publishedCap, privateCap));
+
+        List<VolumeSummaryDto> publicVolumes = volumeService.listVolumes(workId, null);
+        assertEquals(1, publicVolumes.get(0).chapters().size());
+        assertEquals(1, publicVolumes.get(0).chapters().get(0).chapterNumber());
+
+        UUID authorUserId = lightNovelWork.getAuthor().getUser().getId();
+        List<VolumeSummaryDto> authorVolumes = volumeService.listVolumes(workId, authorUserId);
+        assertEquals(2, authorVolumes.get(0).chapters().size());
+        assertEquals(List.of(1, 2), authorVolumes.get(0).chapters().stream().map(ChapterSummaryDto::chapterNumber).toList());
     }
 
     private String blocksWithIllustrations(int count) {

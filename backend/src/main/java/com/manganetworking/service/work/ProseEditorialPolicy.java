@@ -33,6 +33,17 @@ public final class ProseEditorialPolicy {
         return ProseTextSanitizer.visibleCharacterCount(normalizedPlainText);
     }
 
+    public static void validateDraftChapter(String normalizedPlainText) {
+        if (normalizedPlainText == null || normalizedPlainText.isBlank()) {
+            throw new IllegalArgumentException("Capítulos em prosa precisam de texto não vazio.");
+        }
+        int count = visibleCharacterCount(normalizedPlainText);
+        if (count > MAX_VISIBLE_CHARACTERS) {
+            throw new IllegalArgumentException("Capítulos de light novel podem ter no máximo "
+                    + MAX_VISIBLE_CHARACTERS + " caracteres visíveis.");
+        }
+    }
+
     public static void validateRegularChapter(String normalizedPlainText) {
         int count = visibleCharacterCount(normalizedPlainText);
         if (count < MIN_VISIBLE_CHARACTERS) {

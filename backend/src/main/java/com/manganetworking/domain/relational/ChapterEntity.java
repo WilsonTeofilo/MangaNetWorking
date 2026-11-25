@@ -2,6 +2,7 @@ package com.manganetworking.domain.relational;
 
 import com.manganetworking.domain.enums.ChapterFormat;
 import com.manganetworking.domain.enums.ChapterType;
+import com.manganetworking.domain.enums.ChapterVisibility;
 
 import jakarta.persistence.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -47,6 +48,10 @@ public class ChapterEntity {
     @Column(name = "chapter_type", nullable = false, length = 20)
     private ChapterType chapterType = ChapterType.REGULAR;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "visibility", nullable = false, length = 20)
+    private ChapterVisibility visibility = ChapterVisibility.PUBLISHED;
+
     @Column(name = "content_text", columnDefinition = "TEXT")
     private String contentText;
 
@@ -88,6 +93,10 @@ public class ChapterEntity {
         return LocalDateTime.now().isBefore(publicReleaseAt);
     }
 
+    public boolean isPubliclyVisible() {
+        return visibility == null || visibility == ChapterVisibility.PUBLISHED;
+    }
+
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
 
@@ -114,6 +123,9 @@ public class ChapterEntity {
 
     public ChapterType getChapterType() { return chapterType; }
     public void setChapterType(ChapterType chapterType) { this.chapterType = chapterType; }
+
+    public ChapterVisibility getVisibility() { return visibility; }
+    public void setVisibility(ChapterVisibility visibility) { this.visibility = visibility; }
 
     public String getContentText() { return contentText; }
     public void setContentText(String contentText) { this.contentText = contentText; }

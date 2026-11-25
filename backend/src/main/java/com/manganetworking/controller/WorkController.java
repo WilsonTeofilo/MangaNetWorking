@@ -66,6 +66,7 @@ public class WorkController {
                 "title", chapter.title(),
                 "publicReleaseAt", chapter.publicReleaseAt(),
                 "isEarlyAccess", chapter.isEarlyAccess(),
+                "visibility", chapter.visibility(),
                 "message", "Capítulo cadastrado com sucesso."
         ));
     }
@@ -114,8 +115,19 @@ public class WorkController {
         return ResponseEntity.ok(Map.of(
                 "chapterId", chapter.id(),
                 "chapterNumber", chapter.chapterNumber(),
+                "visibility", chapter.visibility(),
                 "message", "Capítulo atualizado com sucesso."
         ));
+    }
+
+    @PatchMapping("/{workId}/chapters/{chapterNumber}/visibility")
+    public ResponseEntity<ChapterSummaryDto> updateChapterVisibility(
+            @PathVariable UUID workId,
+            @PathVariable Integer chapterNumber,
+            @Valid @RequestBody UpdateChapterVisibilityRequestDto dto
+    ) {
+        UUID creatorId = SecurityContextUtils.requireCurrentCreatorId();
+        return ResponseEntity.ok(chapterService.updateChapterVisibility(creatorId, workId, chapterNumber, dto.visibility()));
     }
 
     @GetMapping("/mine")

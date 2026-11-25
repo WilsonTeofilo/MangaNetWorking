@@ -6,6 +6,7 @@ import com.manganetworking.config.exception.BetaTokenLimitExceededException;
 import com.manganetworking.config.exception.ResourceNotFoundException;
 import com.manganetworking.domain.enums.ChapterFormat;
 import com.manganetworking.domain.enums.ChapterType;
+import com.manganetworking.domain.enums.ChapterVisibility;
 import com.manganetworking.domain.enums.WorkFormat;
 import com.manganetworking.domain.enums.WorkStatus;
 import com.manganetworking.domain.relational.BetaReaderTokenEntity;
@@ -225,6 +226,30 @@ class BetaReaderApplicationServiceTest {
         assertEquals("Texto de rascunho para revisão.", dto.content());
         assertEquals("Nota de revisão", dto.authorNoteTop());
         assertEquals("@autor_ln", dto.authorHandle());
+        assertEquals(100L, chapter.getViews());
+        verifyNoInteractions(chapterRepository, workRepository);
+    }
+
+    @Test
+    @DisplayName("Deve permitir leitura pública de capítulo PRIVATE via Beta Reader sem incrementar views")
+    void shouldReadPrivateChapterWithBetaTokenWithoutIncrementingViews() {
+        chapter.setVisibility(ChapterVisibility.PRIVATE);
+        String rawToken = "abcdefghijklmnopqrstuvwxyz0123456789_-PRIVA";
+        BetaReaderTokenEntity tokenEntity = new BetaReaderTokenEntity();
+        tokenEntity.setId(UUID.randomUUID());
+        tokenEntity.setChapter(chapter);
+        tokenEntity.setCreatorId(creatorId);
+        tokenEntity.setTokenHash(BetaReaderApplicationService.sha256Hex(rawToken));
+        tokenEntity.setExpiresAt(LocalDateTime.now().plusHours(24));
+
+        when(betaReaderTokenRepository.findByTokenHash(BetaReaderApplicationService.sha256Hex(rawToken)))
+                .thenReturn(Optional.of(tokenEntity));
+
+        ChapterReadResponseDto dto = betaReaderService.readChapterWithToken(rawToken);
+
+        assertFalse(dto.locked());
+        assertEquals(ChapterVisibility.PRIVATE, dto.visibility());
+        assertEquals("Texto de rascunho para revisão.", dto.content());
         assertEquals(100L, chapter.getViews());
         verifyNoInteractions(chapterRepository, workRepository);
     }

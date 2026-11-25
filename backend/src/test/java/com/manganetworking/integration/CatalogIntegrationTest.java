@@ -1,5 +1,8 @@
 package com.manganetworking.integration;
 
+import com.manganetworking.domain.enums.ChapterFormat;
+import com.manganetworking.domain.enums.ChapterType;
+import com.manganetworking.domain.enums.ChapterVisibility;
 import com.manganetworking.domain.enums.Genre;
 import com.manganetworking.domain.enums.PixKeyType;
 import com.manganetworking.domain.enums.WorkFormat;
@@ -73,6 +76,9 @@ class CatalogIntegrationTest {
 
     @Autowired
     private ModerationApplicationService moderationApplicationService;
+
+    @Autowired
+    private com.manganetworking.repository.jpa.ChapterRepository chapterRepository;
 
     @Autowired
     private WorkRepository workRepository;
@@ -220,6 +226,42 @@ class CatalogIntegrationTest {
         assertThat(fromWork).hasSize(1);
         assertThat(fromWork.get(0).chapterNumber()).isEqualTo(1);
         assertThat(fromWork.get(0).format()).isEqualTo(WorkFormat.MANGA);
+    }
+
+    @Test
+    @DisplayName("Capítulo PRIVATE não entra em releases nem findReleasedBetween mesmo com publicReleaseAt no passado")
+    void releases_and_findReleasedBetween_excludePrivateChapters() {
+        CreatorEntity creator = newCreator();
+        WorkEntity work = newWork(creator.getId(), WorkFormat.LIGHT_NOVEL, List.of(Genre.FANTASIA), "Novel Beta " + token());
+        LocalDateTime recentPast = LocalDateTime.now().minusMinutes(2);
+
+        chapterApplicationService.createChapter(creator.getId(), work.getId(),
+                new CreateChapterRequestDto(
+                        1, "Capítulo Publicado", null, List.of(), recentPast,
+                        ChapterFormat.PROSE, ChapterType.REGULAR, "Texto completo ".repeat(80), null,
+                        null, null, null, ChapterVisibility.PUBLISHED));
+
+        chapterApplicationService.createChapter(creator.getId(), work.getId(),
+                new CreateChapterRequestDto(
+                        2, "Capítulo Beta Privado", null, List.of(), recentPast,
+                        ChapterFormat.PROSE, ChapterType.REGULAR, "Rascunho privado curto", null,
+                        null, null, null, ChapterVisibility.PRIVATE));
+
+        WorkEntity refreshed = workRepository.findById(work.getId()).orElseThrow();
+        assertThat(refreshed.getTotalChapters()).isEqualTo(1);
+
+        List<CatalogReleaseResponseDto> releases = catalogQueryService.releases("light-novel", 60).stream()
+                .filter(release -> release.workId().equals(work.getId()))
+                .toList();
+        assertThat(releases).hasSize(1);
+        assertThat(releases.get(0).chapterNumber()).isEqualTo(1);
+
+        var releasedBetween = chapterRepository.findReleasedBetween(LocalDateTime.now(), LocalDateTime.now().minusMinutes(10))
+                .stream()
+                .filter(c -> c.getWork().getId().equals(work.getId()))
+                .toList();
+        assertThat(releasedBetween).hasSize(1);
+        assertThat(releasedBetween.get(0).getChapterNumber()).isEqualTo(1);
     }
 
     @Test

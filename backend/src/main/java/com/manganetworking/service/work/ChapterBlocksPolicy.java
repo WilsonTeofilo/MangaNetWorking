@@ -52,15 +52,29 @@ public final class ChapterBlocksPolicy {
     }
 
     /**
-     * Valida blocos conforme o tipo editorial do capítulo.
+     * Valida blocos conforme o tipo editorial do capítulo (regras completas de publicação).
      */
     public static void validateChapter(String blocksJson, ChapterType chapterType) {
+        validateChapter(blocksJson, chapterType, true);
+    }
+
+    /**
+     * Valida blocos para rascunho privado (PRIVATE): dispensa apenas mínimos editoriais de
+     * caracteres e ilustração obrigatória de frontispício, mantendo sanitização, limites máximos,
+     * cota de 6 ilustrações e exigência de ao menos 1 bloco não vazio.
+     */
+    public static void validateDraftChapter(String blocksJson, ChapterType chapterType) {
+        validateChapter(blocksJson, chapterType, false);
+    }
+
+    private static void validateChapter(String blocksJson, ChapterType chapterType, boolean enforceEditorialMinimums) {
         ChapterBlockDto.ChapterBlocksDto container = parseAndValidateContainer(blocksJson);
         List<ChapterBlockDto> blocks = container.blocks();
 
         int illustrationCount = 0;
         long totalVisibleChars = 0;
         boolean hasTextBlock = false;
+        boolean hasNonEmptyBlock = false;
 
         for (int i = 0; i < blocks.size(); i++) {
             ChapterBlockDto block = blocks.get(i);
@@ -70,6 +84,9 @@ public final class ChapterBlocksPolicy {
                 int count = ProseTextSanitizer.visibleCharacterCount(normalized);
                 if (count > MAX_VISIBLE_CHARACTERS_TOTAL) {
                     throw new IllegalArgumentException("Bloco de texto #" + (i + 1) + " excede 30.000 caracteres visíveis.");
+                }
+                if (!normalized.isBlank()) {
+                    hasNonEmptyBlock = true;
                 }
                 totalVisibleChars += count;
             } else if (block instanceof ChapterBlockDto.SystemBoxBlock sb) {
@@ -88,17 +105,32 @@ public final class ChapterBlocksPolicy {
                 if (count > 5_000) {
                     throw new IllegalArgumentException("Caixa de sistema #" + (i + 1) + " excede 5.000 caracteres visíveis.");
                 }
+                hasNonEmptyBlock = true;
                 totalVisibleChars += count;
-            } else if (block instanceof ChapterBlockDto.IllustrationBlock) {
+            } else if (block instanceof ChapterBlockDto.IllustrationBlock ib) {
                 illustrationCount++;
                 if (illustrationCount > MAX_ILLUSTRATIONS_PER_CHAPTER) {
                     throw new IllegalArgumentException("Capítulo excede o limite de " + MAX_ILLUSTRATIONS_PER_CHAPTER + " ilustrações intercaladas.");
+                }
+                if (ib.content() != null && ib.content().fileId() != null && !ib.content().fileId().isBlank()) {
+                    hasNonEmptyBlock = true;
                 }
             } else if (block instanceof ChapterBlockDto.SeparatorBlock) {
                 // separadores não contam para limites
             } else {
                 throw new IllegalArgumentException("Tipo de bloco desconhecido na posição " + (i + 1) + ".");
             }
+        }
+
+        if (!enforceEditorialMinimums) {
+            if (!hasNonEmptyBlock) {
+                throw new IllegalArgumentException("Rascunho privado precisa ter pelo menos um bloco não vazio.");
+            }
+            if (totalVisibleChars > MAX_VISIBLE_CHARACTERS_TOTAL) {
+                throw new IllegalArgumentException("Rascunho de light novel pode ter no máximo "
+                        + MAX_VISIBLE_CHARACTERS_TOTAL + " caracteres visíveis no total (encontrados: " + totalVisibleChars + ").");
+            }
+            return;
         }
 
         if (chapterType == ChapterType.FRONTISPIECE) {
