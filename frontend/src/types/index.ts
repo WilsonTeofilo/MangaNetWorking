@@ -196,3 +196,40 @@ export interface ReportPayload {
   description: string;
   reporterEmail?: string;
 }
+
+export interface BetaReaderTokenResponse {
+  tokenId: string;
+  chapterNumber: number;
+  readerUrl: string;
+  expiresAt: string;
+}
+
+export interface BetaReaderTokenSummary {
+  tokenId: string;
+  chapterNumber: number;
+  chapterTitle: string;
+  expiresAt: string;
+  expired: boolean;
+}
+
+export type StoryBibleCategory =
+  | 'CHARACTER'
+  | 'WORLD'
+  | 'MAGIC_SYSTEM'
+  | 'TIMELINE'
+  | 'OTHER';
+
+export interface StoryBibleNote {
+  id: string;
+  title: string;
+  content: string;
+  category: StoryBibleCategory;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateStoryBibleNote {
+  title: string;
+  content: string;
+  category: StoryBibleCategory;
+}

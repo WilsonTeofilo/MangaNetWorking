@@ -12,6 +12,7 @@ const WorkDetailPage = lazy(() => import('./pages/WorkDetailPage').then((m) => (
 const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })));
 const PasswordResetPage = lazy(() => import('./pages/PasswordResetPage').then((m) => ({ default: m.PasswordResetPage })));
 const ReaderPage = lazy(() => import('./pages/ReaderPage').then((m) => ({ default: m.ReaderPage })));
+const BetaReaderPage = lazy(() => import('./pages/BetaReaderPage').then((m) => ({ default: m.BetaReaderPage })));
 
 function RouteLoadingFallback() {
   return (
@@ -26,6 +27,17 @@ function RouteLoadingFallback() {
 function AppContent() {
   const { user, isAuthenticated } = useAuth();
   const nav = useAppNavigation();
+
+  if (nav.betaReaderToken) {
+    return (
+      <Suspense fallback={<RouteLoadingFallback />}>
+        <BetaReaderPage
+          token={nav.betaReaderToken}
+          onBackToHome={nav.exitBetaReaderRoute}
+        />
+      </Suspense>
+    );
+  }
 
   if (nav.passwordResetRoute) {
     return (
