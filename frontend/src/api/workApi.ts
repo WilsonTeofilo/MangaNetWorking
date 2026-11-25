@@ -22,6 +22,9 @@ export interface CreateChapterPayload {
   content?: string;
   blocksJson?: string;
   chapterType?: ChapterType;
+  authorNoteTop?: string;
+  authorNoteBottom?: string;
+  volumeId?: string;
 }
 
 /** Resumo de uma obra na lista "Minhas obras" (espelha `CreatorWorkSummaryResponseDto`). */
@@ -251,7 +254,7 @@ export interface CatalogReleaseDto {
   chapterId: string;
   chapterNumber: number;
   chapterTitle: string;
-  chapterType?: 'REGULAR' | 'PROLOGUE' | 'SPECIAL' | null;
+  chapterType?: ChapterType | null;
   publishedAt: string;
   totalChapters?: number;
   totalViews?: number;
@@ -368,11 +371,65 @@ export const workApi = {
     format?: 'IMAGE_PAGES' | 'PROSE';
     chapterType?: ChapterType;
     publicReleaseAt?: string;
+    authorNoteTop?: string;
+    authorNoteBottom?: string;
   }) {
     return request(`/works/${encodeURIComponent(workId)}/chapters/${chapterNumber}`, {
       method: 'PUT',
       body: JSON.stringify(payload),
     });
+  },
+
+  /** Lista os volumes da obra com contagem de ilustrações e capítulos. */
+  listVolumes(workId: string) {
+    return request<VolumeSummaryDto[]>(`/works/${encodeURIComponent(workId)}/volumes`, {
+      method: 'GET',
+    });
+  },
+
+  /** Cria um novo volume na obra (Light Novel ou Mangá). */
+  createVolume(
+    workId: string,
+    payload: { volumeNumber?: number; title?: string; coverUrl?: string } = {}
+  ) {
+    return request<VolumeSummaryDto>(`/works/${encodeURIComponent(workId)}/volumes`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  /** Atualiza título, capa ou status de um volume da obra. */
+  updateVolume(
+    workId: string,
+    volumeId: string,
+    payload: { title?: string; coverUrl?: string; status?: VolumeStatus }
+  ) {
+    return request<VolumeSummaryDto>(
+      `/works/${encodeURIComponent(workId)}/volumes/${encodeURIComponent(volumeId)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  /** Marca o volume como COMPLETED (capítulos existentes continuam editáveis). */
+  completeVolume(workId: string, volumeId: string) {
+    return request<VolumeSummaryDto>(
+      `/works/${encodeURIComponent(workId)}/volumes/${encodeURIComponent(volumeId)}/complete`,
+      { method: 'POST' }
+    );
+  },
+
+  /** Move um capítulo existente para outro volume da mesma obra. */
+  moveChapterToVolume(workId: string, chapterId: string, volumeId: string) {
+    return request<ChapterSummaryDto>(
+      `/works/${encodeURIComponent(workId)}/chapters/${encodeURIComponent(chapterId)}/volume`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ volumeId }),
+      }
+    );
   },
 
   /** Exclui um capitulo do proprio autor. */

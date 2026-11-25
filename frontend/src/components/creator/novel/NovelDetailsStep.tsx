@@ -1,7 +1,12 @@
 import React from 'react';
-import { Upload } from 'lucide-react';
-import { CHAPTER_TYPE_LABEL } from './novelEditorTypes';
+import { BookOpen, Upload } from 'lucide-react';
+import {
+  ALL_CHAPTER_TYPES,
+  CHAPTER_TYPE_HINT,
+  CHAPTER_TYPE_LABEL,
+} from './novelEditorTypes';
 import { ChapterType } from '../../../utils/proseEditorialPolicy';
+import { VolumeSummaryDto } from '../../../api/workApi';
 import { Field } from '../../ui/Field';
 import { ImageCropper } from '../../common/ImageCropper';
 
@@ -12,6 +17,9 @@ interface NovelDetailsStepProps {
   setChapterTitle: (title: string) => void;
   releaseDate: string;
   setReleaseDate: (date: string) => void;
+  volumes?: VolumeSummaryDto[];
+  selectedVolumeId: string;
+  setSelectedVolumeId: (volumeId: string) => void;
   coverPreview: string | null;
   coverInputRef: React.RefObject<HTMLInputElement | null>;
   onCoverFileSelected: (file: File) => void;
@@ -35,6 +43,9 @@ export function NovelDetailsStep({
   setChapterTitle,
   releaseDate,
   setReleaseDate,
+  volumes = [],
+  selectedVolumeId,
+  setSelectedVolumeId,
   coverPreview,
   coverInputRef,
   onCoverFileSelected,
@@ -53,14 +64,14 @@ export function NovelDetailsStep({
   const isEditing = editingNumber !== null && editingNumber !== undefined;
 
   return (
-    <div className="space-y-6 max-w-2xl">
+    <div className="space-y-6 max-w-3xl">
       {/* 1. Tipo de Capítulo */}
       <div>
         <label className="block font-body text-xs font-semibold text-[var(--mn-mute)] uppercase tracking-wider mb-2">
           TIPO DE CAPÍTULO
         </label>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {(['REGULAR', 'PROLOGUE', 'SPECIAL'] as const).map((t) => {
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {ALL_CHAPTER_TYPES.map((t) => {
             const disabled = t === 'PROLOGUE' && prologueTaken;
             const selected = chapterType === t;
             return (
@@ -81,11 +92,7 @@ export function NovelDetailsStep({
                 }`}
               >
                 <div className="font-display text-sm uppercase">{CHAPTER_TYPE_LABEL[t]}</div>
-                <div className="text-xs font-body mt-1 opacity-80">
-                  {t === 'REGULAR' && '6k-18k recomendados'}
-                  {t === 'PROLOGUE' && 'Capítulo 0 narrativo'}
-                  {t === 'SPECIAL' && 'Mínimo de 300 chars'}
-                </div>
+                <div className="text-xs font-body mt-1 opacity-80">{CHAPTER_TYPE_HINT[t]}</div>
               </button>
             );
           })}
@@ -93,7 +100,39 @@ export function NovelDetailsStep({
         {typeError && <p className="text-xs font-body text-[var(--mn-red)] mt-1.5">{typeError}</p>}
       </div>
 
-      {/* 2. Título do Capítulo */}
+      {/* 2. Volume de Destino */}
+      {volumes.length > 0 && (
+        <div>
+          <label
+            htmlFor="ln-volume-select"
+            className="flex items-center gap-1.5 font-body text-xs font-semibold text-[var(--mn-mute)] uppercase tracking-wider mb-2"
+          >
+            <BookOpen className="w-3.5 h-3.5 text-[var(--mn-yellow)]" />
+            VOLUME DE DESTINO
+          </label>
+          <select
+            id="ln-volume-select"
+            value={selectedVolumeId}
+            onChange={(e) => {
+              setSelectedVolumeId(e.target.value);
+              markDirty();
+            }}
+            className="w-full bg-[var(--mn-ink-2)] border-2 border-[var(--mn-line)] px-3 py-2.5 font-body text-sm text-[var(--mn-paper)] focus:outline-none focus:border-[var(--mn-yellow)]"
+          >
+            {volumes.map((vol) => (
+              <option key={vol.id} value={vol.id}>
+                Vol. #{vol.volumeNumber} — {vol.title} ({vol.illustrationCount}/{vol.maxIllustrations} ilustrações ·{' '}
+                {vol.status === 'COMPLETED' ? 'Finalizado' : 'Em andamento'})
+              </option>
+            ))}
+          </select>
+          <p className="text-xs font-body text-[var(--mn-mute)] mt-1">
+            Por padrão, o último volume em andamento é selecionado automaticamente. Cada volume comporta até 18 ilustrações.
+          </p>
+        </div>
+      )}
+
+      {/* 3. Título do Capítulo */}
       <div>
         <Field
           label="TÍTULO DO CAPÍTULO"
@@ -115,7 +154,7 @@ export function NovelDetailsStep({
         </p>
       </div>
 
-      {/* 3. Agendamento Opcional */}
+      {/* 4. Agendamento Opcional */}
       <div>
         <Field
           label="DATA E HORA DE LANÇAMENTO (OPCIONAL)"
@@ -131,7 +170,7 @@ export function NovelDetailsStep({
         </p>
       </div>
 
-      {/* 4. Capa Opcional do Capítulo */}
+      {/* 5. Capa Opcional do Capítulo */}
       <div>
         <label className="block font-body text-xs font-semibold text-[var(--mn-mute)] uppercase tracking-wider mb-2">
           CAPA DO CAPÍTULO (OPCIONAL)

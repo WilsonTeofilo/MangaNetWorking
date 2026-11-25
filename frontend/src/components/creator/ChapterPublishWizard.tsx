@@ -1,6 +1,7 @@
 import { LightNovelChapterWizard } from './LightNovelChapterWizard';
 import { MangaChapterWizard } from './manga/MangaChapterWizard';
 import type { ChapterDraft } from './LightNovelChapterWizard';
+import type { VolumeSummaryDto } from '../../api/workApi';
 import { useAuth } from '../../context/AuthContext';
 
 export type { ChapterDraft };
@@ -14,6 +15,8 @@ export interface ChapterPublishWizardProps {
   draft?: ChapterDraft | null;
   /** Números de capítulo já usados na obra (light novel: impede um segundo capítulo 0). */
   existingChapterNumbers?: number[];
+  /** Volumes cadastrados da obra (para seleção e medidor de ilustrações). */
+  volumes?: VolumeSummaryDto[];
   /** Publicou/editou: o painel recarrega a lista de capítulos. */
   onPublished?: () => void;
 }

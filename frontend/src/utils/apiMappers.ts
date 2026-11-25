@@ -1,4 +1,4 @@
-import { Work, Chapter, VolumeSummary } from '../types';
+import { Work, Chapter, VolumeSummary, ChapterType } from '../types';
 import { FeedWorkDto, WorkDetailsDto, ChapterSummaryDto, VolumeSummaryDto, CatalogWorkDto, CatalogReleaseDto } from '../api/workApi';
 
 const VALID_GENRES = [
@@ -152,7 +152,7 @@ export interface ReleaseRow {
   chapterId: string;
   chapterNumber: number;
   chapterTitle: string;
-  chapterType: 'REGULAR' | 'PROLOGUE' | 'SPECIAL';
+  chapterType: ChapterType;
   publishedAt: string;
   totalChapters: number;
   totalViews: number;

@@ -316,4 +316,96 @@ describe('useLightNovelEditor', () => {
 
     unmount();
   });
+
+  it('TASK-LN-04: envia version: 2 quando há system_box e inclui authorNoteTop/Bottom sem contar no limite editorial', async () => {
+    const { result, unmount } = renderHook(() => useLightNovelEditor(defaultProps));
+
+    const proseText = 'Texto narrativo suficiente para cumprir o mínimo editorial de capítulo regular. '.repeat(20);
+    const firstKey = result.current.blocks[0].key;
+
+    act(() => {
+      result.current.setChapterTitle('Capítulo com Sistema RPG');
+      result.current.updateBlock(firstKey, (b) => ({ ...b, text: proseText }));
+      result.current.addBlockAt(0, {
+        key: 'sys-1',
+        type: 'system_box',
+        title: '[SISTEMA] STATUS',
+        text: 'Nível 10 · **Força +5**',
+      });
+      result.current.setAuthorNoteTop('Recado inicial do autor.');
+      result.current.setAuthorNoteBottom('Recado final do autor.');
+    });
+
+    expect(result.current.editorial.valid).toBe(true);
+    expect(result.current.systemBoxCount).toBe(1);
+    expect(result.current.totalWords).toBeGreaterThan(0);
+
+    await act(async () => {
+      await result.current.handlePublish();
+    });
+
+    const [, callPayload] = vi.mocked(workApi.createChapter).mock.calls[0];
+    const parsed = JSON.parse(callPayload.blocksJson as string);
+    expect(parsed.version).toBe(2);
+    expect(parsed.blocks[1].type).toBe('system_box');
+    expect(parsed.blocks[1].content).toEqual({
+      title: '[SISTEMA] STATUS',
+      text: 'Nível 10 · **Força +5**',
+    });
+    expect(callPayload.authorNoteTop).toBe('Recado inicial do autor.');
+    expect(callPayload.authorNoteBottom).toBe('Recado final do autor.');
+
+    unmount();
+  });
+
+  it('TASK-LN-04: FRONTISPIECE aceita 0 caracteres quando possui 1+ ilustração e bloqueia se ultrapassar cota de 18 do volume', () => {
+    const { result, unmount } = renderHook(() =>
+      useLightNovelEditor({
+        ...defaultProps,
+        volumes: [
+          {
+            id: 'vol-1',
+            volumeNumber: 1,
+            title: 'Volume 1',
+            status: 'IN_PROGRESS',
+            illustrationCount: 17,
+            maxIllustrations: 18,
+            chapters: [],
+          },
+        ],
+      })
+    );
+
+    act(() => {
+      result.current.setChapterType('FRONTISPIECE');
+      result.current.addBlockAt(0, {
+        key: 'ill-1',
+        type: 'illustration',
+        fileId: 'file-front-1',
+        altText: 'Abertura',
+        width: 100,
+      });
+    });
+
+    expect(result.current.selectedVolumeId).toBe('vol-1');
+    expect(result.current.projectedVolumeIllustrations).toBe(18);
+    expect(result.current.volumeQuotaExceeded).toBe(false);
+    expect(result.current.editorial.valid).toBe(true);
+
+    act(() => {
+      result.current.addBlockAt(1, {
+        key: 'ill-2',
+        type: 'illustration',
+        fileId: 'file-front-2',
+        altText: 'Extra além da cota',
+        width: 100,
+      });
+    });
+
+    expect(result.current.projectedVolumeIllustrations).toBe(19);
+    expect(result.current.volumeQuotaExceeded).toBe(true);
+    expect(result.current.maxStep).toBe(2);
+
+    unmount();
+  });
 });
