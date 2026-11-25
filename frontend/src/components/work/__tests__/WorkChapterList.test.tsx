@@ -1,4 +1,6 @@
+import { act } from 'react';
 import { describe, it, expect, vi } from 'vitest';
+import { createRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { WorkChapterList } from '../WorkChapterList';
 import { Work, VolumeSummary, Chapter } from '../../../types';
@@ -116,5 +118,54 @@ describe('WorkChapterList (Estante de Volumes)', () => {
     expect(html).toContain('Volume 2 — Novo Horizonte');
     expect(html).toContain('EM ANDAMENTO');
     expect(html).toContain('0 capítulos');
+  });
+
+  it('expande o volume do resumeChapter e alterna sanfona via VolumeAccordionItem', () => {
+    (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    const onChapterClick = vi.fn();
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    act(() => {
+      root.render(
+        <WorkChapterList
+          work={mockWork}
+          chapters={[ch0, ch1]}
+          volumes={volumes}
+          resumeChapter={ch1}
+          chapterFinished={false}
+          chaptersError={false}
+          sortOrder="asc"
+          onToggleSortOrder={vi.fn()}
+          onChapterClick={onChapterClick}
+          offlineChapterIds={new Set()}
+          downloadingChapterId={null}
+          onDownloadOffline={vi.fn()}
+        />
+      );
+    });
+
+    // Volume 1 deve estar expandido automaticamente porque contém resumeChapter (ch1)
+    expect(container.textContent).toContain('O Despertar');
+    expect(container.textContent).toContain('A Jornada');
+    expect(container.textContent).toContain('Continuar de onde parou');
+
+    // Clicar no botão do Volume 2 expande o painel vazio do Volume 2
+    const vol2Btn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Volume 2 — Novo Horizonte')
+    );
+    expect(vol2Btn).toBeDefined();
+
+    act(() => {
+      vol2Btn?.click();
+    });
+
+    expect(container.textContent).toContain('Nenhum capítulo publicado neste volume ainda.');
+
+    act(() => {
+      root.unmount();
+    });
+    container.remove();
   });
 });

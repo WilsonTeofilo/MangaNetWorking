@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { FileText, ChevronDown, Pencil, Trash2 } from 'lucide-react';
 import {
   workApi,
@@ -205,6 +205,28 @@ export function CreatorChaptersPage() {
   };
 
   const volumeById = new Map(volumes.map((v) => [v.id, v]));
+
+  // Consolida números de capítulo de TODOS os volumes + lista plana da obra (numeração contínua)
+  const allExistingChapterNumbers = useMemo(() => {
+    const nums = new Set<number>();
+    for (const row of chapters) {
+      if (Number.isFinite(row.chapterNumber)) nums.add(row.chapterNumber);
+    }
+    for (const vol of volumes) {
+      for (const ch of vol.chapters ?? []) {
+        if (Number.isFinite(ch.chapterNumber)) nums.add(ch.chapterNumber);
+      }
+    }
+    return Array.from(nums).sort((a, b) => a - b);
+  }, [chapters, volumes]);
+
+  const suggestedNextChapterNumber = useMemo(
+    () =>
+      allExistingChapterNumbers.length === 0
+        ? 1
+        : Math.max(0, ...allExistingChapterNumbers) + 1,
+    [allExistingChapterNumbers]
+  );
 
   return (
     <section className="mn-container py-10 space-y-6">
@@ -426,18 +448,15 @@ export function CreatorChaptersPage() {
             </div>
           )}
           <ChapterPublishWizard
-            // A chave remonta o wizard quando o capitulo em edicao muda: sem isso o
-            // estado inicial (paginas salvas, titulo, capa) ficaria do capitulo anterior.
-            key={editing ? `edicao-${editing.chapterNumber}` : 'novo'}
+            // A chave remonta o wizard quando a obra ou o capitulo em edicao muda: sem isso o
+            // estado inicial (paginas salvas, titulo, capa) ficaria do capitulo/obra anterior.
+            key={editing ? `${selectedWork.id}-edicao-${editing.chapterNumber}` : `${selectedWork.id}-novo`}
             workId={selectedWork.id}
             workTitle={selectedWork.title}
             workFormat={selectedWork.format}
-            nextChapterNumber={
-              editing?.chapterNumber ??
-              Math.max(0, ...chapters.map((row) => row.chapterNumber)) + 1
-            }
+            nextChapterNumber={editing?.chapterNumber ?? suggestedNextChapterNumber}
             draft={editing}
-            existingChapterNumbers={chapters.map((row) => row.chapterNumber)}
+            existingChapterNumbers={allExistingChapterNumbers}
             volumes={volumes}
             onPublished={() => {
               setReloadToken((token) => token + 1);

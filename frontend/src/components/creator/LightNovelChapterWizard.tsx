@@ -106,7 +106,7 @@ export function LightNovelChapterWizard({
             typeError={editor.typeError}
             prologueTaken={editor.prologueTaken}
             editingNumber={effectiveEditingNumber}
-            nextChapterNumber={nextChapterNumber}
+            nextChapterNumber={editor.nextChapterNumber}
             markDirty={editor.markDirty}
           />
         )}

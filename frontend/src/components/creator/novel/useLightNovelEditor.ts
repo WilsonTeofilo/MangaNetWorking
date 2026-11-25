@@ -90,6 +90,27 @@ export function useLightNovelEditor({
   onSaved,
 }: UseLightNovelEditorProps) {
   const { user } = useAuth();
+  const isEditing = editingNumber !== null && editingNumber !== undefined;
+
+  // Consolida números de capítulo de TODOS os volumes da obra (numeração contínua)
+  const allExistingNumbers = useMemo(() => {
+    const nums = new Set<number>(existingChapterNumbers);
+    for (const vol of volumes) {
+      for (const ch of vol.chapters ?? []) {
+        if (Number.isFinite(ch.chapterNumber)) {
+          nums.add(ch.chapterNumber);
+        }
+      }
+    }
+    return Array.from(nums);
+  }, [existingChapterNumbers, volumes]);
+
+  const resolvedNextChapterNumber = useMemo(() => {
+    if (isEditing) return editingNumber ?? nextChapterNumber;
+    const maxExisting = allExistingNumbers.length > 0 ? Math.max(0, ...allExistingNumbers) : 0;
+    return Math.max(nextChapterNumber, maxExisting + 1, 1);
+  }, [isEditing, editingNumber, nextChapterNumber, allExistingNumbers]);
+
   // No modo edição com conteúdo gravado, inicia direto na etapa 2 (Editor de texto/blocos)
   const [step, setStep] = useState(() => {
     if (
@@ -103,7 +124,8 @@ export function useLightNovelEditor({
   });
   const [chapterType, setChapterType] = useState<ChapterType>(draft?.chapterType ?? 'REGULAR');
   const [chapterTitle, setChapterTitle] = useState(
-    draft?.title ?? (nextChapterNumber === 1 ? 'Capítulo 1' : `Capítulo ${nextChapterNumber}`)
+    draft?.title ??
+      (resolvedNextChapterNumber === 1 ? 'Capítulo 1' : `Capítulo ${resolvedNextChapterNumber}`)
   );
   const [blocks, setBlocks] = useState<EditorBlock[]>(() => initialBlocks(draft));
   const [authorNoteTop, setAuthorNoteTop] = useState(draft?.authorNoteTop ?? '');
@@ -148,8 +170,20 @@ export function useLightNovelEditor({
   const textareaRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
 
   const draftKey = `mn:ln-draft:${user.uid}:${workId}:${draft?.chapterNumber ?? 'novo'}`;
-  const prologueTaken = existingChapterNumbers.includes(0) && editingNumber !== 0;
-  const isEditing = editingNumber !== null && editingNumber !== undefined;
+  const prologueTaken = allExistingNumbers.includes(0) && editingNumber !== 0;
+
+  // Atualiza sugestão automática de título quando volumes/capítulos chegam assincronamente
+  const prevSuggestedNumberRef = useRef(resolvedNextChapterNumber);
+  useEffect(() => {
+    if (isEditing) return;
+    const prevNum = prevSuggestedNumberRef.current;
+    if (prevNum !== resolvedNextChapterNumber) {
+      prevSuggestedNumberRef.current = resolvedNextChapterNumber;
+      if (!dirty && chapterTitle === `Capítulo ${prevNum}`) {
+        setChapterTitle(`Capítulo ${resolvedNextChapterNumber}`);
+      }
+    }
+  }, [isEditing, resolvedNextChapterNumber, dirty, chapterTitle]);
 
   // Sincroniza o volume padrão caso a lista chegue assincronamente
   useEffect(() => {
@@ -281,7 +315,7 @@ export function useLightNovelEditor({
 
   const typeError =
     chapterType === 'PROLOGUE' && prologueTaken
-      ? 'Esta obra já possui um capítulo 0. Edite o prólogo existente.'
+      ? 'Esta obra já possui um capítulo 0 (Prólogo). Apenas um capítulo 0 é permitido por obra — edite o prólogo existente ou escolha outro tipo.'
       : null;
 
   const titleValid = !titleError && !typeError;
@@ -554,7 +588,7 @@ export function useLightNovelEditor({
         }
         setSuccess('Capítulo atualizado com sucesso!');
       } else {
-        const assignedNumber = chapterType === 'PROLOGUE' ? 0 : nextChapterNumber;
+        const assignedNumber = chapterType === 'PROLOGUE' ? 0 : resolvedNextChapterNumber;
         await workApi.createChapter(workId, {
           chapterNumber: assignedNumber,
           title: chapterTitle.trim(),
@@ -605,7 +639,7 @@ export function useLightNovelEditor({
     selectedVolumeId,
     draft?.id,
     draft?.volumeId,
-    nextChapterNumber,
+    resolvedNextChapterNumber,
     draftKey,
     onSaved,
   ]);
@@ -680,6 +714,7 @@ export function useLightNovelEditor({
     blockInputRefs,
     textareaRefs,
     prologueTaken,
+    nextChapterNumber: resolvedNextChapterNumber,
     selectCoverFile,
     removeCover,
     cropConfirmed,

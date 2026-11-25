@@ -72,32 +72,47 @@ export function NovelDetailsStep({
         </label>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {ALL_CHAPTER_TYPES.map((t) => {
-            const disabled = t === 'PROLOGUE' && prologueTaken;
+            const isPrologueBlocked = t === 'PROLOGUE' && prologueTaken;
             const selected = chapterType === t;
             return (
               <button
                 key={t}
                 type="button"
-                disabled={disabled}
+                aria-disabled={isPrologueBlocked}
                 onClick={() => {
                   setChapterType(t);
                   markDirty();
                 }}
                 className={`p-3 border-2 text-left transition-all ${
-                  selected
-                    ? 'border-[var(--mn-yellow)] bg-[var(--mn-yellow)] text-black font-bold shadow-[2px_2px_0_var(--mn-paper)]'
-                    : disabled
-                      ? 'border-[var(--mn-line)] opacity-40 cursor-not-allowed bg-[var(--mn-ink-2)] text-[var(--mn-mute)]'
-                      : 'border-[var(--mn-line)] bg-[var(--mn-ink)] text-[var(--mn-paper)] hover:border-[var(--mn-paper)]'
+                  selected && isPrologueBlocked
+                    ? 'border-[var(--mn-red)] bg-[var(--mn-red)]/15 text-[var(--mn-paper)] shadow-[2px_2px_0_var(--mn-red)]'
+                    : selected
+                      ? 'border-[var(--mn-yellow)] bg-[var(--mn-yellow)] text-black font-bold shadow-[2px_2px_0_var(--mn-paper)]'
+                      : isPrologueBlocked
+                        ? 'border-[var(--mn-line)] opacity-60 bg-[var(--mn-ink-2)] text-[var(--mn-mute)] hover:border-[var(--mn-red)]'
+                        : 'border-[var(--mn-line)] bg-[var(--mn-ink)] text-[var(--mn-paper)] hover:border-[var(--mn-paper)]'
                 }`}
               >
                 <div className="font-display text-sm uppercase">{CHAPTER_TYPE_LABEL[t]}</div>
                 <div className="text-xs font-body mt-1 opacity-80">{CHAPTER_TYPE_HINT[t]}</div>
+                {isPrologueBlocked && (
+                  <div className="text-[11px] font-pixel uppercase text-[var(--mn-yellow)] mt-1">
+                    Capítulo 0 já existe na obra
+                  </div>
+                )}
               </button>
             );
           })}
         </div>
-        {typeError && <p className="text-xs font-body text-[var(--mn-red)] mt-1.5">{typeError}</p>}
+        {(typeError || (prologueTaken && chapterType === 'PROLOGUE')) && (
+          <p
+            role="alert"
+            className="mt-2 border-2 border-[var(--mn-red)] bg-[var(--mn-red)]/10 px-3 py-2 text-xs font-body text-[var(--mn-paper)]"
+          >
+            {typeError ??
+              'Esta obra já possui um capítulo 0 (Prólogo). Apenas um capítulo 0 é permitido por obra — edite o prólogo existente ou escolha outro tipo.'}
+          </p>
+        )}
       </div>
 
       {/* 2. Volume de Destino */}
@@ -145,11 +160,19 @@ export function NovelDetailsStep({
           error={titleError ?? undefined}
           required
         />
-        <p className="text-xs font-body text-[var(--mn-mute)] mt-1">
+        <p
+          className={`text-xs font-body mt-1 ${
+            !isEditing && chapterType === 'PROLOGUE' && prologueTaken
+              ? 'text-[var(--mn-red)]'
+              : 'text-[var(--mn-mute)]'
+          }`}
+        >
           {isEditing
             ? `Editando capítulo #${editingNumber}`
             : chapterType === 'PROLOGUE'
-              ? 'Será indexado como Capítulo 0'
+              ? prologueTaken
+                ? 'Capítulo 0 já existe nesta obra — escolha outro tipo ou edite o prólogo existente.'
+                : 'Será indexado como Capítulo 0'
               : `Será indexado como Capítulo ${nextChapterNumber}`}
         </p>
       </div>

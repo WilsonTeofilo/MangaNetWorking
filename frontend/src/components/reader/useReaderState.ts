@@ -17,6 +17,20 @@ import { AdSlot } from '../ads/AdOverlay';
 const AD_EVERY_PAGES = 30;
 const VALID_PROSE_THEMES: ProseTheme[] = ['dark', 'sepia', 'light', 'amoled'];
 
+function extractOrderedChapterNumbers(work: Work): number[] {
+  if (work.volumes && work.volumes.length > 0) {
+    const sortedVols = [...work.volumes].sort((a, b) => a.volumeNumber - b.volumeNumber);
+    const fromVols = sortedVols.flatMap((v) =>
+      [...(v.chapters ?? [])].sort((a, b) => a.number - b.number).map((c) => c.number)
+    );
+    if (fromVols.length > 0) return fromVols;
+  }
+  if (work.chapters && work.chapters.length > 0) {
+    return [...work.chapters].sort((a, b) => a.number - b.number).map((c) => c.number);
+  }
+  return [];
+}
+
 interface UseReaderStateProps {
   work: Work;
   chapter: Chapter;
@@ -46,18 +60,9 @@ export function useReaderState({
   const [proseBlocks, setProseBlocks] = useState<ProseBlock[]>([]);
   const [authorNoteTop, setAuthorNoteTop] = useState<string | null>(chapter.authorNoteTop ?? null);
   const [authorNoteBottom, setAuthorNoteBottom] = useState<string | null>(chapter.authorNoteBottom ?? null);
-  const [orderedChapterNumbers, setOrderedChapterNumbers] = useState<number[]>(() => {
-    if (work.volumes && work.volumes.length > 0) {
-      const sortedVols = [...work.volumes].sort((a, b) => a.volumeNumber - b.volumeNumber);
-      return sortedVols.flatMap((v) =>
-        [...v.chapters].sort((a, b) => a.number - b.number).map((c) => c.number)
-      );
-    }
-    if (work.chapters && work.chapters.length > 0) {
-      return [...work.chapters].sort((a, b) => a.number - b.number).map((c) => c.number);
-    }
-    return [];
-  });
+  const [orderedChapterNumbers, setOrderedChapterNumbers] = useState<number[]>(() =>
+    extractOrderedChapterNumbers(work)
+  );
   const [earlyAccessLocked, setEarlyAccessLocked] = useState(false);
   const [chapterLikes, setChapterLikes] = useState(Number(chapter.likes ?? 0));
   const [chapterLiked, setChapterLiked] = useState(Boolean(chapter.likedByMe));
@@ -291,36 +296,71 @@ export function useReaderState({
     }
   }, [currentPage, cumulativePages, chapterFormat]);
 
-  // Carrega ordem de capítulos entre volumes caso work não tenha vindo com volumes/chapters
+  const workVolumesLen = work.volumes?.length ?? 0;
+  const workChaptersLen = work.chapters?.length ?? 0;
+
+  // Carrega ordem de capítulos entre volumes via listVolumes caso work.volumes e work.chapters estejam vazios
   useEffect(() => {
-    if (orderedChapterNumbers.length > 0) return;
+    const direct = extractOrderedChapterNumbers(work);
+    if (direct.length > 0) {
+      setOrderedChapterNumbers(direct);
+      return;
+    }
+
+    if (workVolumesLen > 0 || workChaptersLen > 0) return;
+
     let active = true;
-    workApi
-      .getWorkBySlug(work.slug)
-      .then((dto) => {
-        if (!active) return;
-        if (Array.isArray(dto.volumes) && dto.volumes.length > 0) {
-          const sortedVols = [...dto.volumes].sort((a, b) => a.volumeNumber - b.volumeNumber);
-          setOrderedChapterNumbers(
-            sortedVols.flatMap((v) =>
+
+    const loadFallbackFromWork = () => {
+      if (typeof workApi.getWorkBySlug !== 'function') return Promise.resolve();
+      return workApi
+        .getWorkBySlug(work.slug)
+        .then((dto) => {
+          if (!active) return;
+          if (Array.isArray(dto.volumes) && dto.volumes.length > 0) {
+            const sortedVols = [...dto.volumes].sort((a, b) => a.volumeNumber - b.volumeNumber);
+            const nums = sortedVols.flatMap((v) =>
               [...(v.chapters ?? [])]
                 .sort((a, b) => a.chapterNumber - b.chapterNumber)
                 .map((c) => c.chapterNumber)
-            )
-          );
-        } else if (Array.isArray(dto.chapters) && dto.chapters.length > 0) {
-          setOrderedChapterNumbers(
-            [...dto.chapters]
+            );
+            if (nums.length > 0) setOrderedChapterNumbers(nums);
+          } else if (Array.isArray(dto.chapters) && dto.chapters.length > 0) {
+            setOrderedChapterNumbers(
+              [...dto.chapters]
+                .sort((a, b) => a.chapterNumber - b.chapterNumber)
+                .map((c) => c.chapterNumber)
+            );
+          }
+        })
+        .catch(() => {});
+    };
+
+    workApi
+      .listVolumes(work.id)
+      .then((volumes) => {
+        if (!active) return;
+        if (Array.isArray(volumes) && volumes.length > 0) {
+          const sortedVols = [...volumes].sort((a, b) => a.volumeNumber - b.volumeNumber);
+          const nums = sortedVols.flatMap((v) =>
+            [...(v.chapters ?? [])]
               .sort((a, b) => a.chapterNumber - b.chapterNumber)
               .map((c) => c.chapterNumber)
           );
+          if (nums.length > 0) {
+            setOrderedChapterNumbers(nums);
+            return;
+          }
         }
+        return loadFallbackFromWork();
       })
-      .catch(() => {});
+      .catch(() => loadFallbackFromWork());
+
     return () => {
       active = false;
     };
-  }, [work.slug, orderedChapterNumbers.length]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [work.id, work.slug, workVolumesLen, workChaptersLen]);
 
   const currentIdxInOrder = orderedChapterNumbers.indexOf(chapter.number);
   const prevChapterNumber =
