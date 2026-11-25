@@ -101,6 +101,27 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.NOT_FOUND, "Not Found", ex.getMessage(), request);
     }
 
+    @ExceptionHandler(BetaTokenLimitExceededException.class)
+    public ResponseEntity<Map<String, Object>> handleBetaTokenLimitExceeded(
+            BetaTokenLimitExceededException ex, HttpServletRequest request
+    ) {
+        return build(HttpStatus.UNPROCESSABLE_ENTITY, "Unprocessable Entity", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(StoryBibleLimitExceededException.class)
+    public ResponseEntity<Map<String, Object>> handleStoryBibleLimitExceeded(
+            StoryBibleLimitExceededException ex, HttpServletRequest request
+    ) {
+        return build(HttpStatus.UNPROCESSABLE_ENTITY, "Unprocessable Entity", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(BetaTokenExpiredException.class)
+    public ResponseEntity<Map<String, Object>> handleBetaTokenExpired(
+            BetaTokenExpiredException ex, HttpServletRequest request
+    ) {
+        return build(HttpStatus.GONE, "Gone", ex.getMessage(), request);
+    }
+
     /** Parâmetro obrigatório ausente na query string (ex.: `?email=`). */
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public ResponseEntity<Map<String, Object>> handleMissingParameter(

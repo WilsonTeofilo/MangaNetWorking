@@ -149,6 +149,13 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/feed/sync").hasRole("MODERATOR")
                         // As obras do proprio autor: dados privados do painel.
                         .requestMatchers(HttpMethod.GET, "/api/works/mine").hasRole("CREATOR")
+                        // Beta Reader (leitura pública por token SHA-256; gestão apenas do criador) e Story Bible.
+                        // Devem vir ANTES de GET /api/works/** permitAll() porque o primeiro match vence.
+                        .requestMatchers(HttpMethod.GET, "/api/beta-reader/**").permitAll()
+                        .requestMatchers("/api/works/*/story-bible", "/api/works/*/story-bible/**").hasRole("CREATOR")
+                        .requestMatchers(HttpMethod.GET, "/api/works/*/beta-tokens").hasRole("CREATOR")
+                        .requestMatchers(HttpMethod.POST, "/api/works/*/chapters/*/beta-token").hasRole("CREATOR")
+                        .requestMatchers(HttpMethod.DELETE, "/api/works/*/beta-tokens/*").hasRole("CREATOR")
                         .requestMatchers(HttpMethod.GET, "/api/works/**").permitAll()
                         // Comentário da obra é ação de leitor: vale para qualquer conta autenticada,
                         // então precisa vir ANTES da regra de POST de /api/works/** (só criador).

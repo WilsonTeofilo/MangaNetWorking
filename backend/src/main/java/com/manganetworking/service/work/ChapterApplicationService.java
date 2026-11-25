@@ -408,6 +408,20 @@ public class ChapterApplicationService {
         boolean paymentsConfigured = accessToken != null && !accessToken.isBlank();
         boolean supportEnabled = author != null && author.isMonetizationUnlocked() && paymentsConfigured;
 
+        return buildChapterReadResponseDto(work, chapter, likedByMe, supportEnabled);
+    }
+
+    /**
+     * Monta o {@link ChapterReadResponseDto} de leitura de capítulo sem efeitos colaterais.
+     * Reutilizado pelo módulo isolado de Beta Reader para evitar duplicação.
+     */
+    public static ChapterReadResponseDto buildChapterReadResponseDto(
+            WorkEntity work,
+            ChapterEntity chapter,
+            boolean likedByMe,
+            boolean supportEnabled
+    ) {
+        CreatorEntity author = work.getAuthor();
         return new ChapterReadResponseDto(
                 false,
                 chapter.getId(),
@@ -415,7 +429,7 @@ public class ChapterApplicationService {
                 chapter.getChapterNumber(),
                 chapter.getTitle(),
                 chapter.getPagesJson(),
-                chapter.getLikes(),
+                chapter.getLikes() != null ? chapter.getLikes() : 0L,
                 likedByMe,
                 author != null ? "@" + author.getHandle() : "",
                 author != null ? author.getId() : null,
