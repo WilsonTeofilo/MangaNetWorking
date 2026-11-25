@@ -1,7 +1,7 @@
 # PLAN-MANGA-VOLUMES-ONESHOT-UX.md
 ## Planejamento Editorial e UX — Mangá: Volumes, Capítulos Semanais e One-Shots
 
-**Status:** REVISADO (v2.0 — Auditoria Imparcial + Pesquisa Real de Mercado)  
+**Status:** REVISADO (v2.1 — Pesquisa Real + Auditoria de Código + Auditoria Visual em Localhost)  
 **Data:** 25/11/2026  
 **Responsável:** Hermes (Tech Lead & Arquiteto Principal)  
 **Referência Irmã:** `PLAN-LIGHT-NOVEL-VOLUMES-UX.md`
@@ -141,6 +141,19 @@ O `FeedController.java` e o `WorkFeedDocument.java` já separam `MANGA` e `LIGHT
 | **Frontend (Reader)** | Navegação entre capítulos não agrupa nem troca por **Volume** (drawer/seletor de volumes) | `ReaderPage.tsx`, `WorkDetailPage.tsx` |
 | **Frontend (Feed)** | `HomePage` e `CatalogPage` filtram apenas `MANGA` / `LIGHT_NOVEL`, sem seção/filtro `ONE_SHOT` | `HomePage.tsx`, `CatalogPage.tsx` |
 
+### 5.3 Achados da Auditoria Visual ao Vivo (`http://localhost:5173`)
+Navegação completa realizada no navegador (desktop `1280×800` e mobile `390×844`):
+- **Home & Catálogo:** Identidade visual forte (preto + amarelo `#FFD000`), drawer de filtros do catálogo (`Status`, `Público`, `Ordem`) bem organizado. Porém:
+  - A barra sticky `VER POR FORMATO` na Home e a barra sticky de gêneros no Catálogo **recortam levemente** o topo do título/cards abaixo ao rolar.
+  - Na Home, o link `VER TODOS` da sidebar `MAIS VISUALIZADOS` quebra em 2 linhas e `?inicio=manga` vaza na URL ao ir para o Catálogo.
+- **Página da Obra (`teste miomya`):** Estrutura em 2 colunas (`LISTA DE CAPÍTULOS` + `SOBRE O CRIADOR` / `CRONOGRAMA EDITORIAL`) já é a base perfeita para receber a **Estante de Volumes em Sanfona** sem quebrar o layout.
+- **Leitor de Mangá (`MangaReaderView` em ação):**
+  - Em `1280×800` no modo `PÁGINA`, a altura máxima da imagem (`85vh`) empurra os botões `ANTERIOR / 1 DE 8 / PRÓXIMA` para baixo da dobra, parcialmente atrás do rodapé fixo.
+  - Faltam **Ajuste de Tela (`Fit Width` / `Fit Height` / `Original`)**, **Página Dupla (Double Spread)**, **Toggle RTL/LTR** e **Seletor rápido de Capítulo/Página**.
+  - O modal de `AdOverlay` (15s) no modo `SCROLL` disparou **prematuramente** com ~600px de rolagem (antes do fim real do capítulo), e o botão `×` após `0s` sobrepõe o rótulo de tempo.
+  - Botão desabilitado `PRÓXIMO CAP.` mantém borda amarela brilhante parecendo clicável.
+- **Mobile (`390×844`):** No perfil público do criador, `SEGUIDORES` estoura levemente a borda do box de 3 colunas e a barra fixa inferior cobre parte dos últimos cards.
+
 ---
 
 ## 6. Plano de Execução Sugerido (Para Fatiamento Futuro em TASKs)
@@ -159,8 +172,9 @@ O `FeedController.java` e o `WorkFeedDocument.java` já separam `MANGA` e `LIGHT
    - Reaproveitar o mesmo layout de estante/sanfona de Volumes planejado para a Light Novel na `WorkDetailPage` e no Workspace do Criador (com medidor `X / 250 pgs` e trava visual de `140 pgs mín` para finalizar).
 5. **Bloco MANGA-5 (Frontend — Feed & One-Shots):**
    - Seção dedicada de One-Shots na `HomePage` + filtro `Séries | One-Shots` na `CatalogPage` + badge `ONE-SHOT`.
-6. **Bloco MANGA-6 (Frontend — Evolução do MangaReaderView):**
-   - Toggle **RTL / LTR** no modo paginado (com default `RTL` para mangá japonês), **tap zones** laterais na imagem, **preload** da página seguinte e seletor rápido de Volume/Capítulo.
+6. **Bloco MANGA-6 (Frontend — Evolução do MangaReaderView + Correções Visuais):**
+   - Toggle **RTL / LTR** no modo paginado (com default `RTL` para mangá japonês), **Ajuste de Tela (`Fit Width` / `Fit Height` / `Original`)**, opção de **Página Dupla** no desktop, **tap zones** laterais na imagem, **preload** da página seguinte e seletor rápido de Volume/Capítulo.
+   - Corrigir altura da imagem no modo `PÁGINA` para os botões `ANTERIOR / PRÓXIMA` não ficarem atrás do rodapé fixo em `1280×800`, corrigir disparo prematuro do `AdOverlay` no modo `SCROLL`, e corrigir recorte das barras sticky na Home/Catálogo.
 
 ---
 
