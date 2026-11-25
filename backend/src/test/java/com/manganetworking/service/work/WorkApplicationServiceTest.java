@@ -9,6 +9,7 @@ import com.manganetworking.domain.relational.CreatorEntity;
 import com.manganetworking.domain.relational.WorkEntity;
 import com.manganetworking.repository.jpa.ChapterRepository;
 import com.manganetworking.repository.jpa.CreatorRepository;
+import com.manganetworking.repository.jpa.VolumeRepository;
 import com.manganetworking.repository.jpa.WorkRepository;
 import com.manganetworking.service.feed.event.WorkFeedSyncEvent;
 import com.manganetworking.service.session.SessionService;
@@ -51,6 +52,9 @@ class WorkApplicationServiceTest {
 
     @Mock
     private CreatorRepository creatorRepository;
+
+    @Mock
+    private VolumeRepository volumeRepository;
 
     @Mock
     private ApplicationEventPublisher eventPublisher;
@@ -302,6 +306,42 @@ class WorkApplicationServiceTest {
         } finally {
             SecurityContextHolder.clearContext();
         }
+    }
+
+    @Test
+    @DisplayName("Deve criar Volume 1 (IN_PROGRESS) automaticamente ao cadastrar obra")
+    void shouldAutoCreateVolume1OnCreateWork() {
+        when(creatorRepository.findById(creatorId)).thenReturn(Optional.of(author));
+        when(workRepository.findBySlug(any())).thenReturn(Optional.empty());
+        when(workRepository.save(any(WorkEntity.class))).thenAnswer(i -> {
+            WorkEntity w = i.getArgument(0);
+            w.setId(UUID.randomUUID());
+            return w;
+        });
+        when(volumeRepository.save(any(com.manganetworking.domain.relational.VolumeEntity.class))).thenAnswer(i -> {
+            var v = i.getArgument(0, com.manganetworking.domain.relational.VolumeEntity.class);
+            v.setId(UUID.randomUUID());
+            return v;
+        });
+
+        CreateWorkRequestDto dto = new CreateWorkRequestDto(
+                "Novel Nova",
+                null,
+                "Uma sinopse válida para light novel.",
+                "/api/storage/11111111-1111-1111-1111-111111111111.png",
+                null,
+                List.of(Genre.FANTASIA),
+                true,
+                com.manganetworking.domain.enums.WorkFormat.LIGHT_NOVEL
+        );
+
+        WorkDetailsResponseDto response = workService.createWork(creatorId, dto);
+
+        assertNotNull(response.volumes());
+        assertEquals(1, response.volumes().size());
+        assertEquals(1, response.volumes().get(0).volumeNumber());
+        assertEquals(com.manganetworking.domain.enums.VolumeStatus.IN_PROGRESS, response.volumes().get(0).status());
+        verify(volumeRepository).save(any(com.manganetworking.domain.relational.VolumeEntity.class));
     }
 
     private ChapterEntity chapter(int number, LocalDateTime releaseAt) {

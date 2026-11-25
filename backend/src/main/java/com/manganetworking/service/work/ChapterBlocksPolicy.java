@@ -277,6 +277,28 @@ public final class ChapterBlocksPolicy {
         return ProseTextSanitizer.visibleCharacterCount(normalizedPlainText);
     }
 
+    /** Conta quantos blocos de ilustração existem no JSON de blocos. */
+    public static int countIllustrations(String blocksJson) {
+        if (blocksJson == null || blocksJson.isBlank()) {
+            return 0;
+        }
+        try {
+            ChapterBlockDto.ChapterBlocksDto container = MAPPER.readValue(blocksJson, ChapterBlockDto.ChapterBlocksDto.class);
+            if (container.blocks() == null) {
+                return 0;
+            }
+            int count = 0;
+            for (ChapterBlockDto block : container.blocks()) {
+                if (block instanceof ChapterBlockDto.IllustrationBlock) {
+                    count++;
+                }
+            }
+            return count;
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
     /**
      * Migra texto simples legado (content_text) para estrutura de blocos v1.
      * Cria um único bloco de texto com o conteúdo normalizado.

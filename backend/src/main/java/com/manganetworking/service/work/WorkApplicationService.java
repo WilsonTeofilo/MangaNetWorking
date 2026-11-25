@@ -3,12 +3,15 @@ package com.manganetworking.service.work;
 import com.manganetworking.config.exception.AccessDeniedException;
 import com.manganetworking.config.exception.ResourceNotFoundException;
 import com.manganetworking.config.security.SecurityContextUtils;
+import com.manganetworking.domain.enums.VolumeStatus;
 import com.manganetworking.domain.enums.WorkStatus;
 import com.manganetworking.domain.relational.ChapterEntity;
 import com.manganetworking.domain.relational.CreatorEntity;
+import com.manganetworking.domain.relational.VolumeEntity;
 import com.manganetworking.domain.relational.WorkEntity;
 import com.manganetworking.repository.jpa.ChapterRepository;
 import com.manganetworking.repository.jpa.CreatorRepository;
+import com.manganetworking.repository.jpa.VolumeRepository;
 import com.manganetworking.repository.jpa.WorkRepository;
 import com.manganetworking.service.feed.event.WorkFeedRemovalEvent;
 import com.manganetworking.service.feed.event.WorkFeedSyncEvent;
@@ -25,7 +28,9 @@ import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 public class WorkApplicationService {
@@ -35,17 +40,20 @@ public class WorkApplicationService {
     private final WorkRepository workRepository;
     private final ChapterRepository chapterRepository;
     private final CreatorRepository creatorRepository;
+    private final VolumeRepository volumeRepository;
     private final ApplicationEventPublisher eventPublisher;
 
     public WorkApplicationService(
             WorkRepository workRepository,
             ChapterRepository chapterRepository,
             CreatorRepository creatorRepository,
+            VolumeRepository volumeRepository,
             ApplicationEventPublisher eventPublisher
     ) {
         this.workRepository = workRepository;
         this.chapterRepository = chapterRepository;
         this.creatorRepository = creatorRepository;
+        this.volumeRepository = volumeRepository;
         this.eventPublisher = eventPublisher;
     }
 
@@ -77,21 +85,35 @@ public class WorkApplicationService {
         boolean privilegedViewer = isAuthorOrModerator(work, currentUserId);
         boolean workIsPublic = work.getStatus() != null && work.getStatus().isPublic();
         List<ChapterSummaryDto> chaptersDto = chapters.stream()
-                .filter(chapter -> privilegedViewer
-                        || workIsPublic
-                        || (chapter.getPublicReleaseAt() != null
-                        && !chapter.getPublicReleaseAt().isAfter(now)))
-                .map(cap -> new ChapterSummaryDto(
-                        cap.getId(),
-                        cap.getChapterNumber(),
-                        cap.getTitle(),
-                        cap.getCoverUrl(),
-                        cap.getPublicReleaseAt(),
-                        cap.isEarlyAccessForMembers(),
-                        cap.getViews() != null ? cap.getViews() : 0L,
-                        cap.getLikes() != null ? cap.getLikes() : 0L,
-                        cap.getFormat()
-                ))
+                .filter(chapter -> isChapterVisible(chapter, privilegedViewer, workIsPublic, now))
+                .map(this::toChapterSummaryDto)
+                .toList();
+
+        List<VolumeEntity> volumes = volumeRepository.findAllByWorkIdOrderByVolumeNumberAsc(work.getId());
+        Map<UUID, List<ChapterEntity>> chaptersByVolumeId = chapters.stream()
+                .filter(cap -> cap.getVolume() != null && cap.getVolume().getId() != null)
+                .collect(Collectors.groupingBy(cap -> cap.getVolume().getId()));
+
+        List<VolumeSummaryDto> volumesDto = volumes.stream()
+                .map(volume -> {
+                    List<ChapterEntity> volumeChapters = chaptersByVolumeId.getOrDefault(volume.getId(), List.of());
+                    int illustrationCount = VolumeQuotaPolicy.countVolumeIllustrations(volumeChapters);
+                    List<ChapterSummaryDto> visibleVolumeChapters = volumeChapters.stream()
+                            .filter(chapter -> isChapterVisible(chapter, privilegedViewer, workIsPublic, now))
+                            .sorted(Comparator.comparingInt(ChapterEntity::getChapterNumber))
+                            .map(this::toChapterSummaryDto)
+                            .toList();
+                    return new VolumeSummaryDto(
+                            volume.getId(),
+                            volume.getVolumeNumber(),
+                            volume.getTitle(),
+                            volume.getCoverUrl(),
+                            volume.getStatus(),
+                            illustrationCount,
+                            VolumeQuotaPolicy.MAX_ILLUSTRATIONS_PER_VOLUME,
+                            visibleVolumeChapters
+                    );
+                })
                 .toList();
 
         AuthorSummaryDto authorDto = null;
@@ -122,7 +144,8 @@ public class WorkApplicationService {
                 work.getTotalLikes(),
                 work.getTotalFavorites(),
                 authorDto,
-                chaptersDto
+                chaptersDto,
+                volumesDto
         );
     }
 
@@ -227,11 +250,33 @@ public class WorkApplicationService {
         work.setStatus(WorkStatus.DRAFT);
 
         WorkEntity saved = workRepository.save(work);
+
+        VolumeEntity initialVolume = new VolumeEntity();
+        initialVolume.setWork(saved);
+        initialVolume.setVolumeNumber(1);
+        initialVolume.setTitle("Volume 1");
+        initialVolume.setStatus(VolumeStatus.IN_PROGRESS);
+        VolumeEntity savedVolume = volumeRepository.save(initialVolume);
+        VolumeEntity effectiveVolume = savedVolume != null ? savedVolume : initialVolume;
+
         publishFeedSync(saved.getId(), "cadastro");
-        return toDetailsDto(saved);
+        return toDetailsDto(saved, List.of(new VolumeSummaryDto(
+                effectiveVolume.getId(),
+                effectiveVolume.getVolumeNumber(),
+                effectiveVolume.getTitle(),
+                effectiveVolume.getCoverUrl(),
+                effectiveVolume.getStatus(),
+                0,
+                VolumeQuotaPolicy.MAX_ILLUSTRATIONS_PER_VOLUME,
+                List.of()
+        )));
     }
 
     private WorkDetailsResponseDto toDetailsDto(WorkEntity work) {
+        return toDetailsDto(work, List.of());
+    }
+
+    private WorkDetailsResponseDto toDetailsDto(WorkEntity work, List<VolumeSummaryDto> volumes) {
         AuthorSummaryDto authorDto = null;
         CreatorEntity author = work.getAuthor();
         if (author != null) {
@@ -260,7 +305,35 @@ public class WorkApplicationService {
                 work.getTotalLikes(),
                 work.getTotalFavorites(),
                 authorDto,
-                List.of()
+                List.of(),
+                volumes
+        );
+    }
+
+    private boolean isChapterVisible(
+            ChapterEntity chapter,
+            boolean privilegedViewer,
+            boolean workIsPublic,
+            LocalDateTime now
+    ) {
+        return privilegedViewer
+                || workIsPublic
+                || (chapter.getPublicReleaseAt() != null && !chapter.getPublicReleaseAt().isAfter(now));
+    }
+
+    private ChapterSummaryDto toChapterSummaryDto(ChapterEntity cap) {
+        return new ChapterSummaryDto(
+                cap.getId(),
+                cap.getChapterNumber(),
+                cap.getTitle(),
+                cap.getCoverUrl(),
+                cap.getPublicReleaseAt(),
+                cap.isEarlyAccessForMembers(),
+                cap.getViews() != null ? cap.getViews() : 0L,
+                cap.getLikes() != null ? cap.getLikes() : 0L,
+                cap.getFormat(),
+                cap.getChapterType(),
+                cap.getVolume() != null ? cap.getVolume().getId() : null
         );
     }
 

@@ -24,6 +24,10 @@ public class ChapterEntity {
     @JoinColumn(name = "work_id", nullable = false)
     private WorkEntity work;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "volume_id", nullable = false)
+    private VolumeEntity volume;
+
     @Column(nullable = false)
     private Integer chapterNumber;
 
@@ -89,6 +93,9 @@ public class ChapterEntity {
 
     public WorkEntity getWork() { return work; }
     public void setWork(WorkEntity work) { this.work = work; }
+
+    public VolumeEntity getVolume() { return volume; }
+    public void setVolume(VolumeEntity volume) { this.volume = volume; }
 
     public Integer getChapterNumber() { return chapterNumber; }
     public void setChapterNumber(Integer chapterNumber) { this.chapterNumber = chapterNumber; }

@@ -22,5 +22,28 @@ public record WorkDetailsResponseDto(
         long totalLikes,
         long totalFavorites,
         AuthorSummaryDto author,
-        List<ChapterSummaryDto> chapters
-) {}
+        List<ChapterSummaryDto> chapters,
+        List<VolumeSummaryDto> volumes
+) {
+    public WorkDetailsResponseDto(
+            UUID id,
+            String title,
+            String slug,
+            String originalTitle,
+            String synopsis,
+            String coverUrl,
+            String bannerUrl,
+            String status,
+            WorkFormat format,
+            List<Genre> genres,
+            int totalChapters,
+            long totalViews,
+            long totalLikes,
+            long totalFavorites,
+            AuthorSummaryDto author,
+            List<ChapterSummaryDto> chapters
+    ) {
+        this(id, title, slug, originalTitle, synopsis, coverUrl, bannerUrl, status, format, genres,
+                totalChapters, totalViews, totalLikes, totalFavorites, author, chapters, List.of());
+    }
+}

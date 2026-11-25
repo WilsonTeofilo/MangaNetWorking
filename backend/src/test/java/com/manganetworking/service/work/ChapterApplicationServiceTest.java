@@ -18,6 +18,7 @@ import com.manganetworking.repository.jpa.ChapterFileRepository;
 import com.manganetworking.repository.jpa.ChapterLikeRepository;
 import com.manganetworking.repository.jpa.ChapterRepository;
 import com.manganetworking.repository.jpa.MembershipSubscriptionRepository;
+import com.manganetworking.repository.jpa.VolumeRepository;
 import com.manganetworking.repository.jpa.WorkRepository;
 import com.manganetworking.service.feed.event.WorkFeedSyncEvent;
 import com.manganetworking.service.notification.NotificationService;
@@ -61,6 +62,9 @@ class ChapterApplicationServiceTest {
 
     @Mock
     private ChapterLikeRepository chapterLikeRepository;
+
+    @Mock
+    private VolumeRepository volumeRepository;
 
     @Mock
     private PlatformProperties properties;
@@ -538,5 +542,57 @@ class ChapterApplicationServiceTest {
         verify(chapterRepository).save(captor.capture());
         assertEquals(ChapterType.FRONTISPIECE, captor.getValue().getChapterType());
         assertFalse(captor.getValue().getBlocksJson().contains("<b>"));
+    }
+
+    @Test
+    @DisplayName("Deve bloquear criação de capítulo quando volume de Light Novel ultrapassar 18 ilustrações")
+    void shouldBlockChapterCreationOn19thIllustrationInVolume() {
+        work.setFormat(WorkFormat.LIGHT_NOVEL);
+
+        var volume1 = new com.manganetworking.domain.relational.VolumeEntity();
+        volume1.setId(UUID.randomUUID());
+        volume1.setWork(work);
+        volume1.setVolumeNumber(1);
+        volume1.setStatus(com.manganetworking.domain.enums.VolumeStatus.IN_PROGRESS);
+
+        ChapterEntity c1 = new ChapterEntity();
+        c1.setId(UUID.randomUUID());
+        c1.setBlocksJson(blocksWithIllustrations(6));
+        ChapterEntity c2 = new ChapterEntity();
+        c2.setId(UUID.randomUUID());
+        c2.setBlocksJson(blocksWithIllustrations(6));
+        ChapterEntity c3 = new ChapterEntity();
+        c3.setId(UUID.randomUUID());
+        c3.setBlocksJson(blocksWithIllustrations(6));
+
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+        when(chapterRepository.findByWorkIdAndChapterNumber(workId, 4)).thenReturn(Optional.empty());
+        when(volumeRepository.findFirstByWorkIdAndStatusOrderByVolumeNumberDesc(workId, com.manganetworking.domain.enums.VolumeStatus.IN_PROGRESS))
+                .thenReturn(Optional.of(volume1));
+        when(chapterRepository.findAllByVolumeIdOrderByChapterNumberAsc(volume1.getId()))
+                .thenReturn(List.of(c1, c2, c3)); // 18 ilustrações no volume
+
+        String nineteenthBlocks = blocksWithIllustrations(1);
+        CreateChapterRequestDto dto = new CreateChapterRequestDto(
+                4, "Abertura Extra", null, List.of(), LocalDateTime.now(),
+                ChapterFormat.PROSE, ChapterType.FRONTISPIECE,
+                null, nineteenthBlocks, null, null
+        );
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> chapterService.createChapter(creatorId, workId, dto));
+        assertTrue(ex.getMessage().contains("18"));
+        verify(chapterRepository, never()).save(any());
+    }
+
+    private String blocksWithIllustrations(int count) {
+        StringBuilder blocks = new StringBuilder();
+        for (int i = 0; i < count; i++) {
+            if (i > 0) blocks.append(",");
+            blocks.append("{\"type\":\"illustration\",\"content\":{\"fileId\":\"/api/storage/")
+                  .append(UUID.randomUUID())
+                  .append(".png\",\"altText\":\"Ilustração\",\"width\":100,\"height\":100}}");
+        }
+        return "{\"version\":2,\"blocks\":[" + blocks + "]}";
     }
 }

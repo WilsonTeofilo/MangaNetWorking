@@ -14,6 +14,8 @@ import java.util.UUID;
 @Repository
 public interface ChapterRepository extends JpaRepository<ChapterEntity, UUID> {
     List<ChapterEntity> findAllByWorkIdOrderByChapterNumberDesc(UUID workId);
+    List<ChapterEntity> findAllByVolumeIdOrderByChapterNumberAsc(UUID volumeId);
+    long countByVolumeId(UUID volumeId);
     Optional<ChapterEntity> findByWorkIdAndChapterNumber(UUID workId, Integer chapterNumber);
 
     /** Visualização válida (uma por leitor/capítulo/dia) incrementada sem lost update. */

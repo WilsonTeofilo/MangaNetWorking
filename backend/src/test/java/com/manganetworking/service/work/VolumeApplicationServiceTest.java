@@ -1,0 +1,249 @@
+package com.manganetworking.service.work;
+
+import com.manganetworking.config.exception.AccessDeniedException;
+import com.manganetworking.config.exception.ResourceNotFoundException;
+import com.manganetworking.domain.enums.ChapterFormat;
+import com.manganetworking.domain.enums.ChapterType;
+import com.manganetworking.domain.enums.VolumeStatus;
+import com.manganetworking.domain.enums.WorkFormat;
+import com.manganetworking.domain.enums.WorkStatus;
+import com.manganetworking.domain.relational.ChapterEntity;
+import com.manganetworking.domain.relational.CreatorEntity;
+import com.manganetworking.domain.relational.UserEntity;
+import com.manganetworking.domain.relational.VolumeEntity;
+import com.manganetworking.domain.relational.WorkEntity;
+import com.manganetworking.repository.jpa.ChapterRepository;
+import com.manganetworking.repository.jpa.VolumeRepository;
+import com.manganetworking.repository.jpa.WorkRepository;
+import com.manganetworking.service.work.dto.ChapterSummaryDto;
+import com.manganetworking.service.work.dto.CreateVolumeRequestDto;
+import com.manganetworking.service.work.dto.UpdateVolumeRequestDto;
+import com.manganetworking.service.work.dto.VolumeSummaryDto;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class VolumeApplicationServiceTest {
+
+    @Mock
+    private WorkRepository workRepository;
+
+    @Mock
+    private VolumeRepository volumeRepository;
+
+    @Mock
+    private ChapterRepository chapterRepository;
+
+    @InjectMocks
+    private VolumeApplicationService volumeService;
+
+    private UUID creatorId;
+    private UUID otherCreatorId;
+    private UUID workId;
+    private WorkEntity lightNovelWork;
+    private VolumeEntity volume1;
+    private VolumeEntity volume2;
+
+    @BeforeEach
+    void setUp() {
+        creatorId = UUID.randomUUID();
+        otherCreatorId = UUID.randomUUID();
+        workId = UUID.randomUUID();
+
+        UserEntity user = new UserEntity();
+        user.setId(UUID.randomUUID());
+
+        CreatorEntity author = new CreatorEntity();
+        author.setId(creatorId);
+        author.setHandle("autor_ln");
+        author.setUser(user);
+
+        lightNovelWork = new WorkEntity();
+        lightNovelWork.setId(workId);
+        lightNovelWork.setAuthor(author);
+        lightNovelWork.setTitle("Crônicas de Éter");
+        lightNovelWork.setStatus(WorkStatus.ONGOING);
+        lightNovelWork.setFormat(WorkFormat.LIGHT_NOVEL);
+
+        volume1 = new VolumeEntity();
+        volume1.setId(UUID.randomUUID());
+        volume1.setWork(lightNovelWork);
+        volume1.setVolumeNumber(1);
+        volume1.setTitle("Volume 1");
+        volume1.setStatus(VolumeStatus.IN_PROGRESS);
+
+        volume2 = new VolumeEntity();
+        volume2.setId(UUID.randomUUID());
+        volume2.setWork(lightNovelWork);
+        volume2.setVolumeNumber(2);
+        volume2.setTitle("Volume 2");
+        volume2.setStatus(VolumeStatus.IN_PROGRESS);
+    }
+
+    @Test
+    @DisplayName("Deve criar novo volume auto-incrementando o número quando omitido")
+    void shouldCreateVolumeAutoIncrementingNumber() {
+        when(workRepository.findById(workId)).thenReturn(Optional.of(lightNovelWork));
+        when(volumeRepository.findAllByWorkIdOrderByVolumeNumberAsc(workId)).thenReturn(List.of(volume1));
+        when(volumeRepository.findByWorkIdAndVolumeNumber(workId, 2)).thenReturn(Optional.empty());
+        when(volumeRepository.save(any(VolumeEntity.class))).thenAnswer(inv -> {
+            VolumeEntity v = inv.getArgument(0);
+            v.setId(UUID.randomUUID());
+            return v;
+        });
+
+        String validCover = "/api/storage/" + UUID.randomUUID() + ".png";
+        VolumeSummaryDto created = volumeService.createVolume(
+                creatorId, workId, new CreateVolumeRequestDto(null, "Arco da Aurora", validCover));
+
+        assertEquals(2, created.volumeNumber());
+        assertEquals("Arco da Aurora", created.title());
+        assertEquals(validCover, created.coverUrl());
+        assertEquals(VolumeStatus.IN_PROGRESS, created.status());
+        assertEquals(18, created.maxIllustrations());
+    }
+
+    @Test
+    @DisplayName("Deve bloquear criação/edição/finalização/movimentação por usuário que não é o dono da obra")
+    void shouldDenyMutationsFromNonOwner() {
+        when(workRepository.findById(workId)).thenReturn(Optional.of(lightNovelWork));
+
+        assertThrows(AccessDeniedException.class, () ->
+                volumeService.createVolume(otherCreatorId, workId, new CreateVolumeRequestDto(2, "V2", null)));
+        assertThrows(AccessDeniedException.class, () ->
+                volumeService.updateVolume(otherCreatorId, workId, volume1.getId(), new UpdateVolumeRequestDto("X", null, null)));
+        assertThrows(AccessDeniedException.class, () ->
+                volumeService.completeVolume(otherCreatorId, workId, volume1.getId()));
+        assertThrows(AccessDeniedException.class, () ->
+                volumeService.moveChapterToVolume(otherCreatorId, workId, UUID.randomUUID(), volume2.getId()));
+    }
+
+    @Test
+    @DisplayName("Deve finalizar volume marcando status como COMPLETED")
+    void shouldCompleteVolume() {
+        when(workRepository.findById(workId)).thenReturn(Optional.of(lightNovelWork));
+        when(volumeRepository.findByIdAndWorkId(volume1.getId(), workId)).thenReturn(Optional.of(volume1));
+        when(volumeRepository.save(any(VolumeEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(chapterRepository.findAllByVolumeIdOrderByChapterNumberAsc(volume1.getId())).thenReturn(List.of());
+
+        VolumeSummaryDto result = volumeService.completeVolume(creatorId, workId, volume1.getId());
+
+        assertEquals(VolumeStatus.COMPLETED, result.status());
+    }
+
+    @Test
+    @DisplayName("Deve mover capítulo para outro volume da mesma obra quando dentro da cota")
+    void shouldMoveChapterBetweenVolumes() {
+        ChapterEntity chapter = new ChapterEntity();
+        chapter.setId(UUID.randomUUID());
+        chapter.setWork(lightNovelWork);
+        chapter.setVolume(volume1);
+        chapter.setChapterNumber(1);
+        chapter.setTitle("Cap 1");
+        chapter.setFormat(ChapterFormat.PROSE);
+        chapter.setChapterType(ChapterType.REGULAR);
+        chapter.setBlocksJson(blocksWithIllustrations(3));
+        chapter.setPublicReleaseAt(LocalDateTime.now());
+
+        when(workRepository.findById(workId)).thenReturn(Optional.of(lightNovelWork));
+        when(chapterRepository.findById(chapter.getId())).thenReturn(Optional.of(chapter));
+        when(volumeRepository.findByIdAndWorkId(volume2.getId(), workId)).thenReturn(Optional.of(volume2));
+        when(chapterRepository.findAllByVolumeIdOrderByChapterNumberAsc(volume2.getId())).thenReturn(List.of());
+        when(chapterRepository.save(any(ChapterEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ChapterSummaryDto moved = volumeService.moveChapterToVolume(creatorId, workId, chapter.getId(), volume2.getId());
+
+        assertEquals(volume2.getId(), moved.volumeId());
+        assertEquals(volume2, chapter.getVolume());
+    }
+
+    @Test
+    @DisplayName("Deve bloquear movimentação de capítulo se volume destino ultrapassar 18 ilustrações")
+    void shouldBlockMoveWhenTargetVolumeExceeds18Illustrations() {
+        ChapterEntity movingChapter = new ChapterEntity();
+        movingChapter.setId(UUID.randomUUID());
+        movingChapter.setWork(lightNovelWork);
+        movingChapter.setVolume(volume1);
+        movingChapter.setBlocksJson(blocksWithIllustrations(1));
+
+        List<ChapterEntity> targetChapters = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            ChapterEntity existing = new ChapterEntity();
+            existing.setId(UUID.randomUUID());
+            existing.setBlocksJson(blocksWithIllustrations(6)); // 3 * 6 = 18 ilustrações
+            targetChapters.add(existing);
+        }
+
+        when(workRepository.findById(workId)).thenReturn(Optional.of(lightNovelWork));
+        when(chapterRepository.findById(movingChapter.getId())).thenReturn(Optional.of(movingChapter));
+        when(volumeRepository.findByIdAndWorkId(volume2.getId(), workId)).thenReturn(Optional.of(volume2));
+        when(chapterRepository.findAllByVolumeIdOrderByChapterNumberAsc(volume2.getId())).thenReturn(targetChapters);
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
+                volumeService.moveChapterToVolume(creatorId, workId, movingChapter.getId(), volume2.getId()));
+
+        assertTrue(ex.getMessage().contains("18"));
+        verify(chapterRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Deve ocultar volumes de obra em DRAFT para usuário público")
+    void shouldHideVolumesOfDraftWorkFromPublic() {
+        lightNovelWork.setStatus(WorkStatus.DRAFT);
+        when(workRepository.findById(workId)).thenReturn(Optional.of(lightNovelWork));
+
+        assertThrows(ResourceNotFoundException.class, () -> volumeService.listVolumes(workId, null));
+    }
+
+    @Test
+    @DisplayName("Deve listar volumes com contagem de ilustrações corretamente")
+    void shouldListVolumesWithIllustrationCount() {
+        ChapterEntity c1 = new ChapterEntity();
+        c1.setId(UUID.randomUUID());
+        c1.setChapterNumber(1);
+        c1.setTitle("Frontispício");
+        c1.setFormat(ChapterFormat.PROSE);
+        c1.setChapterType(ChapterType.FRONTISPIECE);
+        c1.setVolume(volume1);
+        c1.setBlocksJson(blocksWithIllustrations(4));
+        c1.setPublicReleaseAt(LocalDateTime.now().minusHours(1));
+
+        when(workRepository.findById(workId)).thenReturn(Optional.of(lightNovelWork));
+        when(volumeRepository.findAllByWorkIdOrderByVolumeNumberAsc(workId)).thenReturn(List.of(volume1));
+        when(chapterRepository.findAllByVolumeIdOrderByChapterNumberAsc(volume1.getId())).thenReturn(List.of(c1));
+
+        List<VolumeSummaryDto> volumes = volumeService.listVolumes(workId, null);
+
+        assertEquals(1, volumes.size());
+        assertEquals(4, volumes.get(0).illustrationCount());
+        assertEquals(18, volumes.get(0).maxIllustrations());
+        assertEquals(1, volumes.get(0).chapters().size());
+        assertEquals(ChapterType.FRONTISPIECE, volumes.get(0).chapters().get(0).chapterType());
+    }
+
+    private String blocksWithIllustrations(int count) {
+        StringBuilder blocks = new StringBuilder();
+        for (int i = 0; i < count; i++) {
+            if (i > 0) blocks.append(",");
+            blocks.append("{\"type\":\"illustration\",\"content\":{\"fileId\":\"/api/storage/")
+                  .append(UUID.randomUUID())
+                  .append(".png\"}}");
+        }
+        return "{\"version\":1,\"blocks\":[" + blocks + "]}";
+    }
+}

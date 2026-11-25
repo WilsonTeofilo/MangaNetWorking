@@ -12,15 +12,18 @@ import com.manganetworking.service.session.SessionService;
 import com.manganetworking.domain.enums.ChapterFormat;
 import com.manganetworking.domain.enums.ChapterType;
 import com.manganetworking.domain.enums.MembershipStatus;
+import com.manganetworking.domain.enums.VolumeStatus;
 import com.manganetworking.domain.enums.WorkStatus;
 import com.manganetworking.domain.relational.ChapterEntity;
 import com.manganetworking.domain.relational.ChapterFileEntity;
 import com.manganetworking.domain.relational.CreatorEntity;
+import com.manganetworking.domain.relational.VolumeEntity;
 import com.manganetworking.domain.relational.WorkEntity;
 import com.manganetworking.repository.jpa.ChapterFileRepository;
 import com.manganetworking.repository.jpa.ChapterLikeRepository;
 import com.manganetworking.repository.jpa.ChapterRepository;
 import com.manganetworking.repository.jpa.MembershipSubscriptionRepository;
+import com.manganetworking.repository.jpa.VolumeRepository;
 import com.manganetworking.repository.jpa.WorkRepository;
 import com.manganetworking.service.feed.event.WorkFeedSyncEvent;
 import com.manganetworking.service.notification.NotificationService;
@@ -52,6 +55,7 @@ public class ChapterApplicationService {
     private final ChapterFileRepository chapterFileRepository;
     private final MembershipSubscriptionRepository membershipRepository;
     private final ChapterLikeRepository chapterLikeRepository;
+    private final VolumeRepository volumeRepository;
     private final ObjectMapper objectMapper;
     private final ApplicationEventPublisher eventPublisher;
     private final PlatformProperties properties;
@@ -63,6 +67,7 @@ public class ChapterApplicationService {
             ChapterFileRepository chapterFileRepository,
             MembershipSubscriptionRepository membershipRepository,
             ChapterLikeRepository chapterLikeRepository,
+            VolumeRepository volumeRepository,
             ObjectMapper objectMapper,
             ApplicationEventPublisher eventPublisher,
             PlatformProperties properties,
@@ -73,6 +78,7 @@ public class ChapterApplicationService {
         this.chapterFileRepository = chapterFileRepository;
         this.membershipRepository = membershipRepository;
         this.chapterLikeRepository = chapterLikeRepository;
+        this.volumeRepository = volumeRepository;
         this.objectMapper = objectMapper;
         this.eventPublisher = eventPublisher;
         this.properties = properties;
@@ -162,6 +168,12 @@ public class ChapterApplicationService {
             throw new IllegalArgumentException("Capítulo #" + dto.chapterNumber() + " já está cadastrado nesta obra.");
         }
 
+        VolumeEntity targetVolume = resolveTargetVolumeForNewChapter(work, dto.volumeId());
+        List<ChapterEntity> volumeChapters = targetVolume.getId() != null
+                ? chapterRepository.findAllByVolumeIdOrderByChapterNumberAsc(targetVolume.getId())
+                : List.of();
+        VolumeQuotaPolicy.validateChapterAddition(work, volumeChapters, blocksJson, null);
+
         String pagesJson = null;
         if (format == ChapterFormat.IMAGE_PAGES) {
             pagesJson = writePagesJson(pages);
@@ -171,6 +183,7 @@ public class ChapterApplicationService {
 
         ChapterEntity chapter = new ChapterEntity();
         chapter.setWork(work);
+        chapter.setVolume(targetVolume);
         chapter.setChapterNumber(dto.chapterNumber());
         chapter.setTitle(safeTitle);
         chapter.setCoverUrl(dto.coverUrl() != null ? WorkImageUrlPolicy.cover(dto.coverUrl()) : null);
@@ -282,6 +295,11 @@ public class ChapterApplicationService {
         }
         if (format == ChapterFormat.IMAGE_PAGES && pages.size() > MAX_CHAPTER_PAGES) {
             throw new IllegalArgumentException("O capítulo excede o limite de " + MAX_CHAPTER_PAGES + " páginas.");
+        }
+
+        if (chapter.getVolume() != null && chapter.getVolume().getId() != null) {
+            List<ChapterEntity> volumeChapters = chapterRepository.findAllByVolumeIdOrderByChapterNumberAsc(chapter.getVolume().getId());
+            VolumeQuotaPolicy.validateIllustrationQuota(work, volumeChapters, blocksJson, chapter.getId());
         }
 
         chapter.setTitle(SanitizationUtils.stripAllHtml(dto.title().trim()));
@@ -422,8 +440,30 @@ public class ChapterApplicationService {
                 cap.isEarlyAccessForMembers(),
                 cap.getViews() != null ? cap.getViews() : 0L,
                 cap.getLikes() != null ? cap.getLikes() : 0L,
-                cap.getFormat()
+                cap.getFormat(),
+                cap.getChapterType(),
+                cap.getVolume() != null ? cap.getVolume().getId() : null
         );
+    }
+
+    private VolumeEntity resolveTargetVolumeForNewChapter(WorkEntity work, UUID requestedVolumeId) {
+        if (requestedVolumeId != null) {
+            return volumeRepository.findByIdAndWorkId(requestedVolumeId, work.getId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Volume não encontrado nesta obra: " + requestedVolumeId));
+        }
+
+        return volumeRepository.findFirstByWorkIdAndStatusOrderByVolumeNumberDesc(work.getId(), VolumeStatus.IN_PROGRESS)
+                .or(() -> volumeRepository.findByWorkIdAndVolumeNumber(work.getId(), 1))
+                .or(() -> volumeRepository.findFirstByWorkIdOrderByVolumeNumberAsc(work.getId()))
+                .orElseGet(() -> {
+                    VolumeEntity fallback = new VolumeEntity();
+                    fallback.setWork(work);
+                    fallback.setVolumeNumber(1);
+                    fallback.setTitle("Volume 1");
+                    fallback.setStatus(VolumeStatus.IN_PROGRESS);
+                    VolumeEntity saved = volumeRepository.save(fallback);
+                    return saved != null ? saved : fallback;
+                });
     }
 
     private void assertChapterFormatMatchesWork(WorkEntity work, ChapterFormat chapterFormat) {
