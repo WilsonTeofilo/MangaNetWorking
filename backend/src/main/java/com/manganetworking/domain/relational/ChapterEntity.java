@@ -52,6 +52,12 @@ public class ChapterEntity {
     @Column(name = "blocks_version")
     private Integer blocksVersion;
 
+    @Column(name = "author_note_top", length = 2000)
+    private String authorNoteTop;
+
+    @Column(name = "author_note_bottom", length = 2000)
+    private String authorNoteBottom;
+
     @Column(nullable = false)
     private LocalDateTime publicReleaseAt;
 
@@ -110,6 +116,12 @@ public class ChapterEntity {
 
     public Integer getBlocksVersion() { return blocksVersion; }
     public void setBlocksVersion(Integer blocksVersion) { this.blocksVersion = blocksVersion; }
+
+    public String getAuthorNoteTop() { return authorNoteTop; }
+    public void setAuthorNoteTop(String authorNoteTop) { this.authorNoteTop = authorNoteTop; }
+
+    public String getAuthorNoteBottom() { return authorNoteBottom; }
+    public void setAuthorNoteBottom(String authorNoteBottom) { this.authorNoteBottom = authorNoteBottom; }
 
     public LocalDateTime getPublicReleaseAt() { return publicReleaseAt; }
     public void setPublicReleaseAt(LocalDateTime publicReleaseAt) { this.publicReleaseAt = publicReleaseAt; }

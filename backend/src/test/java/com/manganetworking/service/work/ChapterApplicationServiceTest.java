@@ -455,4 +455,88 @@ class ChapterApplicationServiceTest {
         );
         verify(chapterRepository, never()).delete(any());
     }
+
+    @Test
+    @DisplayName("Notas do autor são sanitizadas, blank vira null, retornadas na leitura e isoladas da contagem editorial")
+    void shouldSanitizeAndIsolateAuthorNotes() {
+        work.setFormat(com.manganetworking.domain.enums.WorkFormat.LIGHT_NOVEL);
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+        when(workRepository.save(any(WorkEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(chapterRepository.findByWorkIdAndChapterNumber(workId, 1)).thenReturn(Optional.empty());
+        when(chapterRepository.save(any(ChapterEntity.class))).thenAnswer(invocation -> {
+            ChapterEntity saved = invocation.getArgument(0);
+            saved.setId(UUID.randomUUID());
+            return saved;
+        });
+
+        // 900 chars no corpo + 500 chars em cada nota => ainda deve falhar o mínimo de 1000 do capítulo regular!
+        CreateChapterRequestDto tooShortWithNotes = new CreateChapterRequestDto(
+                1, "Cap 1", null, List.of(), LocalDateTime.now(),
+                ChapterFormat.PROSE, ChapterType.REGULAR,
+                "a".repeat(900), null,
+                "n".repeat(500), "n".repeat(500)
+        );
+        assertThrows(IllegalArgumentException.class,
+                () -> chapterService.createChapter(creatorId, workId, tooShortWithNotes));
+
+        // 30.000 chars no corpo + notas => deve passar pois notas não somam no teto de 30.000!
+        CreateChapterRequestDto validWithNotes = new CreateChapterRequestDto(
+                1, "Cap 1", null, List.of(), LocalDateTime.now(),
+                ChapterFormat.PROSE, ChapterType.REGULAR,
+                "a".repeat(30_000), null,
+                "<script>alert(1)</script><b>Obrigado por ler!</b>",
+                "   <script>x</script>   "
+        );
+
+        chapterService.createChapter(creatorId, workId, validWithNotes);
+
+        var captor = org.mockito.ArgumentCaptor.forClass(ChapterEntity.class);
+        verify(chapterRepository).save(captor.capture());
+        ChapterEntity saved = captor.getValue();
+        assertEquals("Obrigado por ler!", saved.getAuthorNoteTop());
+        assertNull(saved.getAuthorNoteBottom());
+
+        when(workRepository.findBySlug("cronicas-de-cyberpunk")).thenReturn(Optional.of(work));
+        when(chapterRepository.findByWorkIdAndChapterNumber(workId, 1)).thenReturn(Optional.of(saved));
+        saved.setAuthorNoteBottom("Até o próximo capítulo!");
+
+        var readDto = chapterService.readChapter("cronicas-de-cyberpunk", 1, null);
+        assertEquals("Obrigado por ler!", readDto.authorNoteTop());
+        assertEquals("Até o próximo capítulo!", readDto.authorNoteBottom());
+    }
+
+    @Test
+    @DisplayName("FRONTISPIECE aceita blocksJson com ilustração e 0 texto, e rejeita texto legado")
+    void shouldValidateFrontispieceInService() {
+        work.setFormat(com.manganetworking.domain.enums.WorkFormat.LIGHT_NOVEL);
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+        when(workRepository.save(any(WorkEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(chapterRepository.findByWorkIdAndChapterNumber(workId, 1)).thenReturn(Optional.empty());
+        when(chapterRepository.save(any(ChapterEntity.class))).thenAnswer(invocation -> {
+            ChapterEntity saved = invocation.getArgument(0);
+            saved.setId(UUID.randomUUID());
+            return saved;
+        });
+
+        CreateChapterRequestDto legacyFrontispiece = new CreateChapterRequestDto(
+                1, "Abertura", null, List.of(), LocalDateTime.now(),
+                ChapterFormat.PROSE, ChapterType.FRONTISPIECE,
+                "Texto legado", null, null, null
+        );
+        assertThrows(IllegalArgumentException.class,
+                () -> chapterService.createChapter(creatorId, workId, legacyFrontispiece));
+
+        String validBlocks = "{\"version\":2,\"blocks\":[{\"type\":\"illustration\",\"content\":{\"fileId\":\"front-1.png\",\"altText\":\"<b>Capa</b>\",\"width\":100,\"height\":100}}]}";
+        CreateChapterRequestDto validFrontispiece = new CreateChapterRequestDto(
+                1, "Abertura", null, List.of(), LocalDateTime.now(),
+                ChapterFormat.PROSE, ChapterType.FRONTISPIECE,
+                null, validBlocks, null, null
+        );
+
+        assertDoesNotThrow(() -> chapterService.createChapter(creatorId, workId, validFrontispiece));
+        var captor = org.mockito.ArgumentCaptor.forClass(ChapterEntity.class);
+        verify(chapterRepository).save(captor.capture());
+        assertEquals(ChapterType.FRONTISPIECE, captor.getValue().getChapterType());
+        assertFalse(captor.getValue().getBlocksJson().contains("<b>"));
+    }
 }

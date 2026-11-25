@@ -39,6 +39,17 @@ public record UpdateChapterRequestDto(
         LocalDateTime publicReleaseAt,
 
         // JSON de blocos ordenados para light novel (versão 1+). Exclusivo com content/pages.
-        String blocksJson
+        String blocksJson,
+
+        @Size(max = 2000, message = "A nota superior do autor excede 2.000 caracteres")
+        String authorNoteTop,
+
+        @Size(max = 2000, message = "A nota inferior do autor excede 2.000 caracteres")
+        String authorNoteBottom
 ) {
+    public UpdateChapterRequestDto(String title, String coverUrl, List<String> pages,
+                                   String content, ChapterFormat format, ChapterType chapterType,
+                                   LocalDateTime publicReleaseAt, String blocksJson) {
+        this(title, coverUrl, pages, content, format, chapterType, publicReleaseAt, blocksJson, null, null);
+    }
 }

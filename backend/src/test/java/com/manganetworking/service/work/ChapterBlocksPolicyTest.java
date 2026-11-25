@@ -201,4 +201,84 @@ class ChapterBlocksPolicyTest {
         assertTrue(plain.contains("Capítulo 1"));
         assertTrue(plain.contains("x"));
     }
+
+    @Test
+    @DisplayName("FRONTISPIECE aceita 1+ ilustração com 0 caracteres de texto e rejeita sem ilustração")
+    void validatesFrontispieceChapter() {
+        ChapterBlockDto.IllustrationBlock ib = new ChapterBlockDto.IllustrationBlock("illustration",
+                new ChapterBlockDto.IllustrationBlock.IllustrationContent("file-front-1", "Frontispício", 100, 100));
+        String validJson = container(ib);
+        assertDoesNotThrow(() -> ChapterBlocksPolicy.validateFrontispieceChapter(validJson));
+        assertDoesNotThrow(() -> ChapterBlocksPolicy.validateChapter(validJson, com.manganetworking.domain.enums.ChapterType.FRONTISPIECE));
+        assertEquals(0, ChapterBlocksPolicy.totalVisibleCharacters(validJson));
+
+        ChapterBlockDto.TextBlock tb = new ChapterBlockDto.TextBlock("text",
+                new ChapterBlockDto.TextBlock.TextContent("Apenas texto sem ilustração"));
+        String noIllustrationJson = container(tb);
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> ChapterBlocksPolicy.validateFrontispieceChapter(noIllustrationJson));
+        assertTrue(ex.getMessage().contains("pelo menos 1 ilustração"));
+    }
+
+    @Test
+    @DisplayName("INTERLUDE, EPILOGUE e AFTERWORD respeitam piso de 300 e teto de 30.000 caracteres")
+    void validatesNewEditorialChapterTypes() {
+        String belowMin = container(new ChapterBlockDto.TextBlock("text",
+                new ChapterBlockDto.TextBlock.TextContent("x".repeat(299))));
+        String atMin = container(new ChapterBlockDto.TextBlock("text",
+                new ChapterBlockDto.TextBlock.TextContent("x".repeat(300))));
+
+        for (com.manganetworking.domain.enums.ChapterType type : List.of(
+                com.manganetworking.domain.enums.ChapterType.INTERLUDE,
+                com.manganetworking.domain.enums.ChapterType.EPILOGUE,
+                com.manganetworking.domain.enums.ChapterType.AFTERWORD)) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> ChapterBlocksPolicy.validateSpecialOrPrologueChapter(belowMin, type));
+            assertDoesNotThrow(() -> ChapterBlocksPolicy.validateSpecialOrPrologueChapter(atMin, type));
+        }
+    }
+
+    @Test
+    @DisplayName("SystemBoxBlock sanitiza title/text contra XSS e soma text na contagem de caracteres")
+    void validatesAndSanitizesSystemBoxBlock() throws Exception {
+        ChapterBlockDto.TextBlock tb = new ChapterBlockDto.TextBlock("text",
+                new ChapterBlockDto.TextBlock.TextContent("**Negrito** " + "a".repeat(900)));
+        ChapterBlockDto.SystemBoxBlock box = new ChapterBlockDto.SystemBoxBlock("system_box",
+                new ChapterBlockDto.SystemBoxBlock.SystemBoxContent(
+                        "<script>alert(1)</script>Status",
+                        "<b>Você</b> ganhou +10 XP! javascript:alert(2) " + "b".repeat(100)));
+
+        String json = MAPPER.writeValueAsString(new ChapterBlockDto.ChapterBlocksDto(2, List.of(tb, box)));
+        assertDoesNotThrow(() -> ChapterBlocksPolicy.validateRegularChapter(json));
+
+        String sanitizedJson = ChapterBlocksPolicy.sanitizeBlocksJson(json);
+        assertFalse(sanitizedJson.contains("<script>"));
+        assertFalse(sanitizedJson.contains("<b>"));
+        assertFalse(sanitizedJson.contains("javascript:"));
+        assertTrue(sanitizedJson.contains("Status"));
+        assertTrue(sanitizedJson.contains("**Negrito**"));
+
+        // 900 + 12 ("**Negrito** ") = 912 no TextBlock; SystemBox text contribui para passar de 1000
+        assertTrue(ChapterBlocksPolicy.totalVisibleCharacters(sanitizedJson) >= 1_000);
+
+        String plain = ChapterBlocksPolicy.blocksToPlainText(sanitizedJson);
+        assertTrue(plain.contains("[Status]"));
+        assertTrue(plain.contains("Você ganhou +10 XP!"));
+    }
+
+    @Test
+    @DisplayName("SystemBoxBlock rejeita conteúdo que fica vazio após sanitização XSS")
+    void rejectsSystemBoxBlankAfterSanitization() throws Exception {
+        ChapterBlockDto.TextBlock tb = new ChapterBlockDto.TextBlock("text",
+                new ChapterBlockDto.TextBlock.TextContent("a".repeat(1_000)));
+        ChapterBlockDto.SystemBoxBlock box = new ChapterBlockDto.SystemBoxBlock("system_box",
+                new ChapterBlockDto.SystemBoxBlock.SystemBoxContent(
+                        "<script>alert(1)</script>",
+                        "Texto válido"));
+
+        String json = MAPPER.writeValueAsString(new ChapterBlockDto.ChapterBlocksDto(2, List.of(tb, box)));
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> ChapterBlocksPolicy.validateRegularChapter(json));
+        assertTrue(ex.getMessage().contains("título válido"));
+    }
 }

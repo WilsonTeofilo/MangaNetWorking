@@ -104,6 +104,10 @@ public class ChapterApplicationService {
 
         validateChapterTypeAndNumber(dto.chapterNumber(), chapterType);
 
+        if (chapterType == ChapterType.FRONTISPIECE && format != ChapterFormat.PROSE) {
+            throw new IllegalArgumentException("Frontispício aceita apenas formato PROSE com blocos.");
+        }
+
         if (hasBlocks && (hasLegacyProse || !pages.isEmpty())) {
             throw new IllegalArgumentException("Blocos (blocksJson) são exclusivos com content/pages.");
         }
@@ -116,14 +120,13 @@ public class ChapterApplicationService {
                 if (dto.blocksJson().length() > ChapterBlocksPolicy.MAX_RAW_JSON_CHARS) {
                     throw new IllegalArgumentException("O JSON de blocos excede o limite técnico de processamento.");
                 }
-                if (chapterType == ChapterType.PROLOGUE || chapterType == ChapterType.SPECIAL) {
-                    ChapterBlocksPolicy.validateSpecialOrPrologueChapter(dto.blocksJson(), chapterType);
-                } else {
-                    ChapterBlocksPolicy.validateRegularChapter(dto.blocksJson());
-                }
-                blocksJson = dto.blocksJson();
+                ChapterBlocksPolicy.validateChapter(dto.blocksJson(), chapterType);
+                blocksJson = ChapterBlocksPolicy.sanitizeBlocksJson(dto.blocksJson());
                 content = ChapterBlocksPolicy.blocksToPlainText(blocksJson);
             } else {
+                if (chapterType == ChapterType.FRONTISPIECE) {
+                    throw new IllegalArgumentException("Frontispício deve ser publicado em formato de blocos com ao menos uma ilustração.");
+                }
                 if (dto.content() != null && dto.content().length() > ProseEditorialPolicy.MAX_RAW_CHARACTERS) {
                     throw new IllegalArgumentException("O texto enviado excede o limite técnico de processamento.");
                 }
@@ -131,10 +134,10 @@ public class ChapterApplicationService {
                 if (content == null || content.isBlank() || !pages.isEmpty()) {
                     throw new IllegalArgumentException("Capítulos em prosa precisam de texto e não aceitam páginas de imagem.");
                 }
-                if (chapterType == ChapterType.PROLOGUE || chapterType == ChapterType.SPECIAL) {
-                    ProseEditorialPolicy.validateSpecialOrPrologueChapter(content, chapterType);
-                } else {
+                if (chapterType == ChapterType.REGULAR) {
                     ProseEditorialPolicy.validateRegularChapter(content);
+                } else {
+                    ProseEditorialPolicy.validateSpecialOrPrologueChapter(content, chapterType);
                 }
             }
         }
@@ -177,6 +180,8 @@ public class ChapterApplicationService {
         chapter.setContentText(content);
         chapter.setBlocksJson(blocksJson);
         chapter.setBlocksVersion(hasBlocks ? ChapterBlockDto.CURRENT_VERSION : null);
+        chapter.setAuthorNoteTop(sanitizeAuthorNote(dto.authorNoteTop()));
+        chapter.setAuthorNoteBottom(sanitizeAuthorNote(dto.authorNoteBottom()));
         chapter.setPublicReleaseAt(dto.publicReleaseAt() != null ? dto.publicReleaseAt() : LocalDateTime.now());
 
         ChapterEntity saved = chapterRepository.save(chapter);
@@ -210,6 +215,9 @@ public class ChapterApplicationService {
         List<String> pages = dto.pages() != null ? dto.pages() : readPages(chapter);
 
         validateChapterTypeAndNumber(number, chapterType);
+        if (chapterType == ChapterType.FRONTISPIECE && format != ChapterFormat.PROSE) {
+            throw new IllegalArgumentException("Frontispício aceita apenas formato PROSE com blocos.");
+        }
         assertChapterFormatMatchesWork(work, format);
 
         boolean hasBlocks = dto.blocksJson() != null && !dto.blocksJson().isBlank();
@@ -228,34 +236,43 @@ public class ChapterApplicationService {
                 if (dto.blocksJson().length() > ChapterBlocksPolicy.MAX_RAW_JSON_CHARS) {
                     throw new IllegalArgumentException("O JSON de blocos excede o limite técnico de processamento.");
                 }
-                if (chapterType == ChapterType.PROLOGUE || chapterType == ChapterType.SPECIAL) {
-                    ChapterBlocksPolicy.validateSpecialOrPrologueChapter(dto.blocksJson(), chapterType);
-                } else {
-                    ChapterBlocksPolicy.validateRegularChapter(dto.blocksJson());
-                }
-                blocksJson = dto.blocksJson();
+                ChapterBlocksPolicy.validateChapter(dto.blocksJson(), chapterType);
+                blocksJson = ChapterBlocksPolicy.sanitizeBlocksJson(dto.blocksJson());
                 blocksVersion = ChapterBlockDto.CURRENT_VERSION;
                 content = ChapterBlocksPolicy.blocksToPlainText(blocksJson);
             } else {
-                if (dto.content() != null && dto.content().length() > ProseEditorialPolicy.MAX_RAW_CHARACTERS) {
-                    throw new IllegalArgumentException("O texto enviado excede o limite técnico de processamento.");
-                }
-                content = dto.content() != null
-                        ? ProseEditorialPolicy.normalizePlainText(dto.content())
-                        : chapter.getContentText();
-                if (content == null || content.isBlank()) {
-                    throw new IllegalArgumentException("Capítulos em prosa precisam de texto.");
-                }
-                if (dto.content() != null) {
-                    if (chapterType == ChapterType.PROLOGUE || chapterType == ChapterType.SPECIAL) {
-                        ProseEditorialPolicy.validateSpecialOrPrologueChapter(content, chapterType);
-                    } else {
-                        ProseEditorialPolicy.validateRegularChapter(content);
+                if (chapterType == ChapterType.FRONTISPIECE) {
+                    if (dto.content() != null) {
+                        throw new IllegalArgumentException("Frontispício deve ser publicado em formato de blocos com ao menos uma ilustração.");
                     }
-                }
-                if (chapter.getBlocksJson() != null && dto.blocksJson() == null) {
+                    if (chapter.getBlocksJson() == null || chapter.getBlocksJson().isBlank()) {
+                        throw new IllegalArgumentException("Frontispício deve ser publicado em formato de blocos com ao menos uma ilustração.");
+                    }
+                    ChapterBlocksPolicy.validateFrontispieceChapter(chapter.getBlocksJson());
                     blocksJson = chapter.getBlocksJson();
                     blocksVersion = chapter.getBlocksVersion();
+                    content = chapter.getContentText();
+                } else {
+                    if (dto.content() != null && dto.content().length() > ProseEditorialPolicy.MAX_RAW_CHARACTERS) {
+                        throw new IllegalArgumentException("O texto enviado excede o limite técnico de processamento.");
+                    }
+                    content = dto.content() != null
+                            ? ProseEditorialPolicy.normalizePlainText(dto.content())
+                            : chapter.getContentText();
+                    if (content == null || content.isBlank()) {
+                        throw new IllegalArgumentException("Capítulos em prosa precisam de texto.");
+                    }
+                    if (dto.content() != null) {
+                        if (chapterType == ChapterType.REGULAR) {
+                            ProseEditorialPolicy.validateRegularChapter(content);
+                        } else {
+                            ProseEditorialPolicy.validateSpecialOrPrologueChapter(content, chapterType);
+                        }
+                    }
+                    if (chapter.getBlocksJson() != null && dto.blocksJson() == null) {
+                        blocksJson = chapter.getBlocksJson();
+                        blocksVersion = chapter.getBlocksVersion();
+                    }
                 }
             }
         }
@@ -279,6 +296,12 @@ public class ChapterApplicationService {
         } else if (format == ChapterFormat.PROSE) {
             chapter.setBlocksJson(blocksJson);
             chapter.setBlocksVersion(blocksVersion);
+        }
+        if (dto.authorNoteTop() != null) {
+            chapter.setAuthorNoteTop(sanitizeAuthorNote(dto.authorNoteTop()));
+        }
+        if (dto.authorNoteBottom() != null) {
+            chapter.setAuthorNoteBottom(sanitizeAuthorNote(dto.authorNoteBottom()));
         }
         chapter.setPublicReleaseAt(dto.publicReleaseAt() != null ? dto.publicReleaseAt() : LocalDateTime.now());
 
@@ -383,7 +406,9 @@ public class ChapterApplicationService {
                 chapter.getFormat(),
                 chapter.getContentText(),
                 chapter.getBlocksJson(),
-                chapter.getChapterType()
+                chapter.getChapterType(),
+                chapter.getAuthorNoteTop(),
+                chapter.getAuthorNoteBottom()
         );
     }
 
@@ -408,6 +433,20 @@ public class ChapterApplicationService {
         if (!formatMatchesWork) {
             throw new IllegalArgumentException("O formato do capítulo deve corresponder ao formato da obra.");
         }
+    }
+
+    private String sanitizeAuthorNote(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String sanitized = ProseTextSanitizer.normalizePlainText(raw);
+        if (sanitized == null || sanitized.isBlank()) {
+            return null;
+        }
+        if (ProseTextSanitizer.visibleCharacterCount(sanitized) > 2_000) {
+            throw new IllegalArgumentException("Nota do autor excede o limite de 2.000 caracteres.");
+        }
+        return sanitized;
     }
 
     private void validateChapterTypeAndNumber(Integer chapterNumber, ChapterType chapterType) {

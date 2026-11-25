@@ -35,11 +35,24 @@ public record CreateChapterRequestDto(
         String content,
 
         // JSON de blocos ordenados para light novel (versão 1+). Exclusivo com content/pages.
-        String blocksJson
+        String blocksJson,
+
+        @Size(max = 2000, message = "A nota superior do autor excede 2.000 caracteres")
+        String authorNoteTop,
+
+        @Size(max = 2000, message = "A nota inferior do autor excede 2.000 caracteres")
+        String authorNoteBottom
 ) {
     public CreateChapterRequestDto(Integer chapterNumber, String title, String coverUrl,
                                    List<String> pages, LocalDateTime publicReleaseAt) {
-        this(chapterNumber, title, coverUrl, pages, publicReleaseAt, ChapterFormat.IMAGE_PAGES, ChapterType.REGULAR, null, null);
+        this(chapterNumber, title, coverUrl, pages, publicReleaseAt, ChapterFormat.IMAGE_PAGES, ChapterType.REGULAR, null, null, null, null);
+    }
+
+    public CreateChapterRequestDto(Integer chapterNumber, String title, String coverUrl,
+                                   List<String> pages, LocalDateTime publicReleaseAt,
+                                   ChapterFormat format, ChapterType chapterType,
+                                   String content, String blocksJson) {
+        this(chapterNumber, title, coverUrl, pages, publicReleaseAt, format, chapterType, content, blocksJson, null, null);
     }
 
     public CreateChapterRequestDto {
