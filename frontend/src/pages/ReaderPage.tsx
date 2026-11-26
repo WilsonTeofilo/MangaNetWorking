@@ -141,6 +141,7 @@ export function ReaderPage({
           <ReaderEarlyAccessLock authorName={work.authorName} onBack={onBack} />
         ) : state.chapterFormat === 'PROSE' ? (
           <ProseReaderView
+            chapterId={chapter.id}
             chapterNumber={chapter.number}
             totalChapters={work.totalChapters || chapter.number}
             hasNextChapter={state.hasNextChapter}

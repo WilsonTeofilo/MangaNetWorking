@@ -181,6 +181,7 @@ export function BetaReaderPage({ token, onBackToHome }: BetaReaderPageProps) {
         ) : chapter ? (
           isProse ? (
             <ProseReaderView
+              chapterId={chapter.chapterId}
               chapterNumber={chapter.chapterNumber}
               totalChapters={chapter.chapterNumber}
               hasNextChapter={false}
