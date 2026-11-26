@@ -184,11 +184,11 @@ describe('useMangaChapterEditor', () => {
     unmount();
   });
 
-  it('rejeita páginas que ultrapassam o teto de 300 páginas e bloqueia excedentes', () => {
+  it('rejeita páginas que ultrapassam o teto de 45 páginas do tipo REGULAR e bloqueia excedentes', () => {
     const { result, unmount } = renderHook(() => useMangaChapterEditor(defaultProps));
 
-    // Criar lote com 305 arquivos válidos (1 KB cada)
-    const files = Array.from({ length: 305 }, (_, i) => {
+    // Criar lote com 50 arquivos válidos (1 KB cada)
+    const files = Array.from({ length: 50 }, (_, i) => {
       const file = new File(['fake-image-bytes'], `p${i + 1}.jpg`, { type: 'image/jpeg' });
       Object.defineProperty(file, 'size', { value: 1024 });
       return file;
@@ -198,11 +198,11 @@ describe('useMangaChapterEditor', () => {
       result.current.addPages(files);
     });
 
-    // Deve aceitar apenas 300 páginas e indicar erro informativo para os 5 excedentes
-    expect(result.current.pages).toHaveLength(300);
+    // Deve aceitar apenas 45 páginas e indicar erro informativo para os 5 excedentes
+    expect(result.current.pages).toHaveLength(45);
     expect(result.current.error).toContain('5 acima do limite de páginas');
 
-    // Ao tentar adicionar mais páginas quando já está em 300, bloqueia totalmente
+    // Ao tentar adicionar mais páginas quando já está em 45, bloqueia totalmente
     const extraFile = new File(['fake'], 'extra.jpg', { type: 'image/jpeg' });
     Object.defineProperty(extraFile, 'size', { value: 1024 });
 
@@ -210,8 +210,8 @@ describe('useMangaChapterEditor', () => {
       result.current.addPages([extraFile]);
     });
 
-    expect(result.current.pages).toHaveLength(300);
-    expect(result.current.error).toBe('Este capítulo já atingiu o limite de 300 páginas.');
+    expect(result.current.pages).toHaveLength(45);
+    expect(result.current.error).toBe('Este capítulo já atingiu o limite de 45 páginas.');
     unmount();
   });
 

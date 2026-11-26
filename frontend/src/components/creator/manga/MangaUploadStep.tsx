@@ -2,6 +2,7 @@ import { RefObject } from 'react';
 import { Image as ImageIcon, Upload } from 'lucide-react';
 import { Button } from '../../ui/Button';
 import { PageItem } from './mangaEditorTypes';
+import { MANGA_PAGE_LIMITS, MangaChapterType } from './useMangaChapterEditor';
 
 interface MangaUploadStepProps {
   pages: PageItem[];
@@ -9,15 +10,21 @@ interface MangaUploadStepProps {
   setDragging: (dragging: boolean) => void;
   pagesInputRef: RefObject<HTMLInputElement | null>;
   addPages: (files: FileList | File[], advance?: boolean) => void;
+  chapterType: MangaChapterType;
+  pageCount: number;
 }
 
 export function MangaUploadStep({
-  pages,
+  pages: _pages,
   dragging,
   setDragging,
   pagesInputRef,
   addPages,
+  chapterType,
+  pageCount,
 }: MangaUploadStepProps) {
+  const { min, max } = MANGA_PAGE_LIMITS[chapterType];
+
   return (
     <section className="border-2 border-[var(--mn-yellow)] bg-[var(--mn-ink-2)] p-5 space-y-4">
       <h3 className="font-display text-xl text-[var(--mn-paper)] uppercase">
@@ -41,7 +48,7 @@ export function MangaUploadStep({
         <ImageIcon size={28} className="mx-auto text-[var(--mn-mute)]" />
         <p className="font-display text-sm text-[var(--mn-paper)] uppercase mt-2">Arraste as páginas aqui</p>
         <p className="font-body text-xs text-[var(--mn-mute)]">
-          JPG, PNG ou WebP · até 300 páginas por capítulo · até 15 MB por arquivo
+          JPG, PNG ou WebP · Mínimo {min} · Máximo {max} páginas por capítulo · até 15 MB por arquivo
         </p>
         <Button type="button" variant="ghost" className="mt-3" onClick={() => pagesInputRef.current?.click()}>
           <Upload size={14} /> ESCOLHER PÁGINAS
@@ -58,9 +65,9 @@ export function MangaUploadStep({
           }}
         />
       </div>
-      {pages.length > 0 && (
+      {pageCount > 0 && (
         <p className="font-pixel text-[11px] uppercase text-[var(--mn-mute)]">
-          {pages.length} de 300 página(s) selecionada(s)
+          {pageCount} de {max} página(s) selecionada(s)
         </p>
       )}
     </section>

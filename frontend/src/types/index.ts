@@ -12,12 +12,16 @@ export type Genre =
 
 export type ChapterType =
   | 'REGULAR'
+  | 'DEBUT'
   | 'PROLOGUE'
   | 'SPECIAL'
+  | 'ONESHOT_CHAPTER'
   | 'FRONTISPIECE'
   | 'INTERLUDE'
   | 'EPILOGUE'
   | 'AFTERWORD';
+
+export type WorkPublicationType = 'SERIALIZED' | 'ONE_SHOT';
 
 export type VolumeStatus = 'IN_PROGRESS' | 'COMPLETED';
 

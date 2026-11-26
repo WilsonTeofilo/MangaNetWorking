@@ -2,6 +2,7 @@ import { LightNovelChapterWizard } from './LightNovelChapterWizard';
 import { MangaChapterWizard } from './manga/MangaChapterWizard';
 import type { ChapterDraft } from './LightNovelChapterWizard';
 import type { VolumeSummaryDto } from '../../api/workApi';
+import type { WorkPublicationType } from '../../types';
 import { useAuth } from '../../context/AuthContext';
 
 export type { ChapterDraft };
@@ -10,6 +11,7 @@ export interface ChapterPublishWizardProps {
   workId: string;
   workTitle: string;
   workFormat?: 'MANGA' | 'LIGHT_NOVEL' | null;
+  publicationType?: WorkPublicationType | null;
   nextChapterNumber: number;
   /** Capítulo em edição (páginas, texto e metadados já gravados). */
   draft?: ChapterDraft | null;
@@ -31,5 +33,5 @@ export function ChapterPublishWizard(props: ChapterPublishWizardProps) {
   if (props.workFormat === 'LIGHT_NOVEL') {
     return <LightNovelChapterWizard key={user.uid} {...props} />;
   }
-  return <MangaChapterWizard key={user.uid} {...props} />;
+  return <MangaChapterWizard key={user.uid} {...props} publicationType={props.publicationType ?? 'SERIALIZED'} />;
 }

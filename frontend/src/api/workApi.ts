@@ -1,5 +1,5 @@
 import { request } from './client';
-import { ChapterType, ChapterVisibility, VolumeStatus } from '../types';
+import { ChapterType, ChapterVisibility, VolumeStatus, WorkPublicationType } from '../types';
 
 export interface CreateWorkPayload {
   title: string;
@@ -10,6 +10,7 @@ export interface CreateWorkPayload {
   genres: string[];
   originalAuthorDeclaration: boolean;
   format?: 'MANGA' | 'LIGHT_NOVEL';
+  publicationType?: WorkPublicationType;
 }
 
 export interface CreateChapterPayload {
@@ -54,6 +55,7 @@ export interface CreatorWorkSummaryDto {
   status: string;
   /** Formato da obra: MANGA (paginas) ou LIGHT_NOVEL (prosa). */
   format?: 'MANGA' | 'LIGHT_NOVEL' | null;
+  publicationType?: WorkPublicationType | null;
   totalChapters: number;
   totalViews: number;
   totalLikes: number;

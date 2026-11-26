@@ -135,6 +135,7 @@ export function CreatorChaptersPage() {
             workId={selectedWork.id}
             workTitle={selectedWork.title}
             workFormat={selectedWork.format}
+            publicationType={selectedWork.publicationType ?? 'SERIALIZED'}
             nextChapterNumber={editing?.chapterNumber ?? data.suggestedNextChapterNumber}
             draft={editing}
             existingChapterNumbers={data.allExistingChapterNumbers}

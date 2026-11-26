@@ -49,8 +49,10 @@ export interface ChapterBlocksDto {
 
 const CHAPTER_TYPE_DISPLAY: Record<ChapterType, string> = {
   REGULAR: 'Capítulo regular',
+  DEBUT: 'Estreia (Debut)',
   PROLOGUE: 'Prólogo',
   SPECIAL: 'Conteúdo especial',
+  ONESHOT_CHAPTER: 'One-Shot',
   FRONTISPIECE: 'Frontispício',
   INTERLUDE: 'Interlúdio',
   EPILOGUE: 'Epílogo',

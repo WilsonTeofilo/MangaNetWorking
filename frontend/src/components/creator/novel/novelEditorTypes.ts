@@ -24,22 +24,26 @@ export function isValidChapterType(value: unknown): value is ChapterType {
 
 export const CHAPTER_TYPE_LABEL: Record<ChapterType, string> = {
   REGULAR: 'Capítulo regular',
+  DEBUT: 'Estreia (Debut)',
   PROLOGUE: 'Prólogo (capítulo 0)',
   FRONTISPIECE: 'Abertura ilustrada',
   INTERLUDE: 'Interlúdio',
   EPILOGUE: 'Epílogo',
   AFTERWORD: 'Posfácio',
   SPECIAL: 'Conteúdo especial',
+  ONESHOT_CHAPTER: 'One-Shot',
 };
 
 export const CHAPTER_TYPE_HINT: Record<ChapterType, string> = {
   REGULAR: '1.000–30.000 chars (6k–18k rec.)',
+  DEBUT: 'Capítulo inicial de estreia',
   PROLOGUE: 'Mín. 300 chars · Cap. 0',
   FRONTISPIECE: '1+ ilustração · 0 chars mín.',
   INTERLUDE: 'Mín. 300 chars · cena paralela',
   EPILOGUE: 'Mín. 300 chars · encerramento',
   AFTERWORD: 'Mín. 300 chars · notas finais',
   SPECIAL: 'Mín. 300 chars · extra',
+  ONESHOT_CHAPTER: 'Capítulo único da obra',
 };
 
 export interface ChapterDraft {
