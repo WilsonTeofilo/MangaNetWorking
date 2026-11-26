@@ -21,7 +21,7 @@ export function CreatorWorksPage({ onNavigateToChapters }: CreatorWorksPageProps
     publicationType, setPublicationType,
     status, setStatus, cover, banner, declared, setDeclared, saving, startEditing, resetForm,
     save, remove, cropTarget, cropFile, cropUrl, startCropFromFile, startCropFromUrl, cancelCrop, confirmCrop,
-    createdWorkId,
+    createdWorkId, updatingPublicationTypeId, changePublicationType,
   } = useCreatorWorks();
 
   return (
@@ -38,6 +38,24 @@ export function CreatorWorksPage({ onNavigateToChapters }: CreatorWorksPageProps
         </p>
       </header>
 
+      {!formOpen && error && (
+        <div
+          role="alert"
+          className="border-2 border-[var(--mn-red)] bg-[var(--mn-ink-2)] p-3 font-body text-sm text-[var(--mn-red)]"
+        >
+          {error}
+        </div>
+      )}
+
+      {!formOpen && message && (
+        <div
+          role="status"
+          className="border-2 border-[var(--mn-ok)] bg-[var(--mn-ink-2)] p-3 font-body text-sm text-[var(--mn-ok)]"
+        >
+          {message}
+        </div>
+      )}
+
       <CreatorWorksList
         works={works}
         filteredWorks={filteredWorks}
@@ -52,6 +70,8 @@ export function CreatorWorksPage({ onNavigateToChapters }: CreatorWorksPageProps
         onRemoveWork={remove}
         onManageChapters={(work) => onNavigateToChapters?.(work.id)}
         onGoToChapters={() => onNavigateToChapters?.()}
+        updatingPublicationTypeId={updatingPublicationTypeId}
+        onChangePublicationType={changePublicationType}
       />
 
       {formOpen && (

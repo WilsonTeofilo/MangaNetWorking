@@ -1,5 +1,6 @@
 import { FileText, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { CreatorWorkSummaryDto } from '../../../api/workApi';
+import { WorkPublicationType } from '../../../types';
 import { Button } from '../../ui/Button';
 
 export interface CreatorWorksListProps {
@@ -13,6 +14,8 @@ export interface CreatorWorksListProps {
   onRemoveWork: (work: CreatorWorkSummaryDto) => void;
   onManageChapters?: (work: CreatorWorkSummaryDto) => void;
   onGoToChapters?: () => void;
+  updatingPublicationTypeId?: string | null;
+  onChangePublicationType?: (work: CreatorWorkSummaryDto, targetType: WorkPublicationType) => void;
 }
 
 export function CreatorWorksList({
@@ -26,6 +29,8 @@ export function CreatorWorksList({
   onRemoveWork,
   onManageChapters,
   onGoToChapters,
+  updatingPublicationTypeId,
+  onChangePublicationType,
 }: CreatorWorksListProps) {
   return (
     <div className="space-y-3">
@@ -81,52 +86,78 @@ export function CreatorWorksList({
       )}
 
       <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {filteredWorks.map((work) => (
-          <li key={work.id} className="border-2 border-[var(--mn-line)] bg-[var(--mn-ink-2)] p-4 space-y-3">
-            <div className="flex gap-3">
-              <img
-                src={work.coverUrl || '/avatar-placeholder.png'}
-                alt={work.title}
-                className="w-20 h-28 object-cover border-2 border-[var(--mn-line)]"
-              />
-              <div className="min-w-0">
-                <p className="font-display text-sm text-[var(--mn-paper)] uppercase break-words">{work.title}</p>
-                <p className="font-pixel text-[10px] uppercase text-[var(--mn-mute)]">
-                  {work.status === 'draft' ? 'Rascunho' : work.status === 'completed' ? 'Concluída' : 'Em lançamento'}
-                </p>
-                <p className="font-pixel text-[10px] uppercase text-[var(--mn-mute)]">
-                  {work.totalChapters} cap · {work.totalViews} views · {work.totalLikes} curtidas · {work.totalFavorites ?? 0} favoritos
-                </p>
+        {filteredWorks.map((work) => {
+          const isManga = !work.format || work.format === 'MANGA';
+          const currentType: WorkPublicationType = work.publicationType ?? 'SERIALIZED';
+          const nextType: WorkPublicationType = currentType === 'ONE_SHOT' ? 'SERIALIZED' : 'ONE_SHOT';
+          const locked = work.totalChapters > 0;
+          const busy = updatingPublicationTypeId === work.id;
+
+          return (
+            <li key={work.id} className="border-2 border-[var(--mn-line)] bg-[var(--mn-ink-2)] p-4 space-y-3">
+              <div className="flex gap-3">
+                <img
+                  src={work.coverUrl || '/avatar-placeholder.png'}
+                  alt={work.title}
+                  className="w-20 h-28 object-cover border-2 border-[var(--mn-line)]"
+                />
+                <div className="min-w-0">
+                  <p className="font-display text-sm text-[var(--mn-paper)] uppercase break-words">{work.title}</p>
+                  <p className="font-pixel text-[10px] uppercase text-[var(--mn-mute)]">
+                    {work.status === 'draft' ? 'Rascunho' : work.status === 'completed' ? 'Concluída' : 'Em lançamento'}
+                  </p>
+                  <p className="font-pixel text-[10px] uppercase text-[var(--mn-mute)]">
+                    {work.totalChapters} cap · {work.totalViews} views · {work.totalLikes} curtidas · {work.totalFavorites ?? 0} favoritos
+                  </p>
+                  {isManga && (
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <span className="inline-block border border-[var(--mn-line)] bg-[var(--mn-ink)] px-1.5 py-0.5 font-pixel text-[10px] uppercase text-[var(--mn-paper)]">
+                        {currentType === 'ONE_SHOT' ? 'ONE-SHOT' : 'SERIADO'}
+                      </span>
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
-            <div className="flex flex-wrap gap-2 pt-2 border-t border-[var(--mn-line)]">
-              {onManageChapters && (
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--mn-line)]">
+                {onManageChapters && (
+                  <Button
+                    variant="primary"
+                    onClick={() => onManageChapters(work)}
+                    className="!px-3 !py-1.5 font-pixel text-[11px]"
+                    title="Gerenciar e lançar capítulos desta obra"
+                  >
+                    <FileText size={13} /> CAPÍTULOS ({work.totalChapters})
+                  </Button>
+                )}
                 <Button
-                  variant="primary"
-                  onClick={() => onManageChapters(work)}
+                  variant="ghost"
+                  onClick={() => onEditWork(work)}
                   className="!px-3 !py-1.5 font-pixel text-[11px]"
-                  title="Gerenciar e lançar capítulos desta obra"
                 >
-                  <FileText size={13} /> CAPÍTULOS ({work.totalChapters})
+                  <Pencil size={13} /> CONFIGURAR
                 </Button>
-              )}
-              <Button
-                variant="ghost"
-                onClick={() => onEditWork(work)}
-                className="!px-3 !py-1.5 font-pixel text-[11px]"
-              >
-                <Pencil size={13} /> CONFIGURAR
-              </Button>
-              <Button
-                variant="ghost"
-                onClick={() => onRemoveWork(work)}
-                className="!px-3 !py-1.5 font-pixel text-[11px] text-[var(--mn-red)]"
-              >
-                <Trash2 size={13} /> REMOVER
-              </Button>
-            </div>
-          </li>
-        ))}
+                <Button
+                  variant="ghost"
+                  onClick={() => onRemoveWork(work)}
+                  className="!px-3 !py-1.5 font-pixel text-[11px] text-[var(--mn-red)]"
+                >
+                  <Trash2 size={13} /> REMOVER
+                </Button>
+                {isManga && onChangePublicationType && (
+                  <button
+                    type="button"
+                    disabled={locked || busy}
+                    title={locked ? 'Não é possível alterar após publicar capítulos' : undefined}
+                    onClick={() => onChangePublicationType(work, nextType)}
+                    className="font-pixel text-[10px] uppercase border border-[var(--mn-line)] px-2 py-1 text-[var(--mn-paper)] hover:border-[var(--mn-yellow)] disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {currentType === 'ONE_SHOT' ? 'MUDAR P/ SERIADO' : 'MUDAR P/ ONE-SHOT'}
+                  </button>
+                )}
+              </div>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

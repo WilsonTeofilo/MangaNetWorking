@@ -399,6 +399,17 @@ export const workApi = {
     );
   },
 
+  /** Alterna o tipo de publicação da obra (SERIALIZED <-> ONE_SHOT) antes de publicar capítulos. */
+  updatePublicationType(workId: string, publicationType: WorkPublicationType) {
+    return request<{ workId: string; publicationType: WorkPublicationType }>(
+      `/works/${encodeURIComponent(workId)}/publication-type`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ publicationType }),
+      }
+    );
+  },
+
   /** Lista os volumes da obra com contagem de ilustrações e capítulos. */
   listVolumes(workId: string) {
     return request<VolumeSummaryDto[]>(`/works/${encodeURIComponent(workId)}/volumes`, {

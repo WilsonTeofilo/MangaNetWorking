@@ -46,6 +46,7 @@ export function useCreatorWorks() {
   const [cropUrl, setCropUrl] = useState<string | null>(null);
 
   const [createdWorkId, setCreatedWorkId] = useState<string | null>(null);
+  const [updatingPublicationTypeId, setUpdatingPublicationTypeId] = useState<string | null>(null);
   const successTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -265,6 +266,34 @@ export function useCreatorWorks() {
     [loadWorks]
   );
 
+  const changePublicationType = useCallback(
+    async (work: CreatorWorkSummaryDto, targetType: WorkPublicationType) => {
+      const currentType: WorkPublicationType = work.publicationType ?? 'SERIALIZED';
+      if (currentType === targetType) return;
+      setUpdatingPublicationTypeId(work.id);
+      setError(null);
+      setMessage(null);
+      try {
+        const res = await workApi.updatePublicationType(work.id, targetType);
+        const updatedType = res.publicationType ?? targetType;
+        setWorks((prev) =>
+          prev.map((item) => (item.id === work.id ? { ...item, publicationType: updatedType } : item))
+        );
+        setMessage(
+          updatedType === 'ONE_SHOT'
+            ? `"${work.title}" alterada para One-Shot.`
+            : `"${work.title}" alterada para Seriado.`
+        );
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err ?? '');
+        setError(msg || 'Não foi possível alterar o tipo de publicação.');
+      } finally {
+        setUpdatingPublicationTypeId(null);
+      }
+    },
+    []
+  );
+
   /** Normaliza o texto da busca: minúsculas e sem acento. */
   const normalizeText = (value: string): string => {
     return value
@@ -310,6 +339,7 @@ export function useCreatorWorks() {
     declared,
     setDeclared,
     createdWorkId,
+    updatingPublicationTypeId,
     saving,
     formOpen,
     setFormOpen,
@@ -324,6 +354,7 @@ export function useCreatorWorks() {
     resetForm,
     save,
     remove,
+    changePublicationType,
     uploadCover,
     uploadBanner,
     startCropFromFile,
