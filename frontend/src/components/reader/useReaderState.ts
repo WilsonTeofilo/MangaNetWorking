@@ -6,6 +6,8 @@ import { ApiError } from '../../api/client';
 import { parsePagesJson } from '../../utils/apiMappers';
 import { offlineStorage } from '../../services/offlineStorage';
 import {
+  MangaFitMode,
+  MangaReadingDirection,
   ProseBlock,
   ProseSettings,
   ReadingMode,
@@ -77,6 +79,24 @@ export function useReaderState({
     }
   });
 
+  const [mangaDirection, setMangaDirection] = useState<MangaReadingDirection>(() => {
+    try {
+      return window.localStorage.getItem('mn:manga-direction') === 'ltr' ? 'ltr' : 'rtl';
+    } catch {
+      return 'rtl';
+    }
+  });
+
+  const [mangaFitMode, setMangaFitMode] = useState<MangaFitMode>(() => {
+    try {
+      const saved = window.localStorage.getItem('mn:manga-fit');
+      if (saved === 'fit-width' || saved === 'original') return saved;
+      return 'fit-height';
+    } catch {
+      return 'fit-height';
+    }
+  });
+
   const [proseSettings, setProseSettings] = useState<ProseSettings>(loadProseSettings);
 
   const updateProseSettings = (patch: Partial<ProseSettings>) => {
@@ -93,6 +113,20 @@ export function useReaderState({
       window.localStorage.setItem('mn-reader-mode', mode);
     } catch {}
     window.scrollTo({ top: 0 });
+  };
+
+  const changeMangaDirection = (direction: MangaReadingDirection) => {
+    setMangaDirection(direction);
+    try {
+      window.localStorage.setItem('mn:manga-direction', direction);
+    } catch {}
+  };
+
+  const changeMangaFitMode = (fit: MangaFitMode) => {
+    setMangaFitMode(fit);
+    try {
+      window.localStorage.setItem('mn:manga-fit', fit);
+    } catch {}
   };
 
   const firstPageRef = useRef<HTMLDivElement | null>(null);
@@ -386,6 +420,10 @@ export function useReaderState({
     membershipPriceBrl,
     readingMode,
     changeReadingMode,
+    mangaDirection,
+    changeMangaDirection,
+    mangaFitMode,
+    changeMangaFitMode,
     proseSettings,
     updateProseSettings,
     firstPageRef,

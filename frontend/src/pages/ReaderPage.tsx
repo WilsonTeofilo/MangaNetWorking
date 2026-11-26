@@ -170,6 +170,8 @@ export function ReaderPage({
         ) : (
           <MangaReaderView
             readingMode={state.readingMode}
+            direction={state.mangaDirection}
+            fitMode={state.mangaFitMode}
             pages={state.pages}
             currentPage={state.currentPage}
             totalPages={state.totalPages}
@@ -189,6 +191,8 @@ export function ReaderPage({
             adOpen={state.adSlot !== null}
             firstPageRef={state.firstPageRef}
             onPageChange={state.setCurrentPage}
+            onChangeDirection={state.changeMangaDirection}
+            onChangeFitMode={state.changeMangaFitMode}
             onFinishChapter={state.finishChapter}
             onNavigateChapter={onNavigateChapter}
             onBack={onBack}
