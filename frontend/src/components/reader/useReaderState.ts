@@ -6,16 +6,14 @@ import { ApiError } from '../../api/client';
 import { parsePagesJson } from '../../utils/apiMappers';
 import { offlineStorage } from '../../services/offlineStorage';
 import {
-  DEFAULT_PROSE_SETTINGS,
   ProseBlock,
   ProseSettings,
-  ProseTheme,
   ReadingMode,
 } from './readerTypes';
+import { loadProseSettings, saveProseSettings } from './proseSettingsStorage';
 import { AdSlot } from '../ads/AdOverlay';
 
 const AD_EVERY_PAGES = 30;
-const VALID_PROSE_THEMES: ProseTheme[] = ['dark', 'sepia', 'light', 'amoled'];
 
 function extractOrderedChapterNumbers(work: Work): number[] {
   if (work.volumes && work.volumes.length > 0) {
@@ -79,39 +77,12 @@ export function useReaderState({
     }
   });
 
-  const [proseSettings, setProseSettings] = useState<ProseSettings>(() => {
-    try {
-      const savedTheme = window.localStorage.getItem('mn:prose-theme') as ProseTheme | null;
-      const raw = window.localStorage.getItem('mn-prose-settings');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        const rawTheme = (savedTheme && VALID_PROSE_THEMES.includes(savedTheme)
-          ? savedTheme
-          : parsed.theme) as ProseTheme;
-        return {
-          fontSize: Number(parsed.fontSize) || DEFAULT_PROSE_SETTINGS.fontSize,
-          lineHeight: Number(parsed.lineHeight) || DEFAULT_PROSE_SETTINGS.lineHeight,
-          maxWidth: Number(parsed.maxWidth) || DEFAULT_PROSE_SETTINGS.maxWidth,
-          serif: parsed.serif !== false,
-          theme: VALID_PROSE_THEMES.includes(rawTheme) ? rawTheme : DEFAULT_PROSE_SETTINGS.theme,
-        };
-      }
-      if (savedTheme && VALID_PROSE_THEMES.includes(savedTheme)) {
-        return { ...DEFAULT_PROSE_SETTINGS, theme: savedTheme };
-      }
-    } catch {}
-    return DEFAULT_PROSE_SETTINGS;
-  });
+  const [proseSettings, setProseSettings] = useState<ProseSettings>(loadProseSettings);
 
   const updateProseSettings = (patch: Partial<ProseSettings>) => {
     setProseSettings((cur) => {
       const next = { ...cur, ...patch };
-      try {
-        window.localStorage.setItem('mn-prose-settings', JSON.stringify(next));
-        if (patch.theme) {
-          window.localStorage.setItem('mn:prose-theme', next.theme);
-        }
-      } catch {}
+      saveProseSettings(next);
       return next;
     });
   };

@@ -1,10 +1,8 @@
 ﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-
 import {
   ChapterDraft,
   EditorBlock,
   initialBlocks,
-  isValidChapterType,
   newIllustrationBlock,
   newTextBlock,
   toProseBlock,
@@ -12,18 +10,32 @@ import {
 import {
   ChapterBlocksDto,
   ChapterType,
-  PROSE_EDITORIAL_POLICY,
   countTotalVisibleChars,
   countTotalVisibleWords,
   validateChapterBlocks,
 } from '../../../utils/proseEditorialPolicy';
 import { storageApi } from '../../../api/storageApi';
-import { VolumeSummaryDto, workApi } from '../../../api/workApi';
+import { VolumeSummaryDto } from '../../../api/workApi';
 import { toBackendLocalDateTime } from '../../../utils/datetime';
 import { useAuth } from '../../../context/AuthContext';
 import type { ChapterVisibility } from '../../../types';
+import {
+  RecoverableNovelDraft,
+  buildNovelDraftKey,
+  clearStoredNovelDraft,
+  loadStoredNovelDraft,
+  pickDefaultVolumeId,
+  saveStoredNovelDraft,
+} from './novelDraftStorage';
+import {
+  collectExistingChapterNumbers,
+  computeNovelStructureErrors,
+  computeVolumeIllustrationQuota,
+  submitLightNovelChapter,
+  validateNovelIllustrationFile,
+} from './novelEditorSubmit';
 
-const RECOVERABLE_DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
+export type { RecoverableNovelDraft };
 
 export interface UseLightNovelEditorProps {
   workId: string;
@@ -33,52 +45,6 @@ export interface UseLightNovelEditorProps {
   existingChapterNumbers?: number[];
   volumes?: VolumeSummaryDto[];
   onSaved?: () => void;
-}
-
-function pickDefaultVolumeId(volumes: VolumeSummaryDto[]): string {
-  if (!volumes || volumes.length === 0) return '';
-  const lastInProgress = [...volumes].reverse().find((v) => v.status === 'IN_PROGRESS');
-  return lastInProgress?.id ?? volumes[volumes.length - 1]?.id ?? '';
-}
-
-function sanitizeRestoredBlocks(rawBlocks: unknown[]): EditorBlock[] {
-  const result: EditorBlock[] = [];
-  for (const item of rawBlocks) {
-    if (!item || typeof item !== 'object') continue;
-    const b = item as Record<string, unknown>;
-    const key = typeof b.key === 'string' && b.key ? b.key : Math.random().toString(36).slice(2, 9);
-    if (b.type === 'text') {
-      result.push({
-        key,
-        type: 'text',
-        text: typeof b.text === 'string' ? b.text : '',
-      });
-    } else if (b.type === 'system_box') {
-      result.push({
-        key,
-        type: 'system_box',
-        title: typeof b.title === 'string' ? b.title : '',
-        text: typeof b.text === 'string' ? b.text : '',
-      });
-    } else if (b.type === 'illustration') {
-      result.push({
-        key,
-        type: 'illustration',
-        fileId: typeof b.fileId === 'string' ? b.fileId : '',
-        altText: typeof b.altText === 'string' ? b.altText : '',
-        width: typeof b.width === 'number' ? b.width : 100,
-        previewUrl: typeof b.previewUrl === 'string' ? b.previewUrl : '',
-      });
-    } else if (b.type === 'separator') {
-      const style = b.style === 'time' || b.style === 'pov' || b.style === 'line' ? b.style : 'scene';
-      result.push({
-        key,
-        type: 'separator',
-        style,
-      });
-    }
-  }
-  return result;
 }
 
 export function useLightNovelEditor({
@@ -94,17 +60,10 @@ export function useLightNovelEditor({
   const isEditing = editingNumber !== null && editingNumber !== undefined;
 
   // Consolida números de capítulo de TODOS os volumes da obra (numeração contínua)
-  const allExistingNumbers = useMemo(() => {
-    const nums = new Set<number>(existingChapterNumbers);
-    for (const vol of volumes) {
-      for (const ch of vol.chapters ?? []) {
-        if (Number.isFinite(ch.chapterNumber)) {
-          nums.add(ch.chapterNumber);
-        }
-      }
-    }
-    return Array.from(nums);
-  }, [existingChapterNumbers, volumes]);
+  const allExistingNumbers = useMemo(
+    () => collectExistingChapterNumbers(existingChapterNumbers, volumes),
+    [existingChapterNumbers, volumes]
+  );
 
   const resolvedNextChapterNumber = useMemo(() => {
     if (isEditing) return editingNumber ?? nextChapterNumber;
@@ -114,14 +73,9 @@ export function useLightNovelEditor({
 
   // No modo edição com conteúdo gravado, inicia direto na etapa 2 (Editor de texto/blocos)
   const [step, setStep] = useState(() => {
-    if (
-      draft &&
-      ((draft.blocksJson && draft.blocksJson.trim().length > 0) ||
-        (draft.content && draft.content.trim().length > 0))
-    ) {
-      return 2;
-    }
-    return 1;
+    const hasDraftBody =
+      Boolean(draft?.blocksJson?.trim()) || Boolean(draft?.content?.trim());
+    return hasDraftBody ? 2 : 1;
   });
   const [chapterType, setChapterType] = useState<ChapterType>(draft?.chapterType ?? 'REGULAR');
   const [chapterTitle, setChapterTitle] = useState(
@@ -153,16 +107,7 @@ export function useLightNovelEditor({
   const [success, setSuccess] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
-  const [recoverable, setRecoverable] = useState<{
-    title: string;
-    chapterType: ChapterType;
-    blocks: EditorBlock[];
-    authorNoteTop: string;
-    authorNoteBottom: string;
-    volumeId: string;
-    visibility: ChapterVisibility;
-    savedAt: string;
-  } | null>(null);
+  const [recoverable, setRecoverable] = useState<RecoverableNovelDraft | null>(null);
 
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [overIndex, setOverIndex] = useState<number | null>(null);
@@ -174,7 +119,7 @@ export function useLightNovelEditor({
   const blockInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const textareaRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
 
-  const draftKey = `mn:ln-draft:${user.uid}:${workId}:${draft?.chapterNumber ?? 'novo'}`;
+  const draftKey = buildNovelDraftKey(user.uid, workId, draft?.chapterNumber);
   const prologueTaken = allExistingNumbers.includes(0) && editingNumber !== 0;
 
   // Atualiza sugestão automática de título quando volumes/capítulos chegam assincronamente
@@ -201,9 +146,7 @@ export function useLightNovelEditor({
   useEffect(() => {
     if (!zenMode) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !showPreview) {
-        setZenMode(false);
-      }
+      if (event.key === 'Escape' && !showPreview) setZenMode(false);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -223,88 +166,49 @@ export function useLightNovelEditor({
   const totalChars = useMemo(() => countTotalVisibleChars(blocksDto), [blocksDto]);
   const totalWords = useMemo(() => countTotalVisibleWords(blocksDto), [blocksDto]);
 
-  const illustrationCount = blocks.filter((block) => block.type === 'illustration').length;
-  const textBlockCount = blocks.filter((block) => block.type === 'text').length;
-  const systemBoxCount = blocks.filter((block) => block.type === 'system_box').length;
-  const uploading = blocks.some((block) => block.type === 'illustration' && block.uploading);
+  const illustrationCount = blocks.filter((b) => b.type === 'illustration').length;
+  const textBlockCount = blocks.filter((b) => b.type === 'text').length;
+  const systemBoxCount = blocks.filter((b) => b.type === 'system_box').length;
+  const uploading = blocks.some((b) => b.type === 'illustration' && b.uploading);
 
   const initialIllustrationCount = useMemo(
     () => initialBlocks(draft).filter((b) => b.type === 'illustration').length,
     [draft]
   );
 
-  const selectedVolume = useMemo(
-    () => volumes.find((v) => v.id === selectedVolumeId) ?? null,
-    [volumes, selectedVolumeId]
-  );
-
-  const chapterBelongsToSelectedVolume = useMemo(
-    () =>
-      isEditing &&
-      Boolean(selectedVolume?.chapters?.some((c) => c.chapterNumber === editingNumber)),
-    [isEditing, selectedVolume, editingNumber]
-  );
-
-  const volumeOtherIllustrations = useMemo(() => {
-    if (!selectedVolume) return 0;
-    return Math.max(
-      0,
-      selectedVolume.illustrationCount -
-        (chapterBelongsToSelectedVolume ? initialIllustrationCount : 0)
-    );
-  }, [selectedVolume, chapterBelongsToSelectedVolume, initialIllustrationCount]);
-
-  const projectedVolumeIllustrations = volumeOtherIllustrations + illustrationCount;
-  const volumeMaxIllustrations =
-    selectedVolume?.maxIllustrations ?? PROSE_EDITORIAL_POLICY.maxIllustrationsPerVolume;
-  const volumeQuotaExceeded = Boolean(
-    selectedVolume && projectedVolumeIllustrations > volumeMaxIllustrations
-  );
-
-  const structureErrors = useMemo(() => {
-    const messages: string[] = [];
-    blocks.forEach((block, index) => {
-      if (block.type === 'illustration') {
-        if (!block.fileId && !block.uploading) {
-          messages.push(`Ilustração #${index + 1}: envie o arquivo antes de publicar.`);
-        }
-      }
-    });
-    if (illustrationCount > PROSE_EDITORIAL_POLICY.maxIllustrationsPerChapter) {
-      messages.push(
-        `O capítulo tem ${illustrationCount} ilustrações; o limite é ${PROSE_EDITORIAL_POLICY.maxIllustrationsPerChapter}.`
-      );
-    }
-    if (volumeQuotaExceeded && selectedVolume) {
-      messages.push(
-        `Volume #${selectedVolume.volumeNumber} atingirá ${projectedVolumeIllustrations}/${volumeMaxIllustrations} ilustrações. Remova ilustrações ou selecione outro volume.`
-      );
-    }
-    if (Array.from(authorNoteTop).length > PROSE_EDITORIAL_POLICY.authorNoteMax) {
-      messages.push(
-        `Nota inicial do autor excede ${PROSE_EDITORIAL_POLICY.authorNoteMax} caracteres.`
-      );
-    }
-    if (Array.from(authorNoteBottom).length > PROSE_EDITORIAL_POLICY.authorNoteMax) {
-      messages.push(
-        `Nota final do autor excede ${PROSE_EDITORIAL_POLICY.authorNoteMax} caracteres.`
-      );
-    }
-    if (uploading) {
-      messages.push('Aguarde o envio das ilustrações terminar.');
-    }
-    return messages;
-  }, [
-    blocks,
-    illustrationCount,
-    volumeQuotaExceeded,
+  const {
     selectedVolume,
     projectedVolumeIllustrations,
     volumeMaxIllustrations,
-    authorNoteTop,
-    authorNoteBottom,
-    uploading,
-  ]);
+    volumeQuotaExceeded,
+  } = useMemo(
+    () =>
+      computeVolumeIllustrationQuota(
+        volumes,
+        selectedVolumeId,
+        isEditing,
+        editingNumber,
+        initialIllustrationCount,
+        illustrationCount
+      ),
+    [volumes, selectedVolumeId, isEditing, editingNumber, initialIllustrationCount, illustrationCount]
+  );
+
+  const structureErrors = useMemo(
+    () =>
+      computeNovelStructureErrors({
+        blocks,
+        illustrationCount,
+        volumeQuotaExceeded,
+        selectedVolume,
+        projectedVolumeIllustrations,
+        volumeMaxIllustrations,
+        authorNoteTop,
+        authorNoteBottom,
+        uploading,
+      }),
+    [blocks, illustrationCount, volumeQuotaExceeded, selectedVolume, projectedVolumeIllustrations, volumeMaxIllustrations, authorNoteTop, authorNoteBottom, uploading]
+  );
 
   const editorial = useMemo(
     () => validateChapterBlocks(blocksDto, chapterType),
@@ -348,27 +252,21 @@ export function useLightNovelEditor({
 
   // Autosave
   useEffect(() => {
-    if (user.uid === 'guest') return;
-    if (!dirty) return;
+    if (user.uid === 'guest' || !dirty) return;
     const handle = window.setTimeout(() => {
-      try {
-        const payload = {
-          title: chapterTitle,
-          chapterType,
-          blocks,
-          authorNoteTop,
-          authorNoteBottom,
-          volumeId: selectedVolumeId,
-          visibility,
-          releaseDate,
-          coverUrl,
-          savedAt: new Date().toISOString(),
-        };
-        localStorage.setItem(draftKey, JSON.stringify(payload));
-        setSavedAt(new Date());
-      } catch {
-        // quota
-      }
+      const saved = saveStoredNovelDraft(draftKey, {
+        title: chapterTitle,
+        chapterType,
+        blocks,
+        authorNoteTop,
+        authorNoteBottom,
+        volumeId: selectedVolumeId,
+        visibility,
+        releaseDate,
+        coverUrl,
+        savedAt: new Date().toISOString(),
+      });
+      if (saved) setSavedAt(new Date());
     }, 1200);
     return () => clearTimeout(handle);
   }, [
@@ -388,41 +286,7 @@ export function useLightNovelEditor({
 
   // Checa rascunho recuperável
   useEffect(() => {
-    setRecoverable(null);
-    if (user.uid === 'guest') return;
-    try {
-      const stored = localStorage.getItem(draftKey);
-      if (!stored) return;
-      const parsed = JSON.parse(stored);
-      const savedAtMs =
-        typeof parsed?.savedAt === 'string' ? Date.parse(parsed.savedAt) : Number.NaN;
-      const isRecent =
-        Number.isFinite(savedAtMs) &&
-        savedAtMs <= Date.now() &&
-        Date.now() - savedAtMs < RECOVERABLE_DRAFT_TTL_MS;
-      if (!isRecent) {
-        localStorage.removeItem(draftKey);
-        return;
-      }
-      if (Array.isArray(parsed?.blocks) && parsed.blocks.length > 0) {
-        const sanitized = sanitizeRestoredBlocks(parsed.blocks);
-        if (sanitized.length > 0) {
-          setRecoverable({
-            title: typeof parsed.title === 'string' ? parsed.title : '',
-            chapterType: isValidChapterType(parsed.chapterType) ? parsed.chapterType : 'REGULAR',
-            blocks: sanitized,
-            authorNoteTop: typeof parsed.authorNoteTop === 'string' ? parsed.authorNoteTop : '',
-            authorNoteBottom:
-              typeof parsed.authorNoteBottom === 'string' ? parsed.authorNoteBottom : '',
-            volumeId: typeof parsed.volumeId === 'string' ? parsed.volumeId : '',
-            visibility: parsed.visibility === 'PRIVATE' ? 'PRIVATE' : 'PUBLISHED',
-            savedAt: parsed.savedAt,
-          });
-        }
-      }
-    } catch {
-      // ignore
-    }
+    setRecoverable(user.uid === 'guest' ? null : loadStoredNovelDraft(draftKey));
   }, [user.uid, draftKey]);
 
   const restoreDraft = useCallback(() => {
@@ -439,11 +303,7 @@ export function useLightNovelEditor({
   }, [recoverable]);
 
   const discardStoredDraft = useCallback(() => {
-    try {
-      localStorage.removeItem(draftKey);
-    } catch {
-      // ignore
-    }
+    clearStoredNovelDraft(draftKey);
     setRecoverable(null);
   }, [draftKey]);
 
@@ -462,20 +322,12 @@ export function useLightNovelEditor({
     });
     setDirty(true);
     setTimeout(() => {
-      if (block.type === 'text') {
-        const el = textareaRefs.current[block.key];
-        el?.focus();
-      }
+      if (block.type === 'text') textareaRefs.current[block.key]?.focus();
     }, 50);
   }, []);
 
   const removeBlock = useCallback((key: string) => {
-    setBlocks((prev) => {
-      if (prev.length <= 1) {
-        return [newTextBlock()];
-      }
-      return prev.filter((b) => b.key !== key);
-    });
+    setBlocks((prev) => (prev.length <= 1 ? [newTextBlock()] : prev.filter((b) => b.key !== key)));
     setDirty(true);
   }, []);
 
@@ -493,13 +345,9 @@ export function useLightNovelEditor({
   const handleIllustrationUpload = useCallback(
     async (file: File, targetKey?: string, insertIndex?: number) => {
       setError(null);
-      const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
-      if (!allowedTypes.includes(file.type)) {
-        setError('Formato não suportado. Envie apenas imagens nos formatos JPEG, PNG ou WebP.');
-        return;
-      }
-      if (file.size > 15 * 1024 * 1024) {
-        setError('A imagem excede o limite de 15 MB.');
+      const validationError = validateNovelIllustrationFile(file);
+      if (validationError) {
+        setError(validationError);
         return;
       }
 
@@ -528,12 +376,7 @@ export function useLightNovelEditor({
         const uploaded = await storageApi.uploadFile(file);
         updateBlock(blockKey, (b) =>
           b.type === 'illustration'
-            ? {
-                ...b,
-                fileId: uploaded.filename,
-                previewUrl: uploaded.url,
-                uploading: false,
-              }
+            ? { ...b, fileId: uploaded.filename, previewUrl: uploaded.url, uploading: false }
             : b
         );
       } catch (err) {
@@ -573,69 +416,27 @@ export function useLightNovelEditor({
 
     setBusy(true);
     try {
-      let finalCover = coverUrl;
-      if (coverFile) {
-        const uploaded = await storageApi.uploadFile(coverFile);
-        finalCover = uploaded.url;
-        setCoverUrl(uploaded.url);
-      }
-
-      const blocksPayload = JSON.stringify(blocksDto);
-      const effectiveReleaseAt = releaseDate ? releaseDate : toBackendLocalDateTime();
-      const trimmedNoteTop = authorNoteTop.trim();
-      const trimmedNoteBottom = authorNoteBottom.trim();
-
-      if (isEditing && editingNumber !== null && editingNumber !== undefined) {
-        await workApi.updateChapter(workId, editingNumber, {
-          title: chapterTitle.trim(),
-          coverUrl: finalCover ?? undefined,
-          blocksJson: blocksPayload,
-          format: 'PROSE',
-          publicReleaseAt: effectiveReleaseAt,
-          chapterType,
-          authorNoteTop: trimmedNoteTop,
-          authorNoteBottom: trimmedNoteBottom,
-          visibility,
-        });
-        if (draft?.id && selectedVolumeId && selectedVolumeId !== (draft.volumeId ?? '')) {
-          await workApi.moveChapterToVolume(workId, draft.id, selectedVolumeId);
-        }
-        setSuccess(
-          visibility === 'PRIVATE'
-            ? 'Capítulo salvo como privado (Beta Reader)!'
-            : 'Capítulo atualizado com sucesso!'
-        );
-      } else {
-        const assignedNumber = chapterType === 'PROLOGUE' ? 0 : resolvedNextChapterNumber;
-        await workApi.createChapter(workId, {
-          chapterNumber: assignedNumber,
-          title: chapterTitle.trim(),
-          coverUrl: finalCover ?? undefined,
-          blocksJson: blocksPayload,
-          format: 'PROSE',
-          publicReleaseAt: effectiveReleaseAt,
-          chapterType,
-          visibility,
-          ...(trimmedNoteTop ? { authorNoteTop: trimmedNoteTop } : {}),
-          ...(trimmedNoteBottom ? { authorNoteBottom: trimmedNoteBottom } : {}),
-          ...(selectedVolumeId ? { volumeId: selectedVolumeId } : {}),
-        });
-        setSuccess(
-          visibility === 'PRIVATE'
-            ? chapterType === 'PROLOGUE'
-              ? 'Prólogo salvo como privado (Beta Reader)!'
-              : `Capítulo ${assignedNumber} salvo como privado (Beta Reader)!`
-            : chapterType === 'PROLOGUE'
-              ? 'Prólogo publicado com sucesso!'
-              : `Capítulo ${assignedNumber} publicado com sucesso!`
-        );
-      }
-
-      try {
-        localStorage.removeItem(draftKey);
-      } catch {
-        // ignore
-      }
+      const successMessage = await submitLightNovelChapter({
+        workId,
+        isEditing,
+        editingNumber,
+        resolvedNextChapterNumber,
+        chapterTitle,
+        chapterType,
+        blocksDto,
+        releaseDate,
+        authorNoteTop,
+        authorNoteBottom,
+        visibility,
+        selectedVolumeId,
+        draftId: draft?.id,
+        draftVolumeId: draft?.volumeId ?? undefined,
+        coverUrl,
+        coverFile,
+        onCoverUploaded: setCoverUrl,
+      });
+      setSuccess(successMessage);
+      clearStoredNovelDraft(draftKey);
       setDirty(false);
       onSaved?.();
     } catch (err) {

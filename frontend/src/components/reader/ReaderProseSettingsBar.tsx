@@ -1,9 +1,9 @@
 ﻿import { useState } from 'react';
 import { Minus, Plus, Settings2, X } from 'lucide-react';
 import { PROSE_THEME_STYLES, ProseSettings, ProseTheme } from './readerTypes';
+import { VALID_PROSE_THEMES, saveProseTheme } from './proseSettingsStorage';
 
-const THEME_ORDER: ProseTheme[] = ['dark', 'sepia', 'light', 'amoled'];
-const PROSE_THEME_STORAGE_KEY = 'mn:prose-theme';
+const THEME_ORDER: ProseTheme[] = VALID_PROSE_THEMES;
 
 interface ReaderProseSettingsBarProps {
   settings: ProseSettings;
@@ -62,11 +62,7 @@ export function ReaderProseSettingsBar({ settings, onUpdate }: ReaderProseSettin
                     type="button"
                     aria-pressed={active}
                     onClick={() => {
-                      try {
-                        window.localStorage.setItem(PROSE_THEME_STORAGE_KEY, themeKey);
-                      } catch {
-                        // localStorage indisponível
-                      }
+                      saveProseTheme(themeKey);
                       onUpdate({ theme: themeKey });
                     }}
                     className={`flex items-center gap-2 px-2 py-1.5 border-2 font-body text-xs transition-colors ${

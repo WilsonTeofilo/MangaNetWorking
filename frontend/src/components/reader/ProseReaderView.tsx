@@ -1,11 +1,11 @@
 ﻿import { CSSProperties, useMemo, useState } from 'react';
-import { ChevronDown, ChevronUp, Clock, MessageSquare, Terminal, ZoomIn } from 'lucide-react';
-import { getSeparatorGlyph, illustrationSrc } from '../creator/novel/novelEditorTypes';
-import { PROSE_THEME_STYLES, ProseBlock, ProseSettings, ProseThemePalette } from './readerTypes';
+import { Clock, Terminal } from 'lucide-react';
+import { getSeparatorGlyph } from '../creator/novel/novelEditorTypes';
+import { PROSE_THEME_STYLES, ProseBlock, ProseSettings } from './readerTypes';
+import { AuthorNoteCard } from './AuthorNoteCard';
 import { ChapterEndPanel } from './ChapterEndPanel';
 import {
   ProseInlineRenderer,
-  ProseRenderableImageBlock,
   countProseWords,
   estimateReadingMinutes,
 } from './ProseInlineRenderer';
@@ -14,55 +14,6 @@ import { ProseImageLightbox } from './ProseImageLightbox';
 interface LightboxState {
   src: string;
   alt: string;
-}
-
-interface AuthorNoteCardProps {
-  label: string;
-  text: string;
-  palette: ProseThemePalette;
-}
-
-function AuthorNoteCard({ label, text, palette }: AuthorNoteCardProps) {
-  const [expanded, setExpanded] = useState(true);
-
-  return (
-    <aside
-      aria-label={label}
-      style={{
-        backgroundColor: palette.surface,
-        borderColor: palette.border,
-        color: palette.text,
-      }}
-      className="w-full border-2 mb-8"
-    >
-      <button
-        type="button"
-        onClick={() => setExpanded((prev) => !prev)}
-        aria-expanded={expanded}
-        style={{ borderColor: palette.border }}
-        className={`w-full flex items-center justify-between px-4 py-2.5 text-left ${
-          expanded ? 'border-b' : ''
-        }`}
-      >
-        <span
-          style={{ color: palette.muted }}
-          className="inline-flex items-center gap-2 font-pixel text-[11px] uppercase tracking-wider"
-        >
-          <MessageSquare size={13} aria-hidden="true" />
-          <span>{label}</span>
-        </span>
-        <span style={{ color: palette.muted }}>
-          {expanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-        </span>
-      </button>
-
-      {expanded && (
-        <div className="px-4 py-3.5 font-body text-sm leading-relaxed whitespace-pre-wrap select-text">
-          <ProseInlineRenderer text={text} />
-        </div>
-      )}
-    </aside>
-  );
 }
 
 interface ProseReaderViewProps {
@@ -189,13 +140,13 @@ export function ProseReaderView({
               data-prose-block={block.type === 'text' || block.type === 'system_box' ? 'true' : 'false'}
               className="mb-8"
             >
-              {block.type === 'text' && block.content.text && (
+              {block.type === 'text' && block.content?.text && (
                 <div className="prose-block-text">
                   <ProseInlineRenderer text={block.content.text} />
                 </div>
               )}
 
-              {block.type === 'system_box' && block.content.text && (
+              {block.type === 'system_box' && block.content?.text && (
                 <div
                   role="region"
                   aria-label={block.content.title || 'Caixa de sistema'}
@@ -222,50 +173,9 @@ export function ProseReaderView({
                 </div>
               )}
 
-              {block.type === 'illustration' && block.content.fileId && (
-                <div className="my-6 text-center">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setLightboxImage({
-                        src: illustrationSrc(block.content.fileId!),
-                        alt: block.content.altText || `Ilustração do capítulo ${chapterNumber}`,
-                      })
-                    }
-                    title="Clique para ampliar a ilustração"
-                    className="group relative inline-block mx-auto cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-[var(--mn-yellow)]"
-                  >
-                    <img
-                      src={illustrationSrc(block.content.fileId)}
-                      alt={block.content.altText || `Ilustração do capítulo ${chapterNumber}`}
-                      style={{
-                        maxWidth: `${block.content.width || 50}%`,
-                        height: 'auto',
-                        maxHeight: '50vh',
-                        borderColor: palette.border,
-                      }}
-                      className="mx-auto border"
-                      loading="lazy"
-                    />
-                    <span className="mt-1.5 inline-flex items-center gap-1 font-pixel text-[10px] uppercase opacity-70 group-hover:opacity-100">
-                      <ZoomIn size={11} aria-hidden="true" />
-                      <span>Ampliar</span>
-                    </span>
-                  </button>
-                  {block.content.altText && (
-                    <p
-                      style={{ color: palette.muted }}
-                      className="font-body text-xs mt-1 text-center"
-                    >
-                      {block.content.altText}
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {(block as unknown as ProseRenderableImageBlock).type === 'image' && (
+              {(block.type === 'illustration' || block.type === 'image') && (
                 <ProseInlineRenderer
-                  block={block as unknown as ProseRenderableImageBlock}
+                  block={block}
                   onImageClick={(src, alt) => setLightboxImage({ src, alt })}
                 />
               )}

@@ -3,11 +3,14 @@ import type { ProseTheme } from '../../types';
 export type { ProseTheme };
 
 export interface ProseBlock {
-  type: 'text' | 'illustration' | 'separator' | 'system_box';
-  content: {
+  type: 'text' | 'illustration' | 'image' | 'separator' | 'system_box';
+  src?: string;
+  altText?: string;
+  content?: {
     text?: string;
     title?: string;
     fileId?: string;
+    src?: string;
     altText?: string;
     width?: number;
     height?: number;

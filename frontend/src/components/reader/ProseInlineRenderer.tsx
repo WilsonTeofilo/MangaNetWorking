@@ -1,4 +1,5 @@
 import React from 'react';
+import { ZoomIn } from 'lucide-react';
 import { ProseBlock } from './readerTypes';
 import { illustrationSrc } from '../creator/novel/novelEditorTypes';
 
@@ -144,8 +145,9 @@ export function ProseInlineRenderer({ text = '', block, onImageClick }: ProseInl
             }}
             className="mx-auto border border-[var(--prose-mute,var(--mn-line))]"
           />
-          <span className="mt-1.5 block font-pixel text-[10px] uppercase opacity-70 group-hover:opacity-100">
-            Ampliar
+          <span className="mt-1.5 inline-flex items-center gap-1 font-pixel text-[10px] uppercase opacity-70 group-hover:opacity-100">
+            <ZoomIn size={11} aria-hidden="true" />
+            <span>Ampliar</span>
           </span>
         </button>
         {alt && alt !== 'Ilustração' && (

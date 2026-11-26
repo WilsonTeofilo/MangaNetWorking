@@ -6,12 +6,11 @@ import { ChapterReadDto } from '../api/workApi';
 import { ProseReaderView } from '../components/reader/ProseReaderView';
 import { ReaderProseSettingsBar } from '../components/reader/ReaderProseSettingsBar';
 import {
-  DEFAULT_PROSE_SETTINGS,
   PROSE_THEME_STYLES,
   ProseBlock,
   ProseSettings,
-  ProseTheme,
 } from '../components/reader/readerTypes';
+import { loadProseSettings, saveProseSettings } from '../components/reader/proseSettingsStorage';
 import { parsePagesJson } from '../utils/apiMappers';
 import { Button } from '../components/ui/Button';
 
@@ -20,7 +19,6 @@ interface BetaReaderPageProps {
   onBackToHome: () => void;
 }
 
-const VALID_PROSE_THEMES: ProseTheme[] = ['dark', 'sepia', 'light', 'amoled'];
 const noop = () => {};
 
 export function isSafeUrl(raw: string): boolean {
@@ -37,26 +35,6 @@ export function isSafeUrl(raw: string): boolean {
   }
 }
 
-function loadInitialProseSettings(): ProseSettings {
-  try {
-    const raw = window.localStorage.getItem('mn-prose-settings');
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      const rawTheme = parsed.theme as ProseTheme;
-      return {
-        fontSize: Number(parsed.fontSize) || DEFAULT_PROSE_SETTINGS.fontSize,
-        lineHeight: Number(parsed.lineHeight) || DEFAULT_PROSE_SETTINGS.lineHeight,
-        maxWidth: Number(parsed.maxWidth) || DEFAULT_PROSE_SETTINGS.maxWidth,
-        serif: parsed.serif !== false,
-        theme: VALID_PROSE_THEMES.includes(rawTheme) ? rawTheme : DEFAULT_PROSE_SETTINGS.theme,
-      };
-    }
-  } catch {
-    // localStorage indisponível
-  }
-  return DEFAULT_PROSE_SETTINGS;
-}
-
 function parseProseBlocks(blocksJson?: string | null): ProseBlock[] {
   if (!blocksJson) return [];
   try {
@@ -71,7 +49,7 @@ export function BetaReaderPage({ token, onBackToHome }: BetaReaderPageProps) {
   const [chapter, setChapter] = useState<ChapterReadDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [proseSettings, setProseSettings] = useState<ProseSettings>(loadInitialProseSettings);
+  const [proseSettings, setProseSettings] = useState<ProseSettings>(loadProseSettings);
 
   useEffect(() => {
     let active = true;
@@ -112,11 +90,7 @@ export function BetaReaderPage({ token, onBackToHome }: BetaReaderPageProps) {
   const updateProseSettings = (patch: Partial<ProseSettings>) => {
     setProseSettings((cur) => {
       const next = { ...cur, ...patch };
-      try {
-        window.localStorage.setItem('mn-prose-settings', JSON.stringify(next));
-      } catch {
-        // localStorage indisponível
-      }
+      saveProseSettings(next);
       return next;
     });
   };
