@@ -144,6 +144,7 @@ describe('TASK-LN-07: Temas de leitura, Lightbox e Cabeçalho de ritmo', () => {
 
     const html = renderToString(
       <ProseReaderView
+        chapterId="c1"
         chapterNumber={1}
         totalChapters={1}
         proseBlocks={blocks}

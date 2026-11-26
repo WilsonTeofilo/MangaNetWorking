@@ -53,6 +53,7 @@ describe('ProseReaderView & Reader Controls (TASK-LN-03)', () => {
 
     const html = renderToString(
       <ProseReaderView
+        chapterId="c1"
         chapterNumber={1}
         totalChapters={2}
         hasNextChapter={true}

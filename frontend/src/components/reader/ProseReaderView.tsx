@@ -1,7 +1,7 @@
-﻿import { CSSProperties, useMemo, useState } from 'react';
-import { Clock, Terminal } from 'lucide-react';
+﻿import { CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
+import { Bookmark, Clock, Terminal, Trash2, X } from 'lucide-react';
 import { getSeparatorGlyph } from '../creator/novel/novelEditorTypes';
-import { PROSE_THEME_STYLES, ProseBlock, ProseSettings } from './readerTypes';
+import { PROSE_THEME_STYLES, ProseBlock, ProseMark, ProseSettings } from './readerTypes';
 import { AuthorNoteCard } from './AuthorNoteCard';
 import { ChapterEndPanel } from './ChapterEndPanel';
 import {
@@ -10,6 +10,13 @@ import {
   estimateReadingMinutes,
 } from './ProseInlineRenderer';
 import { ProseImageLightbox } from './ProseImageLightbox';
+import {
+  MAX_PROSE_MARKS,
+  addProseMark,
+  loadProseMarks,
+  removeProseMark,
+  saveProseMarks,
+} from './proseMarksStorage';
 
 interface LightboxState {
   src: string;
@@ -17,6 +24,7 @@ interface LightboxState {
 }
 
 interface ProseReaderViewProps {
+  chapterId: string;
   chapterNumber: number;
   totalChapters: number;
   hasNextChapter?: boolean;
@@ -45,6 +53,7 @@ interface ProseReaderViewProps {
 }
 
 export function ProseReaderView({
+  chapterId,
   chapterNumber,
   totalChapters,
   hasNextChapter,
@@ -72,7 +81,58 @@ export function ProseReaderView({
   onOpenDonate,
 }: ProseReaderViewProps) {
   const [lightboxImage, setLightboxImage] = useState<LightboxState | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [marks, setMarks] = useState<ProseMark[]>([]);
+  const [marksOpen, setMarksOpen] = useState(false);
+  const [marksNotice, setMarksNotice] = useState<string | null>(null);
+  const markedIndexes = useMemo(() => new Set(marks.map((mark) => mark.blockIndex)), [marks]);
   const palette = PROSE_THEME_STYLES[proseSettings.theme] ?? PROSE_THEME_STYLES.dark;
+
+  useEffect(() => {
+    setMarks(chapterId ? loadProseMarks(chapterId) : []);
+    setMarksOpen(false);
+    setMarksNotice(null);
+  }, [chapterId]);
+
+  const handleToggleMark = (blockIndex: number, text: string) => {
+    if (!chapterId) {
+      return;
+    }
+    const existing = marks.find((mark) => mark.blockIndex === blockIndex);
+    if (existing) {
+      setMarks(saveProseMarks(chapterId, removeProseMark(marks, existing.id)));
+      setMarksNotice(null);
+      return;
+    }
+    const result = addProseMark(marks, blockIndex, text);
+    if (result.reason === 'limit') {
+      setMarksNotice(`Limite de ${MAX_PROSE_MARKS} marcações por capítulo.`);
+      return;
+    }
+    if (result.reason === 'duplicate') {
+      setMarksNotice('Este parágrafo já está marcado.');
+      return;
+    }
+    setMarks(saveProseMarks(chapterId, result.marks));
+    setMarksNotice(null);
+  };
+
+  const handleRemoveMark = (id: string) => {
+    if (!chapterId) {
+      return;
+    }
+    setMarks(saveProseMarks(chapterId, removeProseMark(marks, id)));
+    setMarksNotice(null);
+  };
+
+  const handleGoToMark = (blockIndex: number) => {
+    const target = containerRef.current?.querySelector<HTMLElement>(
+      `[data-prose-block-index="${blockIndex}"]`
+    );
+    if (target && typeof target.scrollIntoView === 'function') {
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  };
 
   const wordCount = useMemo(
     () => countProseWords(proseBlocks, proseContent),
@@ -90,6 +150,7 @@ export function ProseReaderView({
 
   return (
     <div
+      ref={containerRef}
       data-prose-reader="true"
       data-prose-theme={proseSettings.theme}
       style={themeVars}
@@ -99,16 +160,97 @@ export function ProseReaderView({
         style={{ maxWidth: `${proseSettings.maxWidth}px` }}
         className="w-full px-5 pt-6 sm:px-10 sm:pt-8"
       >
-        {wordCount > 0 && (
+        {(wordCount > 0 || proseBlocks.length > 0) && (
           <div
             style={{ borderColor: palette.border, color: 'var(--prose-mute)' }}
-            className="flex flex-wrap items-center justify-end gap-2 pb-4 mb-6 border-b font-pixel text-[11px] uppercase tabular-nums"
+            className="flex flex-wrap items-center justify-between gap-2 pb-4 mb-6 border-b font-pixel text-[11px] uppercase tabular-nums"
           >
-            <Clock size={13} aria-hidden="true" />
-            <span>
-              {`${wordCount.toLocaleString('pt-BR')} palavras · ~${readingMinutes} min de leitura`}
-            </span>
+            {proseBlocks.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => setMarksOpen((open) => !open)}
+                aria-expanded={marksOpen}
+                aria-controls="prose-marks-panel"
+                style={{ borderColor: palette.border, color: palette.muted }}
+                className="inline-flex items-center gap-1.5 border px-2 py-1 hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+              >
+                <Bookmark size={13} aria-hidden="true" />
+                Marcadores ({marks.length})
+              </button>
+            ) : (
+              <span aria-hidden="true" />
+            )}
+            {wordCount > 0 && (
+              <span className="inline-flex items-center gap-2">
+                <Clock size={13} aria-hidden="true" />
+                {`${wordCount.toLocaleString('pt-BR')} palavras · ~${readingMinutes} min de leitura`}
+              </span>
+            )}
           </div>
+        )}
+
+        {marksNotice && (
+          <p role="status" className="mb-4 font-body text-sm" style={{ color: 'var(--mn-yellow)' }}>
+            {marksNotice}
+          </p>
+        )}
+
+        {marksOpen && (
+          <section
+            id="prose-marks-panel"
+            aria-label="Marcadores do capítulo"
+            style={{ borderColor: palette.border, backgroundColor: palette.surface }}
+            className="mb-6 border p-3 sm:p-4"
+          >
+            <div className="mb-2 flex items-center justify-between">
+              <span className="font-pixel text-[11px] uppercase" style={{ color: palette.muted }}>
+                {`Trechos salvos (${marks.length}/${MAX_PROSE_MARKS})`}
+              </span>
+              <button
+                type="button"
+                onClick={() => setMarksOpen(false)}
+                aria-label="Fechar marcadores"
+                style={{ color: palette.muted }}
+                className="inline-flex items-center justify-center p-1 hover:opacity-80 focus-visible:outline focus-visible:outline-2"
+              >
+                <X size={14} aria-hidden="true" />
+              </button>
+            </div>
+            {marks.length === 0 ? (
+              <p className="font-body text-sm" style={{ color: palette.muted }}>
+                Nenhum trecho salvo neste capítulo. Use o botão “Marcar” ao lado de um parágrafo.
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {marks.map((mark) => (
+                  <li key={mark.id} style={{ borderColor: palette.border }} className="border p-2.5">
+                    <p className="font-body text-sm leading-relaxed" style={{ color: palette.text }}>
+                      {mark.excerpt}
+                    </p>
+                    <div className="mt-2 flex items-center gap-3 font-pixel text-[10px] uppercase">
+                      <button
+                        type="button"
+                        onClick={() => handleGoToMark(mark.blockIndex)}
+                        className="underline underline-offset-4 hover:opacity-80 focus-visible:outline focus-visible:outline-2"
+                        style={{ color: palette.muted }}
+                      >
+                        Ir para
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveMark(mark.id)}
+                        className="inline-flex items-center gap-1 hover:opacity-80 focus-visible:outline focus-visible:outline-2"
+                        style={{ color: 'var(--mn-red)' }}
+                      >
+                        <Trash2 size={12} aria-hidden="true" />
+                        Remover
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
         )}
 
         {authorNoteTop && authorNoteTop.trim().length > 0 && (
@@ -138,11 +280,31 @@ export function ProseReaderView({
             <div
               key={idx}
               data-prose-block={block.type === 'text' || block.type === 'system_box' ? 'true' : 'false'}
+              data-prose-block-index={idx}
               className="mb-8"
             >
               {block.type === 'text' && block.content?.text && (
                 <div className="prose-block-text">
                   <ProseInlineRenderer text={block.content.text} />
+                  <div className="mt-1 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleMark(idx, block.content?.text ?? '')}
+                      aria-pressed={markedIndexes.has(idx)}
+                      style={{
+                        borderColor: palette.border,
+                        color: markedIndexes.has(idx) ? 'var(--mn-yellow)' : palette.muted,
+                      }}
+                      className="inline-flex items-center gap-1 border px-1.5 py-0.5 font-pixel text-[10px] uppercase hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                    >
+                      <Bookmark
+                        size={12}
+                        fill={markedIndexes.has(idx) ? 'currentColor' : 'none'}
+                        aria-hidden="true"
+                      />
+                      {markedIndexes.has(idx) ? 'Marcado' : 'Marcar'}
+                    </button>
+                  </div>
                 </div>
               )}
 

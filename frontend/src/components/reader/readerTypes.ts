@@ -26,6 +26,14 @@ export interface ProseSettings {
   theme: ProseTheme;
 }
 
+/** Trecho (parágrafo) salvo localmente pelo leitor. Máximo de 5 por capítulo. */
+export interface ProseMark {
+  id: string;
+  blockIndex: number;
+  excerpt: string;
+  createdAt: string;
+}
+
 export type ReadingMode = 'paginated' | 'vertical';
 
 export const DEFAULT_PROSE_SETTINGS: ProseSettings = {
