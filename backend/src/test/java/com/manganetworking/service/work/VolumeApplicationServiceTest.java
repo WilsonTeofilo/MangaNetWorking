@@ -275,6 +275,19 @@ class VolumeApplicationServiceTest {
         assertEquals(List.of(1, 2), authorVolumes.get(0).chapters().stream().map(ChapterSummaryDto::chapterNumber).toList());
     }
 
+    @Test
+    @DisplayName("createVolume bloqueia criação de volume em obra ONE_SHOT")
+    void shouldBlockCreateVolumeForOneShotWork() {
+        lightNovelWork.setPublicationType(com.manganetworking.domain.enums.WorkPublicationType.ONE_SHOT);
+        when(workRepository.findById(workId)).thenReturn(Optional.of(lightNovelWork));
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
+                volumeService.createVolume(creatorId, workId, new CreateVolumeRequestDto(2, "Volume 2", null)));
+
+        assertTrue(ex.getMessage().contains("One-Shot"));
+        verify(volumeRepository, never()).save(any());
+    }
+
     private String blocksWithIllustrations(int count) {
         StringBuilder blocks = new StringBuilder();
         for (int i = 0; i < count; i++) {

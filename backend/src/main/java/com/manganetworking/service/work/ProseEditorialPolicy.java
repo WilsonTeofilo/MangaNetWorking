@@ -58,6 +58,9 @@ public final class ProseEditorialPolicy {
 
     /** Valida capítulo do tipo PROLOGUE, SPECIAL, INTERLUDE, EPILOGUE ou AFTERWORD (300 a 30.000 caracteres). */
     public static void validateSpecialOrPrologueChapter(String normalizedPlainText, ChapterType chapterType) {
+        if (chapterType == ChapterType.DEBUT || chapterType == ChapterType.ONESHOT_CHAPTER) {
+            throw new IllegalArgumentException("Tipo " + chapterType.name() + " é exclusivo de capítulos de mangá (IMAGE_PAGES).");
+        }
         if (chapterType == ChapterType.FRONTISPIECE) {
             throw new IllegalArgumentException("Frontispício deve ser publicado em formato de blocos com ao menos uma ilustração.");
         }

@@ -2,6 +2,7 @@ package com.manganetworking.service.catalog;
 
 import com.manganetworking.domain.enums.Genre;
 import com.manganetworking.domain.enums.WorkFormat;
+import com.manganetworking.domain.enums.WorkPublicationType;
 import com.manganetworking.domain.enums.WorkStatus;
 import com.manganetworking.domain.relational.ChapterEntity;
 import com.manganetworking.domain.relational.CreatorEntity;
@@ -222,6 +223,7 @@ public class CatalogQueryService {
                 work.getSynopsis(),
                 work.getCoverUrl(),
                 work.getFormat(),
+                work.getPublicationType() != null ? work.getPublicationType() : WorkPublicationType.SERIALIZED,
                 List.copyOf(work.getGenres()),
                 work.getStatus() != null ? work.getStatus().name() : null,
                 work.getTotalChapters(),

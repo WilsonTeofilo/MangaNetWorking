@@ -230,6 +230,25 @@ class RecommendationAlgorithmServiceTest {
         verifyNoInteractions(feedRepo);
     }
 
+    @Test
+    @DisplayName("syncWorkToFeed mantém freshRelease=false e propaga publicationType=ONE_SHOT")
+    void syncWorkToFeedDisablesFreshReleaseForOneShot() {
+        RecommendationAlgorithmService algorithm = newService();
+        WorkEntity oneShot = boostedWork(1.0);
+        oneShot.setPublicationType(com.manganetworking.domain.enums.WorkPublicationType.ONE_SHOT);
+        oneShot.setUpdatedAt(LocalDateTime.now());
+
+        when(chapterRepo.findAllByWorkIdOrderByChapterNumberDesc(oneShot.getId())).thenReturn(List.of());
+        when(feedRepo.findByWorkId(oneShot.getId().toString())).thenReturn(Optional.empty());
+        when(feedRepo.save(any(WorkFeedDocument.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        WorkFeedDocument doc = algorithm.syncWorkToFeed(oneShot);
+
+        assertNotNull(doc);
+        assertEquals("ONE_SHOT", doc.getPublicationType());
+        assertFalse(doc.isFreshRelease());
+    }
+
     private RecommendationAlgorithmService newService() {
         return new RecommendationAlgorithmService(workRepo, chapterRepo, feedRepo);
     }

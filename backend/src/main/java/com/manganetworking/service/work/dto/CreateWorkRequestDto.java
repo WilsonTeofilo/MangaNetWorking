@@ -2,6 +2,7 @@ package com.manganetworking.service.work.dto;
 
 import com.manganetworking.domain.enums.Genre;
 import com.manganetworking.domain.enums.WorkFormat;
+import com.manganetworking.domain.enums.WorkPublicationType;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -32,14 +33,25 @@ public record CreateWorkRequestDto(
         @AssertTrue(message = "É obrigatório declarar que você é o autor original dos direitos da obra (Tolerância Zero para Pirataria).")
         boolean originalAuthorDeclaration,
 
-        WorkFormat format
+        WorkFormat format,
+
+        WorkPublicationType publicationType
 ) {
     public CreateWorkRequestDto(String title, String originalTitle, String synopsis, String coverUrl,
                                 String bannerUrl, List<Genre> genres, boolean originalAuthorDeclaration) {
-        this(title, originalTitle, synopsis, coverUrl, bannerUrl, genres, originalAuthorDeclaration, WorkFormat.MANGA);
+        this(title, originalTitle, synopsis, coverUrl, bannerUrl, genres, originalAuthorDeclaration,
+                WorkFormat.MANGA, WorkPublicationType.SERIALIZED);
+    }
+
+    public CreateWorkRequestDto(String title, String originalTitle, String synopsis, String coverUrl,
+                                String bannerUrl, List<Genre> genres, boolean originalAuthorDeclaration,
+                                WorkFormat format) {
+        this(title, originalTitle, synopsis, coverUrl, bannerUrl, genres, originalAuthorDeclaration,
+                format, WorkPublicationType.SERIALIZED);
     }
 
     public CreateWorkRequestDto {
         if (format == null) format = WorkFormat.MANGA;
+        if (publicationType == null) publicationType = WorkPublicationType.SERIALIZED;
     }
 }

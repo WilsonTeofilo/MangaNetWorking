@@ -5,6 +5,7 @@ import com.manganetworking.config.exception.ResourceNotFoundException;
 import com.manganetworking.config.security.SecurityContextUtils;
 import com.manganetworking.domain.enums.ChapterVisibility;
 import com.manganetworking.domain.enums.VolumeStatus;
+import com.manganetworking.domain.enums.WorkPublicationType;
 import com.manganetworking.domain.enums.WorkStatus;
 import com.manganetworking.domain.relational.ChapterEntity;
 import com.manganetworking.domain.relational.CreatorEntity;
@@ -139,6 +140,7 @@ public class WorkApplicationService {
                 work.getBannerUrl(),
                 work.getStatus() != null ? work.getStatus().name() : null,
                 work.getFormat(),
+                work.getPublicationType() != null ? work.getPublicationType() : WorkPublicationType.SERIALIZED,
                 work.getGenres(),
                 work.getTotalChapters(),
                 work.getTotalViews(),
@@ -162,6 +164,7 @@ public class WorkApplicationService {
                         work.getBannerUrl(),
                         work.getStatus() != null ? work.getStatus().name() : null,
                         work.getFormat() != null ? work.getFormat().name() : null,
+                        work.getPublicationType() != null ? work.getPublicationType().name() : WorkPublicationType.SERIALIZED.name(),
                         work.getTotalChapters(),
                         work.getTotalViews(),
                         work.getTotalLikes(),
@@ -236,6 +239,10 @@ public class WorkApplicationService {
         String safeSynopsis = SanitizationUtils.sanitizeText(dto.synopsis().trim());
         String safeOriginalTitle = dto.originalTitle() != null ? SanitizationUtils.stripAllHtml(dto.originalTitle().trim()) : null;
 
+        WorkPublicationType publicationType = dto.publicationType() != null
+                ? dto.publicationType()
+                : WorkPublicationType.SERIALIZED;
+
         WorkEntity work = new WorkEntity();
         work.setAuthor(author);
         work.setTitle(safeTitle);
@@ -248,29 +255,34 @@ public class WorkApplicationService {
                 : null);
         work.setGenres(dto.genres());
         work.setFormat(dto.format());
+        work.setPublicationType(publicationType);
         work.setStatus(WorkStatus.DRAFT);
 
         WorkEntity saved = workRepository.save(work);
 
-        VolumeEntity initialVolume = new VolumeEntity();
-        initialVolume.setWork(saved);
-        initialVolume.setVolumeNumber(1);
-        initialVolume.setTitle("Volume 1");
-        initialVolume.setStatus(VolumeStatus.IN_PROGRESS);
-        VolumeEntity savedVolume = volumeRepository.save(initialVolume);
-        VolumeEntity effectiveVolume = savedVolume != null ? savedVolume : initialVolume;
+        List<VolumeSummaryDto> initialVolumes = List.of();
+        if (publicationType == WorkPublicationType.SERIALIZED) {
+            VolumeEntity initialVolume = new VolumeEntity();
+            initialVolume.setWork(saved);
+            initialVolume.setVolumeNumber(1);
+            initialVolume.setTitle("Volume 1");
+            initialVolume.setStatus(VolumeStatus.IN_PROGRESS);
+            VolumeEntity savedVolume = volumeRepository.save(initialVolume);
+            VolumeEntity effectiveVolume = savedVolume != null ? savedVolume : initialVolume;
+            initialVolumes = List.of(new VolumeSummaryDto(
+                    effectiveVolume.getId(),
+                    effectiveVolume.getVolumeNumber(),
+                    effectiveVolume.getTitle(),
+                    effectiveVolume.getCoverUrl(),
+                    effectiveVolume.getStatus(),
+                    0,
+                    VolumeQuotaPolicy.MAX_ILLUSTRATIONS_PER_VOLUME,
+                    List.of()
+            ));
+        }
 
         publishFeedSync(saved.getId(), "cadastro");
-        return toDetailsDto(saved, List.of(new VolumeSummaryDto(
-                effectiveVolume.getId(),
-                effectiveVolume.getVolumeNumber(),
-                effectiveVolume.getTitle(),
-                effectiveVolume.getCoverUrl(),
-                effectiveVolume.getStatus(),
-                0,
-                VolumeQuotaPolicy.MAX_ILLUSTRATIONS_PER_VOLUME,
-                List.of()
-        )));
+        return toDetailsDto(saved, initialVolumes);
     }
 
     private WorkDetailsResponseDto toDetailsDto(WorkEntity work) {
@@ -300,6 +312,7 @@ public class WorkApplicationService {
                 work.getBannerUrl(),
                 work.getStatus() != null ? work.getStatus().name() : null,
                 work.getFormat(),
+                work.getPublicationType() != null ? work.getPublicationType() : WorkPublicationType.SERIALIZED,
                 work.getGenres(),
                 work.getTotalChapters(),
                 work.getTotalViews(),

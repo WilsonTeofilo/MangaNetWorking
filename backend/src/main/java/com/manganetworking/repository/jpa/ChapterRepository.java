@@ -17,6 +17,7 @@ public interface ChapterRepository extends JpaRepository<ChapterEntity, UUID> {
     List<ChapterEntity> findAllByWorkIdOrderByChapterNumberDesc(UUID workId);
     List<ChapterEntity> findAllByVolumeIdOrderByChapterNumberAsc(UUID volumeId);
     long countByVolumeId(UUID volumeId);
+    long countByWorkId(UUID workId);
     long countByWorkIdAndVisibility(UUID workId, ChapterVisibility visibility);
     Optional<ChapterEntity> findByWorkIdAndChapterNumber(UUID workId, Integer chapterNumber);
 

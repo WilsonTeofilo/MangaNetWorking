@@ -5,6 +5,7 @@ import com.manganetworking.config.exception.ResourceNotFoundException;
 import com.manganetworking.config.security.SecurityContextUtils;
 import com.manganetworking.domain.enums.ChapterVisibility;
 import com.manganetworking.domain.enums.VolumeStatus;
+import com.manganetworking.domain.enums.WorkPublicationType;
 import com.manganetworking.domain.enums.WorkStatus;
 import com.manganetworking.domain.relational.ChapterEntity;
 import com.manganetworking.domain.relational.VolumeEntity;
@@ -58,6 +59,9 @@ public class VolumeApplicationService {
     @Transactional
     public VolumeSummaryDto createVolume(UUID creatorId, UUID workId, CreateVolumeRequestDto dto) {
         WorkEntity work = requireOwnedWork(creatorId, workId, "Apenas o autor da obra pode criar volumes.");
+        if (work.getPublicationType() == WorkPublicationType.ONE_SHOT) {
+            throw new IllegalArgumentException("Obras One-Shot não utilizam volumes.");
+        }
 
         List<VolumeEntity> existingVolumes = volumeRepository.findAllByWorkIdOrderByVolumeNumberAsc(workId);
         int volumeNumber = dto.volumeNumber() != null

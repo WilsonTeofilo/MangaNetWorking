@@ -213,10 +213,17 @@ class CatalogIntegrationTest {
         LocalDateTime past = LocalDateTime.now().minusDays(1);
         LocalDateTime future = LocalDateTime.now().plusDays(3);
 
+        List<String> publicPages = java.util.stream.IntStream.rangeClosed(1, 14)
+                .mapToObj(i -> fileToken + "-p" + i + ".png")
+                .toList();
+        List<String> scheduledPages = java.util.stream.IntStream.rangeClosed(1, 14)
+                .mapToObj(i -> fileToken + "-s" + i + ".png")
+                .toList();
+
         chapterApplicationService.createChapter(creator.getId(), work.getId(),
-                new CreateChapterRequestDto(1, "Capítulo público", null, List.of(fileToken + "-p1.png"), past));
+                new CreateChapterRequestDto(1, "Capítulo público", null, publicPages, past));
         chapterApplicationService.createChapter(creator.getId(), work.getId(),
-                new CreateChapterRequestDto(2, "Capítulo agendado", null, List.of(fileToken + "-p2.png"), future));
+                new CreateChapterRequestDto(2, "Capítulo agendado", null, scheduledPages, future));
 
         List<CatalogReleaseResponseDto> releases = catalogQueryService.releases("manga", 60);
         List<CatalogReleaseResponseDto> fromWork = releases.stream()
@@ -271,8 +278,11 @@ class CatalogIntegrationTest {
         String token = token();
         WorkEntity work = newWork(creator.getId(), WorkFormat.MANGA, List.of(Genre.ACAO), "Rascunho " + token);
 
+        List<String> pages = java.util.stream.IntStream.rangeClosed(1, 14)
+                .mapToObj(i -> token + "-p" + i + ".png")
+                .toList();
         chapterApplicationService.createChapter(creator.getId(), work.getId(),
-                new CreateChapterRequestDto(1, "Capítulo em rascunho", null, List.of(token + "-p1.png"),
+                new CreateChapterRequestDto(1, "Capítulo em rascunho", null, pages,
                         LocalDateTime.now().minusDays(2)));
 
         WorkEntity draft = workRepository.findById(work.getId()).orElseThrow();

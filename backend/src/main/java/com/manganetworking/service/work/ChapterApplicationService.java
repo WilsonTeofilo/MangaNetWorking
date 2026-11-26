@@ -14,6 +14,7 @@ import com.manganetworking.domain.enums.ChapterType;
 import com.manganetworking.domain.enums.ChapterVisibility;
 import com.manganetworking.domain.enums.MembershipStatus;
 import com.manganetworking.domain.enums.VolumeStatus;
+import com.manganetworking.domain.enums.WorkPublicationType;
 import com.manganetworking.domain.enums.WorkStatus;
 import com.manganetworking.domain.relational.ChapterEntity;
 import com.manganetworking.domain.relational.ChapterFileEntity;
@@ -48,8 +49,6 @@ import java.util.UUID;
 public class ChapterApplicationService {
 
     private static final Logger log = LoggerFactory.getLogger(ChapterApplicationService.class);
-
-    private static final int MAX_CHAPTER_PAGES = 300;
 
     private final WorkRepository workRepository;
     private final ChapterRepository chapterRepository;
@@ -111,6 +110,7 @@ public class ChapterApplicationService {
         boolean hasLegacyProse = dto.content() != null && !dto.content().isBlank();
 
         validateChapterTypeAndNumber(dto.chapterNumber(), chapterType);
+        MangaEditorialPolicy.assertTypeAllowedForFormat(chapterType, format);
 
         if (chapterType == ChapterType.FRONTISPIECE && format != ChapterFormat.PROSE) {
             throw new IllegalArgumentException("Frontispício aceita apenas formato PROSE com blocos.");
@@ -154,11 +154,11 @@ public class ChapterApplicationService {
             }
         }
 
-        if (format == ChapterFormat.IMAGE_PAGES && (pages.isEmpty() || content != null && !content.isBlank())) {
-            throw new IllegalArgumentException("Capítulos de mangá precisam conter páginas e não aceitam texto de prosa.");
-        }
-        if (format == ChapterFormat.IMAGE_PAGES && pages.size() > MAX_CHAPTER_PAGES) {
-            throw new IllegalArgumentException("O capítulo excede o limite de " + MAX_CHAPTER_PAGES + " páginas.");
+        if (format == ChapterFormat.IMAGE_PAGES) {
+            if (content != null && !content.isBlank()) {
+                throw new IllegalArgumentException("Capítulos de mangá precisam conter páginas e não aceitam texto de prosa.");
+            }
+            MangaEditorialPolicy.validatePages(pages.size(), chapterType, visibility);
         }
 
         WorkEntity work = workRepository.findById(workId)
@@ -169,6 +169,7 @@ public class ChapterApplicationService {
         }
 
         assertChapterFormatMatchesWork(work, format);
+        validateWorkPublicationTypeForChapter(work, chapterType, true);
 
         if (chapterRepository.findByWorkIdAndChapterNumber(workId, dto.chapterNumber()).isPresent()) {
             throw new IllegalArgumentException("Capítulo #" + dto.chapterNumber() + " já está cadastrado nesta obra.");
@@ -239,10 +240,12 @@ public class ChapterApplicationService {
         List<String> pages = dto.pages() != null ? dto.pages() : readPages(chapter);
 
         validateChapterTypeAndNumber(number, chapterType);
+        MangaEditorialPolicy.assertTypeAllowedForFormat(chapterType, format);
         if (chapterType == ChapterType.FRONTISPIECE && format != ChapterFormat.PROSE) {
             throw new IllegalArgumentException("Frontispício aceita apenas formato PROSE com blocos.");
         }
         assertChapterFormatMatchesWork(work, format);
+        validateWorkPublicationTypeForChapter(work, chapterType, false);
 
         boolean hasBlocks = dto.blocksJson() != null && !dto.blocksJson().isBlank();
         boolean hasLegacyProse = dto.content() != null && !dto.content().isBlank();
@@ -318,11 +321,8 @@ public class ChapterApplicationService {
             }
         }
 
-        if (format == ChapterFormat.IMAGE_PAGES && pages.isEmpty()) {
-            throw new IllegalArgumentException("Capítulos de mangá precisam de pelo menos uma página.");
-        }
-        if (format == ChapterFormat.IMAGE_PAGES && pages.size() > MAX_CHAPTER_PAGES) {
-            throw new IllegalArgumentException("O capítulo excede o limite de " + MAX_CHAPTER_PAGES + " páginas.");
+        if (format == ChapterFormat.IMAGE_PAGES) {
+            MangaEditorialPolicy.validatePages(pages.size(), chapterType, targetVisibility);
         }
 
         if (chapter.getVolume() != null && chapter.getVolume().getId() != null) {
@@ -574,10 +574,12 @@ public class ChapterApplicationService {
         ChapterFormat format = chapter.getFormat();
         ChapterType chapterType = chapter.getChapterType();
         validateChapterTypeAndNumber(chapter.getChapterNumber(), chapterType);
+        MangaEditorialPolicy.assertTypeAllowedForFormat(chapterType, format);
         if (chapterType == ChapterType.FRONTISPIECE && format != ChapterFormat.PROSE) {
             throw new IllegalArgumentException("Frontispício aceita apenas formato PROSE com blocos.");
         }
         assertChapterFormatMatchesWork(work, format);
+        validateWorkPublicationTypeForChapter(work, chapterType, false);
 
         if (format == ChapterFormat.PROSE) {
             if (chapter.getBlocksJson() != null && !chapter.getBlocksJson().isBlank()) {
@@ -593,12 +595,7 @@ public class ChapterApplicationService {
             }
         } else if (format == ChapterFormat.IMAGE_PAGES) {
             List<String> pages = readPages(chapter);
-            if (pages.isEmpty()) {
-                throw new IllegalArgumentException("Capítulos de mangá precisam de pelo menos uma página.");
-            }
-            if (pages.size() > MAX_CHAPTER_PAGES) {
-                throw new IllegalArgumentException("O capítulo excede o limite de " + MAX_CHAPTER_PAGES + " páginas.");
-            }
+            MangaEditorialPolicy.validatePages(pages.size(), chapterType, ChapterVisibility.PUBLISHED);
         }
 
         if (chapter.getVolume() != null && chapter.getVolume().getId() != null) {
@@ -625,6 +622,22 @@ public class ChapterApplicationService {
                     VolumeEntity saved = volumeRepository.save(fallback);
                     return saved != null ? saved : fallback;
                 });
+    }
+
+    private void validateWorkPublicationTypeForChapter(WorkEntity work, ChapterType chapterType, boolean isCreation) {
+        WorkPublicationType publicationType = work.getPublicationType() != null
+                ? work.getPublicationType()
+                : WorkPublicationType.SERIALIZED;
+        if (publicationType == WorkPublicationType.ONE_SHOT) {
+            if (chapterType != ChapterType.ONESHOT_CHAPTER) {
+                throw new IllegalArgumentException("Obras One-Shot aceitam apenas capítulos do tipo ONESHOT_CHAPTER.");
+            }
+            if (isCreation && chapterRepository.countByWorkId(work.getId()) > 0) {
+                throw new IllegalArgumentException("Obras One-Shot aceitam apenas um capítulo único.");
+            }
+        } else if (chapterType == ChapterType.ONESHOT_CHAPTER) {
+            throw new IllegalArgumentException("Tipo ONESHOT_CHAPTER é exclusivo de obras One-Shot.");
+        }
     }
 
     private void assertChapterFormatMatchesWork(WorkEntity work, ChapterFormat chapterFormat) {

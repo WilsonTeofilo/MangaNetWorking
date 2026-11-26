@@ -3,6 +3,7 @@ package com.manganetworking.service.recommendation;
 import com.manganetworking.domain.nosql.WorkFeedDocument;
 import com.manganetworking.domain.relational.ChapterEntity;
 import com.manganetworking.domain.relational.CreatorEntity;
+import com.manganetworking.domain.enums.WorkPublicationType;
 import com.manganetworking.domain.enums.WorkStatus;
 import com.manganetworking.domain.relational.WorkEntity;
 import com.manganetworking.repository.jpa.ChapterRepository;
@@ -176,8 +177,12 @@ public class RecommendationAlgorithmService {
         doc.setSynopsis(work.getSynopsis());
         doc.setCoverUrl(work.getCoverUrl());
         doc.setBannerUrl(work.getBannerUrl());
+        WorkPublicationType publicationType = work.getPublicationType() != null
+                ? work.getPublicationType()
+                : WorkPublicationType.SERIALIZED;
         doc.setStatus(work.getStatus() != null ? work.getStatus().name() : null);
         doc.setFormat(work.getFormat() != null ? work.getFormat().name() : "MANGA");
+        doc.setPublicationType(publicationType.name());
         doc.setGenres(work.getGenres().stream().map(Enum::name).toList());
         doc.setTotalChapters(work.getTotalChapters());
         doc.setTotalViews(work.getTotalViews());
@@ -201,7 +206,7 @@ public class RecommendationAlgorithmService {
 
         doc.setDiscoveryScore(Math.round(discoveryScore * 100.0) / 100.0);
         doc.setTrendingScore(Math.round(trendingScore * 100.0) / 100.0);
-        doc.setFreshRelease(recency.isFresh());
+        doc.setFreshRelease(publicationType != WorkPublicationType.ONE_SHOT && recency.isFresh());
         doc.setCreatorBoostMul(creatorBoost);
         doc.setUpdatedAt(Instant.now());
 

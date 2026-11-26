@@ -68,6 +68,9 @@ public final class ChapterBlocksPolicy {
     }
 
     private static void validateChapter(String blocksJson, ChapterType chapterType, boolean enforceEditorialMinimums) {
+        if (chapterType == ChapterType.DEBUT || chapterType == ChapterType.ONESHOT_CHAPTER) {
+            throw new IllegalArgumentException("Tipo " + chapterType.name() + " é exclusivo de capítulos de mangá (IMAGE_PAGES).");
+        }
         ChapterBlockDto.ChapterBlocksDto container = parseAndValidateContainer(blocksJson);
         List<ChapterBlockDto> blocks = container.blocks();
 

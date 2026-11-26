@@ -4,9 +4,11 @@ import com.manganetworking.config.exception.AccessDeniedException;
 import com.manganetworking.config.exception.ResourceNotFoundException;
 import com.manganetworking.domain.enums.ChapterVisibility;
 import com.manganetworking.domain.enums.Genre;
+import com.manganetworking.domain.enums.WorkFormat;
 import com.manganetworking.domain.enums.WorkStatus;
 import com.manganetworking.domain.relational.ChapterEntity;
 import com.manganetworking.domain.relational.CreatorEntity;
+import com.manganetworking.domain.relational.VolumeEntity;
 import com.manganetworking.domain.relational.WorkEntity;
 import com.manganetworking.repository.jpa.ChapterRepository;
 import com.manganetworking.repository.jpa.CreatorRepository;
@@ -389,6 +391,72 @@ class WorkApplicationServiceTest {
         WorkDetailsResponseDto authorResponse = workService.getWorkBySlug("cronicas-de-cyberpunk", ownerUserId);
         assertEquals(List.of(2, 1), authorResponse.chapters().stream().map(ChapterSummaryDto::chapterNumber).toList());
         assertEquals(List.of(1, 2), authorResponse.volumes().get(0).chapters().stream().map(ChapterSummaryDto::chapterNumber).toList());
+    }
+
+    @Test
+    @DisplayName("createWork com ONE_SHOT persiste publicationType=ONE_SHOT e não cria Volume 1 automático")
+    void shouldCreateOneShotWorkWithoutAutomaticVolume() {
+        when(creatorRepository.findById(creatorId)).thenReturn(Optional.of(author));
+        when(workRepository.findBySlug(any())).thenReturn(Optional.empty());
+        when(workRepository.save(any(WorkEntity.class))).thenAnswer(inv -> {
+            WorkEntity saved = inv.getArgument(0);
+            saved.setId(UUID.randomUUID());
+            return saved;
+        });
+
+        CreateWorkRequestDto dto = new CreateWorkRequestDto(
+                "One-Shot de Ação",
+                null,
+                "Sinopse completa com mais de cem caracteres para satisfazer a validação de cadastro de obra no backend.",
+                "/api/storage/11111111-1111-1111-1111-111111111111.png",
+                null,
+                List.of(Genre.ACAO),
+                true,
+                WorkFormat.MANGA,
+                com.manganetworking.domain.enums.WorkPublicationType.ONE_SHOT
+        );
+
+        WorkDetailsResponseDto response = workService.createWork(creatorId, dto);
+
+        assertEquals(com.manganetworking.domain.enums.WorkPublicationType.ONE_SHOT, response.publicationType());
+        assertTrue(response.volumes().isEmpty());
+        verify(volumeRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("createWork com SERIALIZED cria Volume 1 automático")
+    void shouldCreateSerializedWorkWithAutomaticVolume1() {
+        when(creatorRepository.findById(creatorId)).thenReturn(Optional.of(author));
+        when(workRepository.findBySlug(any())).thenReturn(Optional.empty());
+        when(workRepository.save(any(WorkEntity.class))).thenAnswer(inv -> {
+            WorkEntity saved = inv.getArgument(0);
+            saved.setId(UUID.randomUUID());
+            return saved;
+        });
+        when(volumeRepository.save(any(VolumeEntity.class))).thenAnswer(inv -> {
+            VolumeEntity v = inv.getArgument(0);
+            v.setId(UUID.randomUUID());
+            return v;
+        });
+
+        CreateWorkRequestDto dto = new CreateWorkRequestDto(
+                "Série Mensal",
+                null,
+                "Sinopse completa com mais de cem caracteres para satisfazer a validação de cadastro de obra no backend.",
+                "/api/storage/11111111-1111-1111-1111-111111111111.png",
+                null,
+                List.of(Genre.ACAO),
+                true,
+                WorkFormat.MANGA,
+                com.manganetworking.domain.enums.WorkPublicationType.SERIALIZED
+        );
+
+        WorkDetailsResponseDto response = workService.createWork(creatorId, dto);
+
+        assertEquals(com.manganetworking.domain.enums.WorkPublicationType.SERIALIZED, response.publicationType());
+        assertEquals(1, response.volumes().size());
+        assertEquals(1, response.volumes().get(0).volumeNumber());
+        verify(volumeRepository).save(any(VolumeEntity.class));
     }
 
     private ChapterEntity chapter(int number, LocalDateTime releaseAt) {

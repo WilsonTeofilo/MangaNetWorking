@@ -124,7 +124,7 @@ class ChapterApplicationServiceTest {
         when(workRepository.save(any(WorkEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         CreateChapterRequestDto dto = new CreateChapterRequestDto(
-                1, "Capítulo 1", null, List.of("p1.png"), LocalDateTime.now().plusDays(2));
+                1, "Capítulo 1", null, java.util.Collections.nCopies(14, "p1.png"), LocalDateTime.now().plusDays(2));
 
         chapterService.createChapter(creatorId, workId, dto);
 
@@ -142,7 +142,7 @@ class ChapterApplicationServiceTest {
         when(workRepository.save(any(WorkEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         CreateChapterRequestDto dto = new CreateChapterRequestDto(
-                1, "Capítulo 1", null, List.of("p1.png"), LocalDateTime.now());
+                1, "Capítulo 1", null, java.util.Collections.nCopies(14, "p1.png"), LocalDateTime.now());
 
         chapterService.createChapter(creatorId, workId, dto);
 
@@ -164,7 +164,7 @@ class ChapterApplicationServiceTest {
         when(workRepository.save(any(WorkEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         CreateChapterRequestDto dto = new CreateChapterRequestDto(
-                1, "Epílogo Extra", null, List.of("p1.png"), LocalDateTime.now());
+                1, "Epílogo Extra", null, java.util.Collections.nCopies(14, "p1.png"), LocalDateTime.now());
 
         chapterService.createChapter(creatorId, workId, dto);
 
@@ -198,9 +198,13 @@ class ChapterApplicationServiceTest {
         });
         when(workRepository.save(any(WorkEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
+        List<String> pages = new java.util.ArrayList<>(List.of("/api/storage/aaa.png", "/api/uploads/bbb.png", "ccc.png"));
+        for (int i = 4; i <= 14; i++) {
+            pages.add("p" + i + ".png");
+        }
         CreateChapterRequestDto dto = new CreateChapterRequestDto(
                 1, "Capítulo 1", null,
-                List.of("/api/storage/aaa.png", "/api/uploads/bbb.png", "ccc.png"),
+                pages,
                 LocalDateTime.now().plusDays(2));
 
         chapterService.createChapter(creatorId, workId, dto);
@@ -208,9 +212,10 @@ class ChapterApplicationServiceTest {
         ArgumentCaptor<List<ChapterFileEntity>> captor = ArgumentCaptor.forClass(List.class);
         verify(chapterFileRepository).saveAll(captor.capture());
         List<ChapterFileEntity> files = captor.getValue();
+        assertEquals(14, files.size());
         assertEquals(List.of("aaa.png", "bbb.png", "ccc.png"),
-                files.stream().map(ChapterFileEntity::getFilename).toList());
-        assertEquals(List.of(0, 1, 2), files.stream().map(ChapterFileEntity::getPosition).toList());
+                files.subList(0, 3).stream().map(ChapterFileEntity::getFilename).toList());
+        assertEquals(List.of(0, 1, 2), files.subList(0, 3).stream().map(ChapterFileEntity::getPosition).toList());
         assertTrue(files.stream().allMatch(file -> chapterId.equals(file.getChapterId())));
     }
 
@@ -228,9 +233,14 @@ class ChapterApplicationServiceTest {
         });
         when(workRepository.save(any(WorkEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
+        List<String> pages = new java.util.ArrayList<>();
+        pages.add("/api/storage/dup.png");
+        for (int i = 2; i <= 14; i++) {
+            pages.add("dup.png");
+        }
         CreateChapterRequestDto dto = new CreateChapterRequestDto(
                 1, "Capítulo 1", null,
-                List.of("/api/storage/dup.png", "dup.png"),
+                pages,
                 LocalDateTime.now().plusDays(2));
 
         chapterService.createChapter(creatorId, workId, dto);
@@ -343,7 +353,7 @@ class ChapterApplicationServiceTest {
         when(chapterRepository.save(any(ChapterEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         UpdateChapterRequestDto dto = new UpdateChapterRequestDto(
-                "Especial", null, List.of("pagina.png"), null, ChapterFormat.IMAGE_PAGES,
+                "Especial", null, List.of("p1.png", "p2.png", "p3.png", "p4.png"), null, ChapterFormat.IMAGE_PAGES,
                 ChapterType.SPECIAL, LocalDateTime.now(), null);
 
         chapterService.updateChapter(creatorId, workId, 1, dto);
@@ -739,5 +749,87 @@ class ChapterApplicationServiceTest {
         var authorResponse = chapterService.readChapter("cronicas-de-cyberpunk", 2, owner.getId());
         assertEquals(2, authorResponse.chapterNumber());
         assertEquals(ChapterVisibility.PRIVATE, authorResponse.visibility());
+    }
+
+    @Test
+    @DisplayName("ONE_SHOT: aceita capítulo único ONESHOT_CHAPTER (15 páginas), bloqueia 2º capítulo e bloqueia outros tipos")
+    void shouldEnforceOneShotChapterRules() {
+        work.setPublicationType(com.manganetworking.domain.enums.WorkPublicationType.ONE_SHOT);
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+        when(chapterRepository.countByWorkId(workId)).thenReturn(0L);
+        when(chapterRepository.findByWorkIdAndChapterNumber(workId, 1)).thenReturn(Optional.empty());
+        when(chapterRepository.save(any(ChapterEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(workRepository.save(any(WorkEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        List<String> fifteenPages = java.util.Collections.nCopies(15, "p.png");
+
+        // Tipo REGULAR em obra ONE_SHOT é rejeitado
+        assertThrows(IllegalArgumentException.class, () -> chapterService.createChapter(creatorId, workId,
+                new CreateChapterRequestDto(1, "Cap 1", null, fifteenPages, LocalDateTime.now(),
+                        ChapterFormat.IMAGE_PAGES, ChapterType.REGULAR, null, null)));
+
+        // Tipo ONESHOT_CHAPTER com 15 páginas funciona
+        ChapterSummaryDto created = chapterService.createChapter(creatorId, workId,
+                new CreateChapterRequestDto(1, "One-Shot", null, fifteenPages, LocalDateTime.now(),
+                        ChapterFormat.IMAGE_PAGES, ChapterType.ONESHOT_CHAPTER, null, null));
+        assertEquals(ChapterType.ONESHOT_CHAPTER, created.chapterType());
+
+        // 2º capítulo em obra ONE_SHOT é bloqueado
+        when(chapterRepository.countByWorkId(workId)).thenReturn(1L);
+        IllegalArgumentException secondEx = assertThrows(IllegalArgumentException.class, () ->
+                chapterService.createChapter(creatorId, workId,
+                        new CreateChapterRequestDto(2, "Segundo", null, fifteenPages, LocalDateTime.now(),
+                                ChapterFormat.IMAGE_PAGES, ChapterType.ONESHOT_CHAPTER, null, null)));
+        assertTrue(secondEx.getMessage().contains("One-Shot"));
+    }
+
+    @Test
+    @DisplayName("SERIALIZED: bloqueia tipo ONESHOT_CHAPTER em obra seriada")
+    void shouldBlockOneshotChapterInSerializedWork() {
+        work.setPublicationType(com.manganetworking.domain.enums.WorkPublicationType.SERIALIZED);
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+
+        List<String> fifteenPages = java.util.Collections.nCopies(15, "p.png");
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
+                chapterService.createChapter(creatorId, workId,
+                        new CreateChapterRequestDto(1, "One-Shot indevido", null, fifteenPages, LocalDateTime.now(),
+                                ChapterFormat.IMAGE_PAGES, ChapterType.ONESHOT_CHAPTER, null, null)));
+        assertTrue(ex.getMessage().contains("ONESHOT_CHAPTER"));
+        verify(chapterRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Mangá PRIVATE permite 2 páginas, mas promoção PRIVATE -> PUBLISHED exige mínimo do tipo (14 para REGULAR)")
+    void shouldEnforceMangaMinimumPagesOnPromotionFromPrivateToPublished() throws Exception {
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+        when(chapterRepository.findByWorkIdAndChapterNumber(workId, 1)).thenReturn(Optional.empty());
+        when(chapterRepository.save(any(ChapterEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(workRepository.save(any(WorkEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        // Criação PRIVATE com 2 páginas é permitida
+        ChapterSummaryDto privateDraft = chapterService.createChapter(creatorId, workId,
+                new CreateChapterRequestDto(1, "Rascunho Mangá", null, List.of("p1.png", "p2.png"), LocalDateTime.now(),
+                        ChapterFormat.IMAGE_PAGES, ChapterType.REGULAR, null, null,
+                        null, null, null, ChapterVisibility.PRIVATE));
+        assertEquals(ChapterVisibility.PRIVATE, privateDraft.visibility());
+
+        // Promoção PRIVATE -> PUBLISHED com apenas 2 páginas falha
+        ChapterEntity storedShort = chapter(1, LocalDateTime.now());
+        storedShort.setFormat(ChapterFormat.IMAGE_PAGES);
+        storedShort.setChapterType(ChapterType.REGULAR);
+        storedShort.setVisibility(ChapterVisibility.PRIVATE);
+        storedShort.setPagesJson("[\"p1.png\",\"p2.png\"]");
+        when(chapterRepository.findByWorkIdAndChapterNumber(workId, 1)).thenReturn(Optional.of(storedShort));
+
+        assertThrows(IllegalArgumentException.class, () ->
+                chapterService.updateChapterVisibility(creatorId, workId, 1, ChapterVisibility.PUBLISHED));
+
+        // Promoção PRIVATE -> PUBLISHED com 14 páginas passa
+        String fourteenJson = "[\"" + String.join("\",\"", java.util.Collections.nCopies(14, "p.png")) + "\"]";
+        storedShort.setPagesJson(fourteenJson);
+        when(chapterRepository.countByWorkIdAndVisibility(workId, ChapterVisibility.PUBLISHED)).thenReturn(1L);
+
+        ChapterSummaryDto promoted = chapterService.updateChapterVisibility(creatorId, workId, 1, ChapterVisibility.PUBLISHED);
+        assertEquals(ChapterVisibility.PUBLISHED, promoted.visibility());
     }
 }
