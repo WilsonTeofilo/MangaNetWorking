@@ -64,6 +64,12 @@ export interface VolumeSummary {
   illustrationCount: number;
   maxIllustrations: number;
   chapters: Chapter[];
+  /** Total de páginas publicadas (mangá). */
+  pageCount?: number;
+  /** Piso para finalizar o volume de mangá (140). */
+  minPagesToComplete?: number;
+  /** Teto de páginas do volume de mangá (250). */
+  maxPages?: number;
 }
 
 export interface CreatorMission {

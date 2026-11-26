@@ -212,6 +212,9 @@ export function mapVolumeSummary(dto: VolumeSummaryDto, workId: string): VolumeS
     chapters: Array.isArray(dto.chapters)
       ? dto.chapters.map((c) => mapChapterSummary(c, workId))
       : [],
+    pageCount: dto.pageCount ?? 0,
+    minPagesToComplete: dto.minPagesToComplete ?? 0,
+    maxPages: dto.maxPages ?? 0,
   };
 }
 

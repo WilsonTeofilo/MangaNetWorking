@@ -118,6 +118,8 @@ describe('WorkChapterList (Estante de Volumes)', () => {
     expect(html).toContain('Volume 2 — Novo Horizonte');
     expect(html).toContain('EM ANDAMENTO');
     expect(html).toContain('0 capítulos');
+    expect(html).toContain('2 / 10 ilustrações');
+    expect(html).toContain('1 / 10 ilustrações');
   });
 
   it('expande o volume do resumeChapter e alterna sanfona via VolumeAccordionItem', () => {
@@ -167,5 +169,41 @@ describe('WorkChapterList (Estante de Volumes)', () => {
       root.unmount();
     });
     container.remove();
+  });
+
+  it('exibe medidor de páginas 140–250 para volumes de mangá (TASK-LN-09)', () => {
+    const mangaWork: Work = { ...mockWork, format: 'MANGA', title: 'Obra Mangá' };
+    const mangaVolumes: VolumeSummary[] = [
+      {
+        id: 'mv1',
+        volumeNumber: 1,
+        title: 'Tankobon 1',
+        status: 'IN_PROGRESS',
+        illustrationCount: 0,
+        maxIllustrations: 0,
+        chapters: [{ ...ch0, format: 'IMAGE_PAGES' }],
+        pageCount: 180,
+        minPagesToComplete: 140,
+        maxPages: 250,
+      },
+    ];
+
+    const html = renderToString(
+      <WorkChapterList
+        work={mangaWork}
+        chapters={[ch0]}
+        volumes={mangaVolumes}
+        chaptersError={false}
+        sortOrder="asc"
+        onToggleSortOrder={vi.fn()}
+        onChapterClick={vi.fn()}
+        offlineChapterIds={new Set()}
+        downloadingChapterId={null}
+        onDownloadOffline={vi.fn()}
+      />
+    );
+
+    expect(html).toContain('180 / 250 páginas · mín. 140');
+    expect(html).toContain('aria-valuenow="180"');
   });
 });

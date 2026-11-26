@@ -9,7 +9,7 @@ import {
   Heart,
   Loader2,
 } from 'lucide-react';
-import { Chapter, ChapterType, VolumeSummary } from '../../types';
+import { Chapter, ChapterType, VolumeSummary, Work } from '../../types';
 import { Sticker } from '../ui/Sticker';
 import { isChapterEarlyAccess } from '../../utils/discoveryAlgorithm';
 
@@ -43,6 +43,7 @@ function formatVolumeHeading(vol: VolumeSummary): string {
 
 export interface VolumeAccordionItemProps {
   volume: VolumeSummary;
+  workFormat: Work['format'];
   workCoverUrl?: string;
   isExpanded: boolean;
   onToggle: (volumeId: string) => void;
@@ -58,6 +59,7 @@ export interface VolumeAccordionItemProps {
 
 export function VolumeAccordionItem({
   volume,
+  workFormat,
   workCoverUrl,
   isExpanded,
   onToggle,
@@ -73,6 +75,18 @@ export function VolumeAccordionItem({
   const coverSrc = volume.coverUrl || workCoverUrl;
   const isCompleted = volume.status === 'COMPLETED';
   const chapterCount = volume.chapters.length;
+  const isManga = workFormat === 'MANGA';
+  const maxIllustrations = volume.maxIllustrations > 0 ? volume.maxIllustrations : 18;
+  const pageCount = volume.pageCount ?? 0;
+  const maxPages = (volume.maxPages ?? 0) > 0 ? (volume.maxPages as number) : 250;
+  const minPages = (volume.minPagesToComplete ?? 0) > 0 ? (volume.minPagesToComplete as number) : 140;
+  const meterValue = isManga ? pageCount : volume.illustrationCount;
+  const meterMax = isManga ? maxPages : maxIllustrations;
+  const meterPercent = meterMax > 0 ? Math.min(100, Math.round((meterValue / meterMax) * 100)) : 0;
+  const meterLabel = isManga
+    ? `${pageCount} / ${maxPages} páginas · mín. ${minPages}`
+    : `${volume.illustrationCount} / ${maxIllustrations} ilustrações`;
+  const meterTone = isManga && pageCount >= minPages ? 'var(--mn-ok)' : 'var(--mn-yellow)';
 
   return (
     <div className="border-2 border-[var(--mn-line)] bg-[var(--mn-ink)]">
@@ -115,6 +129,26 @@ export function VolumeAccordionItem({
             <p className="font-body text-xs text-[var(--mn-mute)] tabular-nums">
               {`${chapterCount} ${chapterCount === 1 ? 'capítulo' : 'capítulos'}`}
             </p>
+            <div className="space-y-1">
+              <p className="font-pixel text-[11px] uppercase tracking-wide text-[var(--mn-mute)] tabular-nums">
+                {meterLabel}
+              </p>
+              <div
+                role="progressbar"
+                aria-label={
+                  isManga ? 'Páginas publicadas no volume' : 'Ilustrações usadas no volume'
+                }
+                aria-valuemin={0}
+                aria-valuemax={meterMax}
+                aria-valuenow={Math.min(meterValue, meterMax)}
+                className="h-1.5 w-40 max-w-full border border-[var(--mn-line)] bg-[var(--mn-ink)]"
+              >
+                <div
+                  className="h-full transition-all"
+                  style={{ width: `${meterPercent}%`, backgroundColor: meterTone }}
+                />
+              </div>
+            </div>
           </div>
         </div>
 

@@ -127,6 +127,7 @@ export function WorkChapterList({
           <VolumeAccordionItem
             key={vol.id}
             volume={vol}
+            workFormat={work.format}
             workCoverUrl={work.coverUrl}
             isExpanded={expandedVolumeIds.has(vol.id)}
             onToggle={toggleVolume}
