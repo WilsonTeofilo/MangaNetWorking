@@ -1,4 +1,6 @@
-export type ProseTheme = 'dark' | 'sepia' | 'light' | 'amoled';
+import type { ProseTheme } from '../../types';
+
+export type { ProseTheme };
 
 export interface ProseBlock {
   type: 'text' | 'illustration' | 'separator' | 'system_box';

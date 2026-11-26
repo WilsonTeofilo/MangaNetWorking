@@ -27,6 +27,8 @@ export type VolumeStatus = 'IN_PROGRESS' | 'COMPLETED';
 
 export type ChapterVisibility = 'PRIVATE' | 'PUBLISHED';
 
+export type ProseTheme = 'dark' | 'sepia' | 'light' | 'amoled';
+
 export interface Chapter {
   id: string;
   workId: string;

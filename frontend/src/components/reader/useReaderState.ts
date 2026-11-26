@@ -81,10 +81,13 @@ export function useReaderState({
 
   const [proseSettings, setProseSettings] = useState<ProseSettings>(() => {
     try {
+      const savedTheme = window.localStorage.getItem('mn:prose-theme') as ProseTheme | null;
       const raw = window.localStorage.getItem('mn-prose-settings');
       if (raw) {
         const parsed = JSON.parse(raw);
-        const rawTheme = parsed.theme as ProseTheme;
+        const rawTheme = (savedTheme && VALID_PROSE_THEMES.includes(savedTheme)
+          ? savedTheme
+          : parsed.theme) as ProseTheme;
         return {
           fontSize: Number(parsed.fontSize) || DEFAULT_PROSE_SETTINGS.fontSize,
           lineHeight: Number(parsed.lineHeight) || DEFAULT_PROSE_SETTINGS.lineHeight,
@@ -92,6 +95,9 @@ export function useReaderState({
           serif: parsed.serif !== false,
           theme: VALID_PROSE_THEMES.includes(rawTheme) ? rawTheme : DEFAULT_PROSE_SETTINGS.theme,
         };
+      }
+      if (savedTheme && VALID_PROSE_THEMES.includes(savedTheme)) {
+        return { ...DEFAULT_PROSE_SETTINGS, theme: savedTheme };
       }
     } catch {}
     return DEFAULT_PROSE_SETTINGS;
@@ -102,6 +108,9 @@ export function useReaderState({
       const next = { ...cur, ...patch };
       try {
         window.localStorage.setItem('mn-prose-settings', JSON.stringify(next));
+        if (patch.theme) {
+          window.localStorage.setItem('mn:prose-theme', next.theme);
+        }
       } catch {}
       return next;
     });

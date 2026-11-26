@@ -1,5 +1,6 @@
 import React from 'react';
 import { ProseBlock } from './readerTypes';
+import { illustrationSrc } from '../creator/novel/novelEditorTypes';
 
 type InlineTokenMatch = {
   index: number;
@@ -88,16 +89,77 @@ function parseInlineNodes(text: string, keyPrefix: string, depth = 0): React.Rea
   return nodes;
 }
 
+export interface ProseRenderableImageBlock {
+  type: 'image' | 'illustration';
+  src?: string;
+  altText?: string;
+  content?: {
+    fileId?: string;
+    src?: string;
+    altText?: string;
+    width?: number;
+  };
+}
+
 interface ProseInlineRendererProps {
-  text: string;
+  text?: string;
+  block?: ProseBlock | ProseRenderableImageBlock;
+  onImageClick?: (src: string, alt: string) => void;
 }
 
 /**
  * Renderizador React/JSX puro para marcação inline de prosa (`**negrito**`, `*itálico*`,
- * `__sublinhado__`, `~~tachado~~`, `[center]...[/center]`).
+ * `__sublinhado__`, `~~tachado~~`, `[center]...[/center]`) e blocos de imagem clicáveis.
  * Nunca utiliza `dangerouslySetInnerHTML`.
  */
-export function ProseInlineRenderer({ text }: ProseInlineRendererProps) {
+export function ProseInlineRenderer({ text = '', block, onImageClick }: ProseInlineRendererProps) {
+  if (block && (block.type === 'image' || block.type === 'illustration')) {
+    const content = 'content' in block ? block.content : undefined;
+    const rawSrc =
+      ('src' in block ? block.src : undefined) ||
+      (content && 'src' in content ? content.src : undefined) ||
+      (content?.fileId ? illustrationSrc(content.fileId) : '');
+    const alt =
+      ('altText' in block ? block.altText : undefined) || content?.altText || 'Ilustração';
+    const widthPct = content?.width || 50;
+
+    if (!rawSrc) return null;
+
+    return (
+      <div className="my-6 text-center">
+        <button
+          type="button"
+          onClick={() => onImageClick?.(rawSrc, alt)}
+          title="Clique para ampliar a ilustração"
+          className="group relative inline-block mx-auto cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-[var(--mn-yellow)]"
+        >
+          <img
+            src={rawSrc}
+            alt={alt}
+            loading="lazy"
+            style={{
+              maxWidth: `${widthPct}%`,
+              height: 'auto',
+              maxHeight: '50vh',
+            }}
+            className="mx-auto border border-[var(--prose-mute,var(--mn-line))]"
+          />
+          <span className="mt-1.5 block font-pixel text-[10px] uppercase opacity-70 group-hover:opacity-100">
+            Ampliar
+          </span>
+        </button>
+        {alt && alt !== 'Ilustração' && (
+          <p
+            style={{ color: 'var(--prose-mute, var(--mn-mute))' }}
+            className="font-body text-xs mt-1 text-center"
+          >
+            {alt}
+          </p>
+        )}
+      </div>
+    );
+  }
+
   const lines = text.split('\n');
 
   return (
@@ -112,26 +174,37 @@ export function ProseInlineRenderer({ text }: ProseInlineRendererProps) {
   );
 }
 
+export interface WordCountBlock {
+  type: string;
+  text?: string;
+  content?: {
+    text?: string;
+    title?: string;
+  };
+}
+
 function stripProseMarkup(raw: string): string {
   return raw
     .replace(/\[center\]|\[\/center\]/g, ' ')
     .replace(/\*\*|__|~~|\*/g, '');
 }
 
-export function countProseWords(blocks: ProseBlock[], fallbackText?: string | null): number {
+/**
+ * Conta palavras apenas em blocos textuais (`text`, `paragraph`, `system_box`),
+ * ignorando `image`, `illustration` e `separator`.
+ */
+export function countWords(blocks: WordCountBlock[]): number {
   const parts: string[] = [];
 
-  if (blocks.length > 0) {
-    for (const block of blocks) {
-      if (block.type === 'text' && block.content?.text) {
-        parts.push(stripProseMarkup(block.content.text));
-      } else if (block.type === 'system_box') {
-        if (block.content?.title) parts.push(stripProseMarkup(block.content.title));
-        if (block.content?.text) parts.push(stripProseMarkup(block.content.text));
-      }
+  for (const block of blocks) {
+    if (block.type === 'paragraph' || block.type === 'text') {
+      const rawText = block.text ?? block.content?.text;
+      if (rawText) parts.push(stripProseMarkup(rawText));
+    } else if (block.type === 'system_box') {
+      if (block.content?.title) parts.push(stripProseMarkup(block.content.title));
+      const rawText = block.text ?? block.content?.text;
+      if (rawText) parts.push(stripProseMarkup(rawText));
     }
-  } else if (fallbackText) {
-    parts.push(stripProseMarkup(fallbackText));
   }
 
   const joined = parts.join(' ').trim();
@@ -139,7 +212,18 @@ export function countProseWords(blocks: ProseBlock[], fallbackText?: string | nu
   return joined.split(/\s+/).filter(Boolean).length;
 }
 
+export function countProseWords(blocks: ProseBlock[], fallbackText?: string | null): number {
+  if (blocks.length > 0) {
+    return countWords(blocks);
+  }
+  if (fallbackText) {
+    const cleaned = stripProseMarkup(fallbackText).trim();
+    return cleaned ? cleaned.split(/\s+/).filter(Boolean).length : 0;
+  }
+  return 0;
+}
+
 export function estimateReadingMinutes(wordCount: number): number {
   if (wordCount <= 0) return 0;
-  return Math.max(1, Math.round(wordCount / 230));
+  return Math.ceil(wordCount / 238); // 238 wpm = média leitores PT-BR
 }

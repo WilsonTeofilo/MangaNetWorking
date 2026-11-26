@@ -3,6 +3,7 @@ import { Minus, Plus, Settings2, X } from 'lucide-react';
 import { PROSE_THEME_STYLES, ProseSettings, ProseTheme } from './readerTypes';
 
 const THEME_ORDER: ProseTheme[] = ['dark', 'sepia', 'light', 'amoled'];
+const PROSE_THEME_STORAGE_KEY = 'mn:prose-theme';
 
 interface ReaderProseSettingsBarProps {
   settings: ProseSettings;
@@ -60,18 +61,27 @@ export function ReaderProseSettingsBar({ settings, onUpdate }: ReaderProseSettin
                     key={themeKey}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => onUpdate({ theme: themeKey })}
-                    className={`flex items-center gap-2 px-2 py-1.5 border font-body text-xs transition-colors ${
+                    onClick={() => {
+                      try {
+                        window.localStorage.setItem(PROSE_THEME_STORAGE_KEY, themeKey);
+                      } catch {
+                        // localStorage indisponível
+                      }
+                      onUpdate({ theme: themeKey });
+                    }}
+                    className={`flex items-center gap-2 px-2 py-1.5 border-2 font-body text-xs transition-colors ${
                       active
                         ? 'border-[var(--mn-yellow)] bg-[var(--mn-yellow)] text-[var(--mn-ink)] font-semibold'
                         : 'border-[var(--mn-line)] bg-[var(--mn-ink)] text-[var(--mn-paper)] hover:border-[var(--mn-paper)]'
                     }`}
                   >
                     <span
-                      className="w-3.5 h-3.5 border shrink-0"
+                      className={`w-7 h-7 border-2 shrink-0 ${
+                        active ? 'border-[var(--mn-yellow)]' : ''
+                      }`}
                       style={{
                         backgroundColor: palette.swatchBg,
-                        borderColor: palette.swatchBorder,
+                        borderColor: active ? 'var(--mn-yellow)' : palette.swatchBorder,
                       }}
                       aria-hidden="true"
                     />

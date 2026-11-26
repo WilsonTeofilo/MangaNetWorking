@@ -1,14 +1,20 @@
-﻿import { useMemo, useState } from 'react';
+﻿import { CSSProperties, useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, Clock, MessageSquare, Terminal, ZoomIn } from 'lucide-react';
 import { getSeparatorGlyph, illustrationSrc } from '../creator/novel/novelEditorTypes';
 import { PROSE_THEME_STYLES, ProseBlock, ProseSettings, ProseThemePalette } from './readerTypes';
 import { ChapterEndPanel } from './ChapterEndPanel';
 import {
   ProseInlineRenderer,
+  ProseRenderableImageBlock,
   countProseWords,
   estimateReadingMinutes,
 } from './ProseInlineRenderer';
-import { LightboxImage, ProseIllustrationLightbox } from './ProseIllustrationLightbox';
+import { ProseImageLightbox } from './ProseImageLightbox';
+
+interface LightboxState {
+  src: string;
+  alt: string;
+}
 
 interface AuthorNoteCardProps {
   label: string;
@@ -114,7 +120,7 @@ export function ProseReaderView({
   onToggleLike,
   onOpenDonate,
 }: ProseReaderViewProps) {
-  const [lightboxImage, setLightboxImage] = useState<LightboxImage | null>(null);
+  const [lightboxImage, setLightboxImage] = useState<LightboxState | null>(null);
   const palette = PROSE_THEME_STYLES[proseSettings.theme] ?? PROSE_THEME_STYLES.dark;
 
   const wordCount = useMemo(
@@ -123,16 +129,29 @@ export function ProseReaderView({
   );
   const readingMinutes = useMemo(() => estimateReadingMinutes(wordCount), [wordCount]);
 
+  const themeVars = {
+    '--prose-bg': palette.pageBg,
+    '--prose-text': palette.text,
+    '--prose-mute': palette.muted,
+    backgroundColor: palette.pageBg,
+    color: palette.text,
+  } as CSSProperties;
+
   return (
-    <>
+    <div
+      data-prose-reader="true"
+      data-prose-theme={proseSettings.theme}
+      style={themeVars}
+      className="w-full flex flex-col items-center transition-colors duration-200"
+    >
       <div
         style={{ maxWidth: `${proseSettings.maxWidth}px` }}
         className="w-full px-5 pt-6 sm:px-10 sm:pt-8"
       >
         {wordCount > 0 && (
           <div
-            style={{ borderColor: palette.border, color: palette.muted }}
-            className="flex flex-wrap items-center gap-2 pb-4 mb-6 border-b font-body text-xs tabular-nums"
+            style={{ borderColor: palette.border, color: 'var(--prose-mute)' }}
+            className="flex flex-wrap items-center justify-end gap-2 pb-4 mb-6 border-b font-pixel text-[11px] uppercase tabular-nums"
           >
             <Clock size={13} aria-hidden="true" />
             <span>
@@ -244,6 +263,13 @@ export function ProseReaderView({
                 </div>
               )}
 
+              {(block as unknown as ProseRenderableImageBlock).type === 'image' && (
+                <ProseInlineRenderer
+                  block={block as unknown as ProseRenderableImageBlock}
+                  onImageClick={(src, alt) => setLightboxImage({ src, alt })}
+                />
+              )}
+
               {block.type === 'separator' && (
                 <div className="my-8 text-center font-display tracking-[0.4em] text-[var(--mn-yellow)]">
                   <span>{getSeparatorGlyph(block.content?.style)}</span>
@@ -297,10 +323,13 @@ export function ProseReaderView({
         />
       )}
 
-      <ProseIllustrationLightbox
-        image={lightboxImage}
-        onClose={() => setLightboxImage(null)}
-      />
-    </>
+      {lightboxImage && (
+        <ProseImageLightbox
+          src={lightboxImage.src}
+          alt={lightboxImage.alt}
+          onClose={() => setLightboxImage(null)}
+        />
+      )}
+    </div>
   );
 }
