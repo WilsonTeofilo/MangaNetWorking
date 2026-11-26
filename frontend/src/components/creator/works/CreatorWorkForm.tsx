@@ -1,6 +1,7 @@
 import { Crop, Upload } from 'lucide-react';
 import { Button } from '../../ui/Button';
 import { Field } from '../../ui/Field';
+import { WorkPublicationType } from '../../../types';
 import { GENRES } from './useCreatorWorks';
 
 export interface CreatorWorkFormProps {
@@ -13,6 +14,8 @@ export interface CreatorWorkFormProps {
   onToggleGenre: (genre: string) => void;
   format: 'MANGA' | 'LIGHT_NOVEL';
   onFormatChange: (format: 'MANGA' | 'LIGHT_NOVEL') => void;
+  publicationType: WorkPublicationType;
+  onPublicationTypeChange: (pt: WorkPublicationType) => void;
   status: 'ongoing' | 'draft' | 'completed';
   onStatusChange: (status: 'ongoing' | 'draft' | 'completed') => void;
   cover: { url: string; previewUrl: string } | null;
@@ -41,6 +44,8 @@ export function CreatorWorkForm({
   onToggleGenre,
   format,
   onFormatChange,
+  publicationType,
+  onPublicationTypeChange,
   status,
   onStatusChange,
   cover,
@@ -146,6 +151,36 @@ export function CreatorWorkForm({
               </p>
             )}
           </div>
+
+          {format === 'MANGA' && (
+            <div className="space-y-2">
+              <p className="font-body text-sm font-semibold text-[var(--mn-paper)]">TIPO DE PUBLICAÇÃO</p>
+              <div className="flex gap-2">
+                {(['SERIALIZED', 'ONE_SHOT'] as const).map((opt) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    disabled={Boolean(editingId)}
+                    title={editingId ? 'Altere via painel da obra após salvar' : undefined}
+                    onClick={() => onPublicationTypeChange(opt)}
+                    aria-pressed={publicationType === opt}
+                    className={`px-3 py-1 border-2 font-pixel text-[11px] uppercase transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+                      publicationType === opt
+                        ? 'bg-[var(--mn-yellow)] text-[var(--mn-ink)] border-[var(--mn-ink)]'
+                        : 'border-[var(--mn-line)] text-[var(--mn-paper)] hover:border-[var(--mn-yellow)]'
+                    }`}
+                  >
+                    {opt === 'SERIALIZED' ? 'SERIADO' : 'ONE-SHOT'}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[10px] font-body text-[var(--mn-mute)] mt-1">
+                {publicationType === 'ONE_SHOT'
+                  ? 'One-Shot: obra completa em um único capítulo. Sem volumes.'
+                  : 'Seriado: publicação contínua em múltiplos capítulos e volumes.'}
+              </p>
+            </div>
+          )}
 
           {editingId && (
             <div className="space-y-2">

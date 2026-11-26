@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import { workApi, CreatorWorkSummaryDto } from '../../../api/workApi';
 import { storageApi } from '../../../api/storageApi';
+import { WorkPublicationType } from '../../../types';
 
 export const GENRES = [
   'ACAO',
@@ -26,6 +27,7 @@ export function useCreatorWorks() {
   const [synopsis, setSynopsis] = useState('');
   const [genres, setGenres] = useState<string[]>(['ACAO']);
   const [format, setFormat] = useState<'MANGA' | 'LIGHT_NOVEL'>('MANGA');
+  const [publicationType, setPublicationType] = useState<WorkPublicationType>('SERIALIZED');
   const [cover, setCover] = useState<{ url: string; previewUrl: string } | null>(null);
   const [banner, setBanner] = useState<{ url: string; previewUrl: string } | null>(null);
   const [status, setStatus] = useState<'ongoing' | 'draft' | 'completed'>('ongoing');
@@ -104,6 +106,7 @@ export function useCreatorWorks() {
     setSynopsis('');
     setGenres(['ACAO']);
     setFormat('MANGA');
+    setPublicationType('SERIALIZED');
     setCover(null);
     setBanner(null);
     setStatus('ongoing');
@@ -116,6 +119,7 @@ export function useCreatorWorks() {
     setTitle(work.title);
     setSynopsis(work.synopsis ?? '');
     setGenres(work.genres ?? []);
+    setPublicationType(work.publicationType ?? 'SERIALIZED');
     setCover(work.coverUrl ? { url: work.coverUrl, previewUrl: work.coverUrl } : null);
     setBanner(work.bannerUrl ? { url: work.bannerUrl, previewUrl: work.bannerUrl } : null);
     setStatus((work.status as 'ongoing' | 'draft' | 'completed') || 'ongoing');
@@ -222,6 +226,7 @@ export function useCreatorWorks() {
             genres,
             originalAuthorDeclaration: true,
             format,
+            publicationType: format === 'MANGA' ? publicationType : 'SERIALIZED',
           });
           const newWorkId = (res as { workId?: string })?.workId ?? null;
           setCreatedWorkId(newWorkId);
@@ -243,7 +248,7 @@ export function useCreatorWorks() {
         setSaving(false);
       }
     },
-    [title, synopsis, cover, declared, editingId, banner, genres, format, status, works.length, resetForm, loadWorks]
+    [title, synopsis, cover, declared, editingId, banner, genres, format, publicationType, status, works.length, resetForm, loadWorks]
   );
 
   const remove = useCallback(
@@ -294,6 +299,8 @@ export function useCreatorWorks() {
     toggleGenre,
     format,
     setFormat,
+    publicationType,
+    setPublicationType,
     cover,
     setCover,
     banner,

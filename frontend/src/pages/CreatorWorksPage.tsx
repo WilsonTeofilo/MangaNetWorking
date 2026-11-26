@@ -18,6 +18,7 @@ export function CreatorWorksPage({ onNavigateToChapters }: CreatorWorksPageProps
   const {
     works, filteredWorks, loading, error, message, query, setQuery, formOpen, setFormOpen,
     editingId, title, setTitle, synopsis, setSynopsis, genres, toggleGenre, format, setFormat,
+    publicationType, setPublicationType,
     status, setStatus, cover, banner, declared, setDeclared, saving, startEditing, resetForm,
     save, remove, cropTarget, cropFile, cropUrl, startCropFromFile, startCropFromUrl, cancelCrop, confirmCrop,
     createdWorkId,
@@ -64,6 +65,8 @@ export function CreatorWorksPage({ onNavigateToChapters }: CreatorWorksPageProps
           onToggleGenre={toggleGenre}
           format={format}
           onFormatChange={setFormat}
+          publicationType={publicationType}
+          onPublicationTypeChange={setPublicationType}
           status={status}
           onStatusChange={setStatus}
           cover={cover}
