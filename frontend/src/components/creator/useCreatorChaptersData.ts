@@ -182,14 +182,14 @@ export function useCreatorChaptersData() {
     if (!selectedWorkId) return;
     const next: ChapterVisibility = chapter.visibility === 'PRIVATE' ? 'PUBLISHED' : 'PRIVATE';
     setTogglingVisibilityId(chapter.id);
+    setError(null);
     try {
       await workApi.updateChapterVisibility(selectedWorkId, chapter.chapterNumber, next);
       setChapters((prev) =>
         prev.map((c) => (c.id === chapter.id ? { ...c, visibility: next } : c))
       );
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Erro ao alterar visibilidade.';
-      alert(msg);
+      setError(err instanceof Error ? err.message : 'Erro ao alterar visibilidade.');
     } finally {
       setTogglingVisibilityId(null);
     }
