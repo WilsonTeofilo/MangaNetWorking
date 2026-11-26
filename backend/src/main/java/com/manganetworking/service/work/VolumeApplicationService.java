@@ -5,6 +5,7 @@ import com.manganetworking.config.exception.ResourceNotFoundException;
 import com.manganetworking.config.security.SecurityContextUtils;
 import com.manganetworking.domain.enums.ChapterVisibility;
 import com.manganetworking.domain.enums.VolumeStatus;
+import com.manganetworking.domain.enums.WorkFormat;
 import com.manganetworking.domain.enums.WorkPublicationType;
 import com.manganetworking.domain.enums.WorkStatus;
 import com.manganetworking.domain.relational.ChapterEntity;
@@ -96,10 +97,16 @@ public class VolumeApplicationService {
 
     @Transactional
     public VolumeSummaryDto updateVolume(UUID creatorId, UUID workId, UUID volumeId, UpdateVolumeRequestDto dto) {
-        requireOwnedWork(creatorId, workId, "Apenas o autor da obra pode editar volumes.");
+        WorkEntity work = requireOwnedWork(creatorId, workId, "Apenas o autor da obra pode editar volumes.");
 
         VolumeEntity volume = volumeRepository.findByIdAndWorkId(volumeId, workId)
                 .orElseThrow(() -> new ResourceNotFoundException("Volume não encontrado nesta obra: " + volumeId));
+
+        List<ChapterEntity> volumeChapters = null;
+        if (dto.status() == VolumeStatus.COMPLETED) {
+            volumeChapters = chapterRepository.findAllByVolumeIdOrderByChapterNumberAsc(volume.getId());
+            VolumeQuotaPolicy.validateVolumeCompletion(work, volumeChapters);
+        }
 
         if (dto.title() != null) {
             volume.setTitle(dto.title().isBlank() ? null : SanitizationUtils.stripAllHtml(dto.title().trim()));
@@ -112,24 +119,32 @@ public class VolumeApplicationService {
         }
 
         VolumeEntity saved = volumeRepository.save(volume);
-        return toVolumeSummaryDto(saved, true, true, LocalDateTime.now());
+        return volumeChapters != null
+                ? toVolumeSummaryDto(saved, volumeChapters, true, true, LocalDateTime.now())
+                : toVolumeSummaryDto(saved, true, true, LocalDateTime.now());
     }
 
     @Transactional
     public VolumeSummaryDto completeVolume(UUID creatorId, UUID workId, UUID volumeId) {
-        requireOwnedWork(creatorId, workId, "Apenas o autor da obra pode finalizar volumes.");
+        WorkEntity work = requireOwnedWork(creatorId, workId, "Apenas o autor da obra pode finalizar volumes.");
 
         VolumeEntity volume = volumeRepository.findByIdAndWorkId(volumeId, workId)
                 .orElseThrow(() -> new ResourceNotFoundException("Volume não encontrado nesta obra: " + volumeId));
 
+        List<ChapterEntity> volumeChapters = chapterRepository.findAllByVolumeIdOrderByChapterNumberAsc(volume.getId());
+        VolumeQuotaPolicy.validateVolumeCompletion(work, volumeChapters);
+
         volume.setStatus(VolumeStatus.COMPLETED);
         VolumeEntity saved = volumeRepository.save(volume);
-        return toVolumeSummaryDto(saved, true, true, LocalDateTime.now());
+        return toVolumeSummaryDto(saved, volumeChapters, true, true, LocalDateTime.now());
     }
 
     @Transactional
     public ChapterSummaryDto moveChapterToVolume(UUID creatorId, UUID workId, UUID chapterId, UUID targetVolumeId) {
         WorkEntity work = requireOwnedWork(creatorId, workId, "Apenas o autor da obra pode mover capítulos.");
+        if (work.getPublicationType() == WorkPublicationType.ONE_SHOT) {
+            throw new IllegalArgumentException("Obras One-Shot não utilizam volumes.");
+        }
 
         ChapterEntity chapter = chapterRepository.findById(chapterId)
                 .orElseThrow(() -> new ResourceNotFoundException("Capítulo não encontrado: " + chapterId));
@@ -147,6 +162,8 @@ public class VolumeApplicationService {
 
         List<ChapterEntity> targetChapters = chapterRepository.findAllByVolumeIdOrderByChapterNumberAsc(targetVolume.getId());
         VolumeQuotaPolicy.validateChapterAddition(work, targetChapters, chapter.getBlocksJson(), chapter.getId());
+        VolumeQuotaPolicy.validateMangaPageQuota(
+                work, targetChapters, VolumeQuotaPolicy.countChapterPages(chapter), chapter.getId());
 
         chapter.setVolume(targetVolume);
         ChapterEntity saved = chapterRepository.save(chapter);
@@ -182,14 +199,23 @@ public class VolumeApplicationService {
             LocalDateTime now
     ) {
         int illustrationCount = VolumeQuotaPolicy.countVolumeIllustrations(allChapters);
-        List<ChapterSummaryDto> visibleChapters = allChapters.stream()
+        List<ChapterEntity> visibleChapterEntities = allChapters.stream()
                 .filter(chapter -> privilegedViewer
                         || (chapter.isPubliclyVisible()
                             && (workIsPublic
                                 || (chapter.getPublicReleaseAt() != null
                                     && !chapter.getPublicReleaseAt().isAfter(now)))))
+                .toList();
+        List<ChapterSummaryDto> visibleChapters = visibleChapterEntities.stream()
                 .map(this::toChapterSummaryDto)
                 .toList();
+
+        boolean isManga = volume.getWork() != null && volume.getWork().getFormat() == WorkFormat.MANGA;
+        int pageCount = isManga
+                ? VolumeQuotaPolicy.countVolumePages(privilegedViewer ? allChapters : visibleChapterEntities)
+                : 0;
+        int minPagesToComplete = isManga ? VolumeQuotaPolicy.MIN_MANGA_PAGES_TO_COMPLETE : 0;
+        int maxPages = isManga ? VolumeQuotaPolicy.MAX_MANGA_PAGES_PER_VOLUME : 0;
 
         return new VolumeSummaryDto(
                 volume.getId(),
@@ -199,7 +225,10 @@ public class VolumeApplicationService {
                 volume.getStatus(),
                 illustrationCount,
                 VolumeQuotaPolicy.MAX_ILLUSTRATIONS_PER_VOLUME,
-                visibleChapters
+                visibleChapters,
+                pageCount,
+                minPagesToComplete,
+                maxPages
         );
     }
 

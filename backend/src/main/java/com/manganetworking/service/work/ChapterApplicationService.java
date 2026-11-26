@@ -176,10 +176,15 @@ public class ChapterApplicationService {
         }
 
         VolumeEntity targetVolume = resolveTargetVolumeForNewChapter(work, dto.volumeId());
-        List<ChapterEntity> volumeChapters = targetVolume.getId() != null
-                ? chapterRepository.findAllByVolumeIdOrderByChapterNumberAsc(targetVolume.getId())
-                : List.of();
-        VolumeQuotaPolicy.validateChapterAddition(work, volumeChapters, blocksJson, null);
+        if (targetVolume != null) {
+            List<ChapterEntity> volumeChapters = targetVolume.getId() != null
+                    ? chapterRepository.findAllByVolumeIdOrderByChapterNumberAsc(targetVolume.getId())
+                    : List.of();
+            VolumeQuotaPolicy.validateChapterAddition(work, volumeChapters, blocksJson, null);
+            if (format == ChapterFormat.IMAGE_PAGES) {
+                VolumeQuotaPolicy.validateMangaPageQuota(work, volumeChapters, pages.size(), null);
+            }
+        }
 
         String pagesJson = null;
         if (format == ChapterFormat.IMAGE_PAGES) {
@@ -328,6 +333,9 @@ public class ChapterApplicationService {
         if (chapter.getVolume() != null && chapter.getVolume().getId() != null) {
             List<ChapterEntity> volumeChapters = chapterRepository.findAllByVolumeIdOrderByChapterNumberAsc(chapter.getVolume().getId());
             VolumeQuotaPolicy.validateIllustrationQuota(work, volumeChapters, blocksJson, chapter.getId());
+            if (format == ChapterFormat.IMAGE_PAGES) {
+                VolumeQuotaPolicy.validateMangaPageQuota(work, volumeChapters, pages.size(), chapter.getId());
+            }
         }
 
         chapter.setTitle(SanitizationUtils.stripAllHtml(dto.title().trim()));
@@ -605,6 +613,12 @@ public class ChapterApplicationService {
     }
 
     private VolumeEntity resolveTargetVolumeForNewChapter(WorkEntity work, UUID requestedVolumeId) {
+        if (work.getPublicationType() == WorkPublicationType.ONE_SHOT) {
+            if (requestedVolumeId != null) {
+                throw new IllegalArgumentException("Obras One-Shot não utilizam volumes.");
+            }
+            return null;
+        }
         if (requestedVolumeId != null) {
             return volumeRepository.findByIdAndWorkId(requestedVolumeId, work.getId())
                     .orElseThrow(() -> new ResourceNotFoundException("Volume não encontrado nesta obra: " + requestedVolumeId));

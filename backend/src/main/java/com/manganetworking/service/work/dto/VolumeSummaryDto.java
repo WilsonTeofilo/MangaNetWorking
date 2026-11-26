@@ -13,5 +13,21 @@ public record VolumeSummaryDto(
         VolumeStatus status,
         int illustrationCount,
         int maxIllustrations,
-        List<ChapterSummaryDto> chapters
-) {}
+        List<ChapterSummaryDto> chapters,
+        int pageCount,
+        int minPagesToComplete,
+        int maxPages
+) {
+    public VolumeSummaryDto(
+            UUID id,
+            int volumeNumber,
+            String title,
+            String coverUrl,
+            VolumeStatus status,
+            int illustrationCount,
+            int maxIllustrations,
+            List<ChapterSummaryDto> chapters
+    ) {
+        this(id, volumeNumber, title, coverUrl, status, illustrationCount, maxIllustrations, chapters, 0, 0, 0);
+    }
+}

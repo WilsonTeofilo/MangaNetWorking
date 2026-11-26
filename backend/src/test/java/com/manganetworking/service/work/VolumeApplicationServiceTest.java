@@ -288,6 +288,134 @@ class VolumeApplicationServiceTest {
         verify(volumeRepository, never()).save(any());
     }
 
+    @Test
+    @DisplayName("Mangá: completeVolume e updateVolume(COMPLETED) exigem 140 páginas publicadas (ignorando PRIVATE)")
+    void shouldEnforce140PublishedPagesToCompleteMangaVolume() {
+        WorkEntity mangaWork = new WorkEntity();
+        mangaWork.setId(workId);
+        mangaWork.setAuthor(lightNovelWork.getAuthor());
+        mangaWork.setStatus(WorkStatus.ONGOING);
+        mangaWork.setFormat(WorkFormat.MANGA);
+
+        VolumeEntity mangaVolume = new VolumeEntity();
+        mangaVolume.setId(UUID.randomUUID());
+        mangaVolume.setWork(mangaWork);
+        mangaVolume.setVolumeNumber(1);
+        mangaVolume.setStatus(VolumeStatus.IN_PROGRESS);
+
+        ChapterEntity pub120 = mangaChapter(1, 120, ChapterVisibility.PUBLISHED, mangaVolume);
+        ChapterEntity priv40 = mangaChapter(2, 40, ChapterVisibility.PRIVATE, mangaVolume);
+
+        when(workRepository.findById(workId)).thenReturn(Optional.of(mangaWork));
+        when(volumeRepository.findByIdAndWorkId(mangaVolume.getId(), workId)).thenReturn(Optional.of(mangaVolume));
+        when(chapterRepository.findAllByVolumeIdOrderByChapterNumberAsc(mangaVolume.getId()))
+                .thenReturn(List.of(pub120, priv40));
+
+        IllegalArgumentException exComplete = assertThrows(IllegalArgumentException.class, () ->
+                volumeService.completeVolume(creatorId, workId, mangaVolume.getId()));
+        assertTrue(exComplete.getMessage().contains("140"));
+
+        IllegalArgumentException exUpdate = assertThrows(IllegalArgumentException.class, () ->
+                volumeService.updateVolume(creatorId, workId, mangaVolume.getId(),
+                        new UpdateVolumeRequestDto(null, null, VolumeStatus.COMPLETED)));
+        assertTrue(exUpdate.getMessage().contains("140"));
+        verify(volumeRepository, never()).save(any());
+
+        ChapterEntity pub20 = mangaChapter(3, 20, ChapterVisibility.PUBLISHED, mangaVolume);
+        when(chapterRepository.findAllByVolumeIdOrderByChapterNumberAsc(mangaVolume.getId()))
+                .thenReturn(List.of(pub120, priv40, pub20));
+        when(volumeRepository.save(any(VolumeEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        VolumeSummaryDto completed = volumeService.completeVolume(creatorId, workId, mangaVolume.getId());
+        assertEquals(VolumeStatus.COMPLETED, completed.status());
+        assertEquals(180, completed.pageCount());
+        assertEquals(140, completed.minPagesToComplete());
+        assertEquals(250, completed.maxPages());
+    }
+
+    @Test
+    @DisplayName("Mangá: moveChapterToVolume bloqueia se volume de destino exceder 250 páginas")
+    void shouldBlockMoveChapterWhenMangaVolumeExceeds250Pages() {
+        WorkEntity mangaWork = new WorkEntity();
+        mangaWork.setId(workId);
+        mangaWork.setAuthor(lightNovelWork.getAuthor());
+        mangaWork.setStatus(WorkStatus.ONGOING);
+        mangaWork.setFormat(WorkFormat.MANGA);
+
+        VolumeEntity targetVol = new VolumeEntity();
+        targetVol.setId(UUID.randomUUID());
+        targetVol.setWork(mangaWork);
+        targetVol.setVolumeNumber(2);
+
+        ChapterEntity existingTarget = mangaChapter(1, 230, ChapterVisibility.PUBLISHED, targetVol);
+        ChapterEntity movedChapter = mangaChapter(2, 25, ChapterVisibility.PUBLISHED, volume1);
+        movedChapter.setWork(mangaWork);
+
+        when(workRepository.findById(workId)).thenReturn(Optional.of(mangaWork));
+        when(chapterRepository.findById(movedChapter.getId())).thenReturn(Optional.of(movedChapter));
+        when(volumeRepository.findByIdAndWorkId(targetVol.getId(), workId)).thenReturn(Optional.of(targetVol));
+        when(chapterRepository.findAllByVolumeIdOrderByChapterNumberAsc(targetVol.getId()))
+                .thenReturn(List.of(existingTarget));
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
+                volumeService.moveChapterToVolume(creatorId, workId, movedChapter.getId(), targetVol.getId()));
+        assertTrue(ex.getMessage().contains("250"));
+        verify(chapterRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("VolumeSummaryDto expõe pageCount, minPagesToComplete (140) e maxPages (250) para mangá ocultando PRIVATE de leitores")
+    void shouldExposeMangaPageCountsAndHidePrivatePagesFromReadersInVolumeSummaryDto() {
+        WorkEntity mangaWork = new WorkEntity();
+        mangaWork.setId(workId);
+        mangaWork.setAuthor(lightNovelWork.getAuthor());
+        mangaWork.setStatus(WorkStatus.ONGOING);
+        mangaWork.setFormat(WorkFormat.MANGA);
+
+        VolumeEntity mangaVolume = new VolumeEntity();
+        mangaVolume.setId(UUID.randomUUID());
+        mangaVolume.setWork(mangaWork);
+        mangaVolume.setVolumeNumber(1);
+        mangaVolume.setStatus(VolumeStatus.IN_PROGRESS);
+
+        ChapterEntity pubCap = mangaChapter(1, 45, ChapterVisibility.PUBLISHED, mangaVolume);
+        pubCap.setPublicReleaseAt(LocalDateTime.now().minusHours(1));
+        ChapterEntity privCap = mangaChapter(2, 30, ChapterVisibility.PRIVATE, mangaVolume);
+        privCap.setPublicReleaseAt(LocalDateTime.now().minusHours(1));
+
+        when(workRepository.findById(workId)).thenReturn(Optional.of(mangaWork));
+        when(volumeRepository.findAllByWorkIdOrderByVolumeNumberAsc(workId)).thenReturn(List.of(mangaVolume));
+        when(chapterRepository.findAllByVolumeIdOrderByChapterNumberAsc(mangaVolume.getId()))
+                .thenReturn(List.of(pubCap, privCap));
+
+        VolumeSummaryDto readerDto = volumeService.listVolumes(workId, null).get(0);
+        assertEquals(45, readerDto.pageCount());
+        assertEquals(140, readerDto.minPagesToComplete());
+        assertEquals(250, readerDto.maxPages());
+
+        UUID authorUserId = mangaWork.getAuthor().getUser().getId();
+        VolumeSummaryDto authorDto = volumeService.listVolumes(workId, authorUserId).get(0);
+        assertEquals(75, authorDto.pageCount());
+        assertEquals(140, authorDto.minPagesToComplete());
+        assertEquals(250, authorDto.maxPages());
+    }
+
+    private ChapterEntity mangaChapter(int number, int pageCount, ChapterVisibility visibility, VolumeEntity volume) {
+        ChapterEntity chapter = new ChapterEntity();
+        chapter.setId(UUID.randomUUID());
+        chapter.setChapterNumber(number);
+        chapter.setTitle("Cap " + number);
+        chapter.setFormat(ChapterFormat.IMAGE_PAGES);
+        chapter.setChapterType(ChapterType.REGULAR);
+        chapter.setVisibility(visibility);
+        chapter.setVolume(volume);
+        String json = "[" + java.util.stream.IntStream.range(0, pageCount)
+                .mapToObj(i -> "\"https://cdn.example.com/p" + i + ".jpg\"")
+                .collect(java.util.stream.Collectors.joining(",")) + "]";
+        chapter.setPagesJson(json);
+        return chapter;
+    }
+
     private String blocksWithIllustrations(int count) {
         StringBuilder blocks = new StringBuilder();
         for (int i = 0; i < count; i++) {

@@ -832,4 +832,71 @@ class ChapterApplicationServiceTest {
         ChapterSummaryDto promoted = chapterService.updateChapterVisibility(creatorId, workId, 1, ChapterVisibility.PUBLISHED);
         assertEquals(ChapterVisibility.PUBLISHED, promoted.visibility());
     }
+
+    @Test
+    @DisplayName("ONE_SHOT: publicar capítulo mantém volume == null e nunca cria Volume 1 automático")
+    void shouldKeepVolumeNullAndNeverCreateAutoVolumeForOneShotWork() {
+        work.setPublicationType(com.manganetworking.domain.enums.WorkPublicationType.ONE_SHOT);
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+        when(chapterRepository.countByWorkId(workId)).thenReturn(0L);
+        when(chapterRepository.findByWorkIdAndChapterNumber(workId, 1)).thenReturn(Optional.empty());
+        when(chapterRepository.save(any(ChapterEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(workRepository.save(any(WorkEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        List<String> fifteenPages = java.util.Collections.nCopies(15, "p.png");
+        ChapterSummaryDto created = chapterService.createChapter(creatorId, workId,
+                new CreateChapterRequestDto(1, "One-Shot", null, fifteenPages, LocalDateTime.now(),
+                        ChapterFormat.IMAGE_PAGES, ChapterType.ONESHOT_CHAPTER, null, null));
+
+        assertNull(created.volumeId());
+        verify(volumeRepository, never()).save(any());
+        verify(volumeRepository, never()).findFirstByWorkIdAndStatusOrderByVolumeNumberDesc(any(), any());
+    }
+
+    @Test
+    @DisplayName("ONE_SHOT: enviar volumeId ao criar capítulo lança IllegalArgumentException")
+    void shouldRejectVolumeIdWhenCreatingChapterInOneShotWork() {
+        work.setPublicationType(com.manganetworking.domain.enums.WorkPublicationType.ONE_SHOT);
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+        when(chapterRepository.countByWorkId(workId)).thenReturn(0L);
+        when(chapterRepository.findByWorkIdAndChapterNumber(workId, 1)).thenReturn(Optional.empty());
+
+        List<String> fifteenPages = java.util.Collections.nCopies(15, "p.png");
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
+                chapterService.createChapter(creatorId, workId,
+                        new CreateChapterRequestDto(1, "One-Shot", null, fifteenPages, LocalDateTime.now(),
+                                ChapterFormat.IMAGE_PAGES, ChapterType.ONESHOT_CHAPTER, null, null,
+                                null, null, UUID.randomUUID(), ChapterVisibility.PUBLISHED)));
+
+        assertTrue(ex.getMessage().contains("One-Shot"));
+        verify(chapterRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Mangá: bloqueia criação de capítulo quando volume excede 250 páginas")
+    void shouldRejectMangaChapterWhenVolumeExceeds250Pages() {
+        com.manganetworking.domain.relational.VolumeEntity vol = new com.manganetworking.domain.relational.VolumeEntity();
+        vol.setId(UUID.randomUUID());
+        vol.setWork(work);
+        vol.setVolumeNumber(1);
+
+        ChapterEntity existing = chapter(1, LocalDateTime.now());
+        String pages235 = "[\"" + String.join("\",\"", java.util.Collections.nCopies(235, "p.png")) + "\"]";
+        existing.setPagesJson(pages235);
+
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+        when(chapterRepository.findByWorkIdAndChapterNumber(workId, 2)).thenReturn(Optional.empty());
+        when(volumeRepository.findByIdAndWorkId(vol.getId(), workId)).thenReturn(Optional.of(vol));
+        when(chapterRepository.findAllByVolumeIdOrderByChapterNumberAsc(vol.getId())).thenReturn(List.of(existing));
+
+        List<String> sixteenPages = java.util.Collections.nCopies(16, "p.png");
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
+                chapterService.createChapter(creatorId, workId,
+                        new CreateChapterRequestDto(2, "Cap 2", null, sixteenPages, LocalDateTime.now(),
+                                ChapterFormat.IMAGE_PAGES, ChapterType.REGULAR, null, null,
+                                null, null, vol.getId(), ChapterVisibility.PUBLISHED)));
+
+        assertTrue(ex.getMessage().contains("250"));
+        verify(chapterRepository, never()).save(any());
+    }
 }

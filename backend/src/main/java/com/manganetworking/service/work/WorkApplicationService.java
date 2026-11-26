@@ -5,6 +5,7 @@ import com.manganetworking.config.exception.ResourceNotFoundException;
 import com.manganetworking.config.security.SecurityContextUtils;
 import com.manganetworking.domain.enums.ChapterVisibility;
 import com.manganetworking.domain.enums.VolumeStatus;
+import com.manganetworking.domain.enums.WorkFormat;
 import com.manganetworking.domain.enums.WorkPublicationType;
 import com.manganetworking.domain.enums.WorkStatus;
 import com.manganetworking.domain.relational.ChapterEntity;
@@ -96,15 +97,23 @@ public class WorkApplicationService {
                 .filter(cap -> cap.getVolume() != null && cap.getVolume().getId() != null)
                 .collect(Collectors.groupingBy(cap -> cap.getVolume().getId()));
 
+        boolean isManga = work.getFormat() == WorkFormat.MANGA;
         List<VolumeSummaryDto> volumesDto = volumes.stream()
                 .map(volume -> {
                     List<ChapterEntity> volumeChapters = chaptersByVolumeId.getOrDefault(volume.getId(), List.of());
                     int illustrationCount = VolumeQuotaPolicy.countVolumeIllustrations(volumeChapters);
-                    List<ChapterSummaryDto> visibleVolumeChapters = volumeChapters.stream()
+                    List<ChapterEntity> visibleVolumeChapterEntities = volumeChapters.stream()
                             .filter(chapter -> isChapterVisible(chapter, privilegedViewer, workIsPublic, now))
                             .sorted(Comparator.comparingInt(ChapterEntity::getChapterNumber))
+                            .toList();
+                    List<ChapterSummaryDto> visibleVolumeChapters = visibleVolumeChapterEntities.stream()
                             .map(this::toChapterSummaryDto)
                             .toList();
+                    int pageCount = isManga
+                            ? VolumeQuotaPolicy.countVolumePages(privilegedViewer ? volumeChapters : visibleVolumeChapterEntities)
+                            : 0;
+                    int minPagesToComplete = isManga ? VolumeQuotaPolicy.MIN_MANGA_PAGES_TO_COMPLETE : 0;
+                    int maxPages = isManga ? VolumeQuotaPolicy.MAX_MANGA_PAGES_PER_VOLUME : 0;
                     return new VolumeSummaryDto(
                             volume.getId(),
                             volume.getVolumeNumber(),
@@ -113,7 +122,10 @@ public class WorkApplicationService {
                             volume.getStatus(),
                             illustrationCount,
                             VolumeQuotaPolicy.MAX_ILLUSTRATIONS_PER_VOLUME,
-                            visibleVolumeChapters
+                            visibleVolumeChapters,
+                            pageCount,
+                            minPagesToComplete,
+                            maxPages
                     );
                 })
                 .toList();
@@ -269,6 +281,7 @@ public class WorkApplicationService {
             initialVolume.setStatus(VolumeStatus.IN_PROGRESS);
             VolumeEntity savedVolume = volumeRepository.save(initialVolume);
             VolumeEntity effectiveVolume = savedVolume != null ? savedVolume : initialVolume;
+            boolean isManga = saved.getFormat() == WorkFormat.MANGA;
             initialVolumes = List.of(new VolumeSummaryDto(
                     effectiveVolume.getId(),
                     effectiveVolume.getVolumeNumber(),
@@ -277,7 +290,10 @@ public class WorkApplicationService {
                     effectiveVolume.getStatus(),
                     0,
                     VolumeQuotaPolicy.MAX_ILLUSTRATIONS_PER_VOLUME,
-                    List.of()
+                    List.of(),
+                    0,
+                    isManga ? VolumeQuotaPolicy.MIN_MANGA_PAGES_TO_COMPLETE : 0,
+                    isManga ? VolumeQuotaPolicy.MAX_MANGA_PAGES_PER_VOLUME : 0
             ));
         }
 
