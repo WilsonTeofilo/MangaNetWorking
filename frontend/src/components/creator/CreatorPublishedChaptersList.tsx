@@ -1,6 +1,6 @@
-import { Pencil, Trash2 } from 'lucide-react';
+import { Globe, Loader2, Lock, Pencil, Trash2 } from 'lucide-react';
 import { VolumeSummaryDto } from '../../api/workApi';
-import { ChapterType } from '../../types';
+import { ChapterType, ChapterVisibility } from '../../types';
 import { CHAPTER_TYPE_LABEL } from './novel/novelEditorTypes';
 import { Button } from '../ui/Button';
 
@@ -13,6 +13,7 @@ export interface PublishedChapterRow {
   format?: 'IMAGE_PAGES' | 'PROSE';
   chapterType?: ChapterType | null;
   volumeId?: string | null;
+  visibility?: ChapterVisibility;
 }
 
 interface CreatorPublishedChaptersListProps {
@@ -25,6 +26,8 @@ interface CreatorPublishedChaptersListProps {
   onMoveChapterVolume: (chapter: PublishedChapterRow, targetVolumeId: string) => void;
   onEditChapter: (chapter: PublishedChapterRow) => void;
   onDeleteChapter: (chapter: PublishedChapterRow) => void;
+  onToggleVisibility: (chapter: PublishedChapterRow) => void;
+  togglingVisibilityId: string | null;
 }
 
 export function CreatorPublishedChaptersList({
@@ -37,6 +40,8 @@ export function CreatorPublishedChaptersList({
   onMoveChapterVolume,
   onEditChapter,
   onDeleteChapter,
+  onToggleVisibility,
+  togglingVisibilityId,
 }: CreatorPublishedChaptersListProps) {
   const volumeById = new Map(volumes.map((v) => [v.id, v]));
 
@@ -44,7 +49,7 @@ export function CreatorPublishedChaptersList({
     <div className="border-2 border-[var(--mn-line)] bg-[var(--mn-ink-2)] p-4 space-y-3">
       <div className="flex items-center justify-between gap-3">
         <p className="font-pixel text-[11px] uppercase text-[var(--mn-mute)]">
-          Capítulos publicados ({chapters.length})
+          Capítulos ({chapters.length})
         </p>
         {chaptersLoading && (
           <span className="font-pixel text-[10px] uppercase text-[var(--mn-mute)]">
@@ -74,6 +79,11 @@ export function CreatorPublishedChaptersList({
                 <span className="font-pixel text-[11px] uppercase text-[var(--mn-yellow)]">
                   #{chapter.chapterNumber}
                 </span>
+                {chapter.visibility === 'PRIVATE' && (
+                  <span className="border-2 border-[var(--mn-yellow)] text-[var(--mn-yellow)] font-pixel text-[10px] uppercase px-1.5 py-0.5">
+                    PRIVADO (BETA)
+                  </span>
+                )}
                 <span>{chapter.title}</span>
                 {workFormat === 'LIGHT_NOVEL' ? (
                   <span className="font-pixel text-[10px] uppercase text-[var(--mn-mute)]">
@@ -125,6 +135,29 @@ export function CreatorPublishedChaptersList({
                   <Pencil size={13} />{' '}
                   {loadingChapterNumber === chapter.chapterNumber ? 'CARREGANDO...' : 'EDITAR'}
                 </Button>
+
+                {togglingVisibilityId === chapter.id ? (
+                  <Button variant="ghost" disabled>
+                    <Loader2 size={13} className="animate-spin" /> AGUARDE...
+                  </Button>
+                ) : chapter.visibility === 'PRIVATE' ? (
+                  <Button
+                    variant="ghost"
+                    onClick={() => onToggleVisibility(chapter)}
+                    title="Tornar este capítulo público"
+                  >
+                    <Globe size={13} /> TORNAR PÚBLICO
+                  </Button>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    onClick={() => onToggleVisibility(chapter)}
+                    title="Tornar este capítulo privado"
+                  >
+                    <Lock size={13} /> PRIVAR
+                  </Button>
+                )}
+
                 <Button
                   variant="ghost"
                   onClick={() => onDeleteChapter(chapter)}

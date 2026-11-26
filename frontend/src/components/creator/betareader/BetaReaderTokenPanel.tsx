@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Check, Copy, Link2, Loader2, ShieldAlert } from 'lucide-react';
 import { betaReaderApi } from '../../../api/betaReaderApi';
-import { BetaReaderTokenResponse, BetaReaderTokenSummary } from '../../../types';
+import { BetaReaderTokenResponse, BetaReaderTokenSummary, ChapterVisibility } from '../../../types';
 import { Button } from '../../ui/Button';
 import { BetaReaderTokenList } from './BetaReaderTokenList';
 
 export interface BetaReaderChapterOption {
   chapterNumber: number;
   title: string;
+  visibility?: ChapterVisibility;
 }
 
 interface BetaReaderTokenPanelProps {
@@ -165,7 +166,7 @@ export function BetaReaderTokenPanel({ workId, chapters }: BetaReaderTokenPanelP
             >
               {chapters.map((ch) => (
                 <option key={ch.chapterNumber} value={ch.chapterNumber}>
-                  #{ch.chapterNumber} — {ch.title}
+                  #{ch.chapterNumber} — {ch.title}{ch.visibility === 'PRIVATE' ? ' (Privado)' : ''}
                 </option>
               ))}
             </select>

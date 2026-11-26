@@ -85,7 +85,7 @@ export function CreatorChaptersPage() {
       {selectedWork && !editing && workSection === 'beta-reader' && (
         <BetaReaderTokenPanel
           workId={selectedWork.id}
-          chapters={data.chapters.map((c) => ({ chapterNumber: c.chapterNumber, title: c.title }))}
+          chapters={data.chapters.map((c) => ({ chapterNumber: c.chapterNumber, title: c.title, visibility: c.visibility }))}
         />
       )}
 
@@ -112,6 +112,8 @@ export function CreatorChaptersPage() {
             onMoveChapterVolume={(ch, volId) => void data.handleMoveChapterVolume(ch, volId)}
             onEditChapter={(ch) => void data.handleEditChapter(ch)}
             onDeleteChapter={(ch) => void data.removeChapter(ch)}
+            onToggleVisibility={(ch) => void data.handleToggleVisibility(ch)}
+            togglingVisibilityId={data.togglingVisibilityId}
           />
         </>
       )}

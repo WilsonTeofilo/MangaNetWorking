@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { workApi, CreatorWorkSummaryDto, VolumeSummaryDto } from '../../api/workApi';
+import type { ChapterVisibility } from '../../types';
 import { ChapterDraft } from './ChapterPublishWizard';
 import { PublishedChapterRow } from './CreatorPublishedChaptersList';
 
@@ -31,6 +32,7 @@ export function useCreatorChaptersData() {
   const [loadingChapterNumber, setLoadingChapterNumber] = useState<number | null>(null);
   const [editing, setEditing] = useState<ChapterDraft | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  const [togglingVisibilityId, setTogglingVisibilityId] = useState<string | null>(null);
 
   const reloadWorks = () => {
     workApi
@@ -77,6 +79,7 @@ export function useCreatorChaptersData() {
           format: ch.format,
           chapterType: ch.chapterType ?? null,
           volumeId: ch.volumeId ?? null,
+          visibility: ch.visibility ?? 'PUBLISHED',
         }));
         setChapters(rows);
         if (Array.isArray(work.volumes)) setVolumes(work.volumes);
@@ -175,6 +178,23 @@ export function useCreatorChaptersData() {
     }
   };
 
+  const handleToggleVisibility = async (chapter: PublishedChapterRow) => {
+    if (!selectedWorkId) return;
+    const next: ChapterVisibility = chapter.visibility === 'PRIVATE' ? 'PUBLISHED' : 'PRIVATE';
+    setTogglingVisibilityId(chapter.id);
+    try {
+      await workApi.updateChapterVisibility(selectedWorkId, chapter.chapterNumber, next);
+      setChapters((prev) =>
+        prev.map((c) => (c.id === chapter.id ? { ...c, visibility: next } : c))
+      );
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Erro ao alterar visibilidade.';
+      alert(msg);
+    } finally {
+      setTogglingVisibilityId(null);
+    }
+  };
+
   const allExistingChapterNumbers = useMemo(() => {
     const nums = new Set<number>();
     for (const row of chapters) {
@@ -213,6 +233,8 @@ export function useCreatorChaptersData() {
     handleEditChapter,
     removeChapter,
     handleMoveChapterVolume,
+    handleToggleVisibility,
+    togglingVisibilityId,
     allExistingChapterNumbers,
     suggestedNextChapterNumber,
   };
