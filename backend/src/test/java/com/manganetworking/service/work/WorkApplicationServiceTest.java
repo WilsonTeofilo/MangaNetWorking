@@ -4,7 +4,9 @@ import com.manganetworking.config.exception.AccessDeniedException;
 import com.manganetworking.config.exception.ResourceNotFoundException;
 import com.manganetworking.domain.enums.ChapterVisibility;
 import com.manganetworking.domain.enums.Genre;
+import com.manganetworking.domain.enums.VolumeStatus;
 import com.manganetworking.domain.enums.WorkFormat;
+import com.manganetworking.domain.enums.WorkPublicationType;
 import com.manganetworking.domain.enums.WorkStatus;
 import com.manganetworking.domain.relational.ChapterEntity;
 import com.manganetworking.domain.relational.CreatorEntity;
@@ -457,6 +459,103 @@ class WorkApplicationServiceTest {
         assertEquals(1, response.volumes().size());
         assertEquals(1, response.volumes().get(0).volumeNumber());
         verify(volumeRepository).save(any(VolumeEntity.class));
+    }
+
+    @Test
+    @DisplayName("T1: SERIALIZED -> ONE_SHOT sem capítulos publicados remove Volume 1 vazio")
+    void shouldSwitchSerializedToOneShotAndDeleteEmptyVolume1() {
+        work.setPublicationType(WorkPublicationType.SERIALIZED);
+        VolumeEntity v1 = new VolumeEntity();
+        v1.setId(UUID.randomUUID());
+        v1.setWork(work);
+        v1.setVolumeNumber(1);
+        v1.setTitle("Volume 1");
+        v1.setStatus(VolumeStatus.IN_PROGRESS);
+
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+        when(chapterRepository.countByWorkIdAndVisibility(workId, ChapterVisibility.PUBLISHED)).thenReturn(0L);
+        when(volumeRepository.findAllByWorkIdOrderByVolumeNumberAsc(workId)).thenReturn(List.of(v1));
+        when(chapterRepository.countByVolumeId(v1.getId())).thenReturn(0L);
+        when(workRepository.save(any(WorkEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        WorkDetailsResponseDto response = workService.updatePublicationType(
+                creatorId, workId, WorkPublicationType.ONE_SHOT);
+
+        assertEquals(WorkPublicationType.ONE_SHOT, response.publicationType());
+        verify(volumeRepository).deleteAll(List.of(v1));
+        verify(workRepository).save(work);
+    }
+
+    @Test
+    @DisplayName("T2: SERIALIZED -> ONE_SHOT com capítulos PUBLISHED lança IllegalStateException")
+    void shouldRejectPublicationTypeChangeWhenWorkHasPublishedChapters() {
+        work.setPublicationType(WorkPublicationType.SERIALIZED);
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+        when(chapterRepository.countByWorkIdAndVisibility(workId, ChapterVisibility.PUBLISHED)).thenReturn(1L);
+
+        assertThrows(IllegalStateException.class, () ->
+                workService.updatePublicationType(creatorId, workId, WorkPublicationType.ONE_SHOT));
+        verify(workRepository, never()).save(any());
+        verify(volumeRepository, never()).deleteAll(any());
+    }
+
+    @Test
+    @DisplayName("T3: ONE_SHOT -> SERIALIZED sem volumes cria Volume 1 automaticamente")
+    void shouldSwitchOneShotToSerializedAndCreateVolume1() {
+        work.setPublicationType(WorkPublicationType.ONE_SHOT);
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+        when(chapterRepository.countByWorkIdAndVisibility(workId, ChapterVisibility.PUBLISHED)).thenReturn(0L);
+        when(volumeRepository.findAllByWorkIdOrderByVolumeNumberAsc(workId)).thenReturn(List.of());
+        when(workRepository.save(any(WorkEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        WorkDetailsResponseDto response = workService.updatePublicationType(
+                creatorId, workId, WorkPublicationType.SERIALIZED);
+
+        assertEquals(WorkPublicationType.SERIALIZED, response.publicationType());
+        ArgumentCaptor<VolumeEntity> volumeCaptor = ArgumentCaptor.forClass(VolumeEntity.class);
+        verify(volumeRepository).save(volumeCaptor.capture());
+        assertEquals(1, volumeCaptor.getValue().getVolumeNumber());
+        assertEquals("Volume 1", volumeCaptor.getValue().getTitle());
+        assertEquals(VolumeStatus.IN_PROGRESS, volumeCaptor.getValue().getStatus());
+        verify(workRepository).save(work);
+    }
+
+    @Test
+    @DisplayName("T4: Alterar tipo de publicação por criador que não é o autor lança AccessDeniedException")
+    void shouldRejectPublicationTypeChangeForNonAuthor() {
+        UUID otherCreatorId = UUID.randomUUID();
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+
+        assertThrows(AccessDeniedException.class, () ->
+                workService.updatePublicationType(otherCreatorId, workId, WorkPublicationType.ONE_SHOT));
+        verifyNoInteractions(chapterRepository, volumeRepository);
+        verify(workRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("T5: Alterar para o mesmo tipo já configurado é idempotente e não persiste")
+    void shouldReturnWithoutSavingWhenPublicationTypeIsUnchanged() {
+        work.setPublicationType(WorkPublicationType.SERIALIZED);
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+        when(chapterRepository.countByWorkIdAndVisibility(workId, ChapterVisibility.PUBLISHED)).thenReturn(0L);
+
+        WorkDetailsResponseDto response = workService.updatePublicationType(
+                creatorId, workId, WorkPublicationType.SERIALIZED);
+
+        assertEquals(WorkPublicationType.SERIALIZED, response.publicationType());
+        verify(workRepository, never()).save(any());
+        verifyNoInteractions(volumeRepository);
+    }
+
+    @Test
+    @DisplayName("T6: Alterar tipo de publicação de obra inexistente lança ResourceNotFoundException")
+    void shouldThrowNotFoundWhenUpdatingPublicationTypeOfMissingWork() {
+        UUID missingWorkId = UUID.randomUUID();
+        when(workRepository.findById(missingWorkId)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () ->
+                workService.updatePublicationType(creatorId, missingWorkId, WorkPublicationType.ONE_SHOT));
+        verifyNoInteractions(chapterRepository, volumeRepository);
     }
 
     private ChapterEntity chapter(int number, LocalDateTime releaseAt) {

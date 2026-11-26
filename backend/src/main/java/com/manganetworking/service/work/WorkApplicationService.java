@@ -226,6 +226,58 @@ public class WorkApplicationService {
     }
 
     @Transactional
+    public WorkDetailsResponseDto updatePublicationType(UUID creatorId, UUID workId, WorkPublicationType newType) {
+        WorkEntity work = workRepository.findById(workId)
+                .orElseThrow(() -> new ResourceNotFoundException("Obra não encontrada: " + workId));
+        if (work.getAuthor() == null || !creatorId.equals(work.getAuthor().getId())) {
+            throw new AccessDeniedException("Apenas o autor da obra pode alterar o tipo de publicação.");
+        }
+
+        // Regra de negócio: somente permitido enquanto não há capítulos PUBLISHED
+        long publishedChapters = chapterRepository.countByWorkIdAndVisibility(workId, ChapterVisibility.PUBLISHED);
+        if (publishedChapters > 0) {
+            throw new IllegalStateException(
+                    "Não é possível alterar o tipo de publicação após capítulos terem sido publicados.");
+        }
+
+        WorkPublicationType oldType = work.getPublicationType() != null
+                ? work.getPublicationType() : WorkPublicationType.SERIALIZED;
+
+        if (oldType == newType) {
+            return toDetailsDto(work);
+        }
+
+        work.setPublicationType(newType);
+
+        // Transição SERIALIZED → ONE_SHOT: remover Volume 1 vazio criado na obra
+        if (newType == WorkPublicationType.ONE_SHOT && oldType == WorkPublicationType.SERIALIZED) {
+            List<VolumeEntity> volumes = volumeRepository.findAllByWorkIdOrderByVolumeNumberAsc(workId);
+            boolean allEmpty = volumes.stream().allMatch(v ->
+                    chapterRepository.countByVolumeId(v.getId()) == 0);
+            if (allEmpty) {
+                volumeRepository.deleteAll(volumes);
+            }
+            // Se tiver capítulo PRIVATE sem volume atribuído, não bloqueia (capítulo beta)
+        }
+
+        // Transição ONE_SHOT → SERIALIZED: criar Volume 1 se não existir nenhum
+        if (newType == WorkPublicationType.SERIALIZED && oldType == WorkPublicationType.ONE_SHOT) {
+            boolean hasVolumes = !volumeRepository.findAllByWorkIdOrderByVolumeNumberAsc(workId).isEmpty();
+            if (!hasVolumes) {
+                VolumeEntity v1 = new VolumeEntity();
+                v1.setWork(work);
+                v1.setVolumeNumber(1);
+                v1.setTitle("Volume 1");
+                v1.setStatus(VolumeStatus.IN_PROGRESS);
+                volumeRepository.save(v1);
+            }
+        }
+
+        WorkEntity saved = workRepository.save(work);
+        return toDetailsDto(saved);
+    }
+
+    @Transactional
     public WorkDetailsResponseDto createWork(UUID creatorId, CreateWorkRequestDto dto) {
         if (!dto.originalAuthorDeclaration()) {
             throw new IllegalArgumentException("É obrigatório declarar a autoria original da obra.");

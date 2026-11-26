@@ -87,6 +87,19 @@ public class WorkController {
         ));
     }
 
+    @PatchMapping("/{workId}/publication-type")
+    public ResponseEntity<Map<String, Object>> updatePublicationType(
+            @PathVariable UUID workId,
+            @Valid @RequestBody UpdatePublicationTypeRequestDto dto
+    ) {
+        UUID creatorId = SecurityContextUtils.requireCurrentCreatorId();
+        WorkDetailsResponseDto work = workService.updatePublicationType(creatorId, workId, dto.publicationType());
+        return ResponseEntity.ok(Map.of(
+                "workId", work.id(),
+                "publicationType", work.publicationType()
+        ));
+    }
+
     @DeleteMapping("/{workId}")
     public ResponseEntity<Map<String, Object>> deleteWork(@PathVariable UUID workId) {
         UUID creatorId = SecurityContextUtils.requireCurrentCreatorId();
