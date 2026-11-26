@@ -18,13 +18,13 @@ import com.manganetworking.repository.jpa.ChapterRepository;
 import com.manganetworking.repository.jpa.WorkRepository;
 import com.manganetworking.service.betareader.dto.BetaReaderTokenResponseDto;
 import com.manganetworking.service.betareader.dto.BetaReaderTokenSummaryDto;
+import com.manganetworking.service.work.WorkAccessGuard;
 import com.manganetworking.service.work.dto.ChapterReadResponseDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -51,7 +51,6 @@ class BetaReaderApplicationServiceTest {
     @Mock
     private ChapterRepository chapterRepository;
 
-    @InjectMocks
     private BetaReaderApplicationService betaReaderService;
 
     private UUID creatorId;
@@ -93,6 +92,9 @@ class BetaReaderApplicationServiceTest {
         chapter.setLikes(42L);
         chapter.setViews(100L);
         chapter.setPublicReleaseAt(LocalDateTime.now().plusDays(7));
+
+        betaReaderService = new BetaReaderApplicationService(
+                betaReaderTokenRepository, new WorkAccessGuard(workRepository), chapterRepository);
     }
 
     @Test

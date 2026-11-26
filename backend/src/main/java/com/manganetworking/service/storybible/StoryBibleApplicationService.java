@@ -1,17 +1,16 @@
 package com.manganetworking.service.storybible;
 
-import com.manganetworking.config.exception.AccessDeniedException;
 import com.manganetworking.config.exception.ResourceNotFoundException;
 import com.manganetworking.config.exception.StoryBibleLimitExceededException;
 import com.manganetworking.domain.enums.StoryBibleCategory;
 import com.manganetworking.domain.relational.StoryBibleNoteEntity;
 import com.manganetworking.domain.relational.WorkEntity;
 import com.manganetworking.repository.jpa.StoryBibleNoteRepository;
-import com.manganetworking.repository.jpa.WorkRepository;
 import com.manganetworking.service.storybible.dto.CreateStoryBibleNoteRequestDto;
 import com.manganetworking.service.storybible.dto.StoryBibleNoteDto;
 import com.manganetworking.service.storybible.dto.UpdateStoryBibleNoteRequestDto;
 import com.manganetworking.service.work.ProseTextSanitizer;
+import com.manganetworking.service.work.WorkAccessGuard;
 import com.manganetworking.util.SanitizationUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,19 +24,20 @@ public class StoryBibleApplicationService {
     private static final long MAX_NOTES_PER_WORK = 200L;
 
     private final StoryBibleNoteRepository storyBibleNoteRepository;
-    private final WorkRepository workRepository;
+    private final WorkAccessGuard workAccessGuard;
 
     public StoryBibleApplicationService(
             StoryBibleNoteRepository storyBibleNoteRepository,
-            WorkRepository workRepository
+            WorkAccessGuard workAccessGuard
     ) {
         this.storyBibleNoteRepository = storyBibleNoteRepository;
-        this.workRepository = workRepository;
+        this.workAccessGuard = workAccessGuard;
     }
 
     @Transactional(readOnly = true)
     public List<StoryBibleNoteDto> listNotes(UUID creatorId, UUID workId) {
-        requireOwnedWork(creatorId, workId, "Apenas o autor da obra pode acessar a Story Bible.");
+        workAccessGuard.requireOwnedWork(
+                creatorId, workId, "Apenas o autor da obra pode acessar a Story Bible.");
 
         return storyBibleNoteRepository.findByWorkIdAndCreatorIdOrderByUpdatedAtDesc(workId, creatorId).stream()
                 .map(this::toDto)
@@ -46,7 +46,8 @@ public class StoryBibleApplicationService {
 
     @Transactional
     public StoryBibleNoteDto createNote(UUID creatorId, UUID workId, CreateStoryBibleNoteRequestDto dto) {
-        WorkEntity work = requireOwnedWork(creatorId, workId, "Apenas o autor da obra pode criar notas na Story Bible.");
+        WorkEntity work = workAccessGuard.requireOwnedWork(
+                creatorId, workId, "Apenas o autor da obra pode criar notas na Story Bible.");
 
         if (storyBibleNoteRepository.countByWorkIdAndCreatorId(workId, creatorId) >= MAX_NOTES_PER_WORK) {
             throw new StoryBibleLimitExceededException(
@@ -69,7 +70,8 @@ public class StoryBibleApplicationService {
 
     @Transactional
     public StoryBibleNoteDto updateNote(UUID creatorId, UUID workId, UUID noteId, UpdateStoryBibleNoteRequestDto dto) {
-        requireOwnedWork(creatorId, workId, "Apenas o autor da obra pode editar notas da Story Bible.");
+        workAccessGuard.requireOwnedWork(
+                creatorId, workId, "Apenas o autor da obra pode editar notas da Story Bible.");
 
         StoryBibleNoteEntity note = storyBibleNoteRepository.findByIdAndWorkIdAndCreatorId(noteId, workId, creatorId)
                 .orElseThrow(() -> new ResourceNotFoundException("Nota da Story Bible não encontrada."));
@@ -90,21 +92,13 @@ public class StoryBibleApplicationService {
 
     @Transactional
     public void deleteNote(UUID creatorId, UUID workId, UUID noteId) {
-        requireOwnedWork(creatorId, workId, "Apenas o autor da obra pode excluir notas da Story Bible.");
+        workAccessGuard.requireOwnedWork(
+                creatorId, workId, "Apenas o autor da obra pode excluir notas da Story Bible.");
 
         StoryBibleNoteEntity note = storyBibleNoteRepository.findByIdAndWorkIdAndCreatorId(noteId, workId, creatorId)
                 .orElseThrow(() -> new ResourceNotFoundException("Nota da Story Bible não encontrada."));
 
         storyBibleNoteRepository.delete(note);
-    }
-
-    private WorkEntity requireOwnedWork(UUID creatorId, UUID workId, String deniedMessage) {
-        WorkEntity work = workRepository.findById(workId)
-                .orElseThrow(() -> new ResourceNotFoundException("Obra não encontrada: " + workId));
-        if (work.getAuthor() == null || !creatorId.equals(work.getAuthor().getId())) {
-            throw new AccessDeniedException(deniedMessage);
-        }
-        return work;
     }
 
     private String sanitizeTitle(String rawTitle) {

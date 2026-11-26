@@ -1,6 +1,5 @@
 package com.manganetworking.service.betareader;
 
-import com.manganetworking.config.exception.AccessDeniedException;
 import com.manganetworking.config.exception.BetaTokenExpiredException;
 import com.manganetworking.config.exception.BetaTokenLimitExceededException;
 import com.manganetworking.config.exception.ResourceNotFoundException;
@@ -10,10 +9,10 @@ import com.manganetworking.domain.relational.ChapterEntity;
 import com.manganetworking.domain.relational.WorkEntity;
 import com.manganetworking.repository.jpa.BetaReaderTokenRepository;
 import com.manganetworking.repository.jpa.ChapterRepository;
-import com.manganetworking.repository.jpa.WorkRepository;
 import com.manganetworking.service.betareader.dto.BetaReaderTokenResponseDto;
 import com.manganetworking.service.betareader.dto.BetaReaderTokenSummaryDto;
 import com.manganetworking.service.work.ChapterApplicationService;
+import com.manganetworking.service.work.WorkAccessGuard;
 import com.manganetworking.service.work.dto.ChapterReadResponseDto;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,22 +38,23 @@ public class BetaReaderApplicationService {
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final BetaReaderTokenRepository betaReaderTokenRepository;
-    private final WorkRepository workRepository;
+    private final WorkAccessGuard workAccessGuard;
     private final ChapterRepository chapterRepository;
 
     public BetaReaderApplicationService(
             BetaReaderTokenRepository betaReaderTokenRepository,
-            WorkRepository workRepository,
+            WorkAccessGuard workAccessGuard,
             ChapterRepository chapterRepository
     ) {
         this.betaReaderTokenRepository = betaReaderTokenRepository;
-        this.workRepository = workRepository;
+        this.workAccessGuard = workAccessGuard;
         this.chapterRepository = chapterRepository;
     }
 
     @Transactional
     public BetaReaderTokenResponseDto generateToken(UUID creatorId, UUID workId, int chapterNumber) {
-        requireOwnedWork(creatorId, workId, "Apenas o autor da obra pode gerar links de Beta Reader.");
+        workAccessGuard.requireOwnedWork(
+                creatorId, workId, "Apenas o autor da obra pode gerar links de Beta Reader.");
 
         ChapterEntity chapter = chapterRepository.findByWorkIdAndChapterNumber(workId, chapterNumber)
                 .orElseThrow(() -> new ResourceNotFoundException("Capítulo #" + chapterNumber + " não encontrado nesta obra."));
@@ -89,7 +89,8 @@ public class BetaReaderApplicationService {
 
     @Transactional(readOnly = true)
     public List<BetaReaderTokenSummaryDto> listTokens(UUID creatorId, UUID workId) {
-        requireOwnedWork(creatorId, workId, "Apenas o autor da obra pode listar links de Beta Reader.");
+        workAccessGuard.requireOwnedWork(
+                creatorId, workId, "Apenas o autor da obra pode listar links de Beta Reader.");
 
         return betaReaderTokenRepository.findAllByWorkIdAndCreatorIdWithChapter(workId, creatorId).stream()
                 .map(token -> new BetaReaderTokenSummaryDto(
@@ -104,7 +105,8 @@ public class BetaReaderApplicationService {
 
     @Transactional
     public void revokeToken(UUID creatorId, UUID workId, UUID tokenId) {
-        requireOwnedWork(creatorId, workId, "Apenas o autor da obra pode revogar links de Beta Reader.");
+        workAccessGuard.requireOwnedWork(
+                creatorId, workId, "Apenas o autor da obra pode revogar links de Beta Reader.");
 
         BetaReaderTokenEntity token = betaReaderTokenRepository
                 .findByIdAndChapterWorkIdAndCreatorId(tokenId, workId, creatorId)
@@ -134,15 +136,6 @@ public class BetaReaderApplicationService {
         }
 
         return ChapterApplicationService.buildChapterReadResponseDto(work, chapter, false, false);
-    }
-
-    private WorkEntity requireOwnedWork(UUID creatorId, UUID workId, String deniedMessage) {
-        WorkEntity work = workRepository.findById(workId)
-                .orElseThrow(() -> new ResourceNotFoundException("Obra não encontrada: " + workId));
-        if (work.getAuthor() == null || !creatorId.equals(work.getAuthor().getId())) {
-            throw new AccessDeniedException(deniedMessage);
-        }
-        return work;
     }
 
     static String sha256Hex(String rawToken) {

@@ -1,8 +1,7 @@
 package com.manganetworking.service.work;
 
-import com.manganetworking.config.exception.AccessDeniedException;
 import com.manganetworking.config.exception.ResourceNotFoundException;
-import com.manganetworking.config.security.SecurityContextUtils;
+import com.manganetworking.domain.enums.ChapterType;
 import com.manganetworking.domain.enums.ChapterVisibility;
 import com.manganetworking.domain.enums.VolumeStatus;
 import com.manganetworking.domain.enums.WorkFormat;
@@ -18,7 +17,6 @@ import com.manganetworking.repository.jpa.VolumeRepository;
 import com.manganetworking.repository.jpa.WorkRepository;
 import com.manganetworking.service.feed.event.WorkFeedRemovalEvent;
 import com.manganetworking.service.feed.event.WorkFeedSyncEvent;
-import com.manganetworking.service.session.SessionService;
 import com.manganetworking.service.work.dto.*;
 import com.manganetworking.util.SanitizationUtils;
 import org.springframework.context.ApplicationEventPublisher;
@@ -38,40 +36,27 @@ import java.util.stream.Collectors;
 @Service
 public class WorkApplicationService {
 
-
-
     private final WorkRepository workRepository;
     private final ChapterRepository chapterRepository;
     private final CreatorRepository creatorRepository;
     private final VolumeRepository volumeRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final WorkAccessGuard workAccessGuard;
 
     public WorkApplicationService(
             WorkRepository workRepository,
             ChapterRepository chapterRepository,
             CreatorRepository creatorRepository,
             VolumeRepository volumeRepository,
-            ApplicationEventPublisher eventPublisher
+            ApplicationEventPublisher eventPublisher,
+            WorkAccessGuard workAccessGuard
     ) {
         this.workRepository = workRepository;
         this.chapterRepository = chapterRepository;
         this.creatorRepository = creatorRepository;
         this.volumeRepository = volumeRepository;
         this.eventPublisher = eventPublisher;
-    }
-
-    private boolean isAuthorOrModerator(WorkEntity work, UUID currentUserId) {
-        if (currentUserId == null || work == null) {
-            return false;
-        }
-        if (work.getAuthor() != null
-                && work.getAuthor().getUser() != null
-                && currentUserId.equals(work.getAuthor().getUser().getId())) {
-            return true;
-        }
-        return SecurityContextUtils.getCurrentSession()
-                .map(session -> session.isModerator())
-                .orElse(false);
+        this.workAccessGuard = workAccessGuard;
     }
 
     @Transactional(readOnly = true)
@@ -79,17 +64,16 @@ public class WorkApplicationService {
         WorkEntity work = workRepository.findBySlug(slug)
                 .orElseThrow(() -> new ResourceNotFoundException("Obra não encontrada: " + slug));
 
-        assertWorkVisible(work);
+        workAccessGuard.assertWorkVisible(work, currentUserId);
 
         List<ChapterEntity> chapters = chapterRepository.findAllByWorkIdOrderByChapterNumberDesc(work.getId());
-        CreatorEntity author = work.getAuthor();
         LocalDateTime now = LocalDateTime.now();
 
-        boolean privilegedViewer = isAuthorOrModerator(work, currentUserId);
+        boolean privilegedViewer = workAccessGuard.isAuthorOrModerator(work, currentUserId);
         boolean workIsPublic = work.getStatus() != null && work.getStatus().isPublic();
         List<ChapterSummaryDto> chaptersDto = chapters.stream()
-                .filter(chapter -> isChapterVisible(chapter, privilegedViewer, workIsPublic, now))
-                .map(this::toChapterSummaryDto)
+                .filter(chapter -> workAccessGuard.isChapterVisible(chapter, privilegedViewer, workIsPublic, now))
+                .map(WorkChapterMapper::toChapterSummaryDto)
                 .toList();
 
         List<VolumeEntity> volumes = volumeRepository.findAllByWorkIdOrderByVolumeNumberAsc(work.getId());
@@ -97,50 +81,14 @@ public class WorkApplicationService {
                 .filter(cap -> cap.getVolume() != null && cap.getVolume().getId() != null)
                 .collect(Collectors.groupingBy(cap -> cap.getVolume().getId()));
 
-        boolean isManga = work.getFormat() == WorkFormat.MANGA;
         List<VolumeSummaryDto> volumesDto = volumes.stream()
-                .map(volume -> {
-                    List<ChapterEntity> volumeChapters = chaptersByVolumeId.getOrDefault(volume.getId(), List.of());
-                    int illustrationCount = VolumeQuotaPolicy.countVolumeIllustrations(volumeChapters);
-                    List<ChapterEntity> visibleVolumeChapterEntities = volumeChapters.stream()
-                            .filter(chapter -> isChapterVisible(chapter, privilegedViewer, workIsPublic, now))
-                            .sorted(Comparator.comparingInt(ChapterEntity::getChapterNumber))
-                            .toList();
-                    List<ChapterSummaryDto> visibleVolumeChapters = visibleVolumeChapterEntities.stream()
-                            .map(this::toChapterSummaryDto)
-                            .toList();
-                    int pageCount = isManga
-                            ? VolumeQuotaPolicy.countVolumePages(privilegedViewer ? volumeChapters : visibleVolumeChapterEntities)
-                            : 0;
-                    int minPagesToComplete = isManga ? VolumeQuotaPolicy.MIN_MANGA_PAGES_TO_COMPLETE : 0;
-                    int maxPages = isManga ? VolumeQuotaPolicy.MAX_MANGA_PAGES_PER_VOLUME : 0;
-                    return new VolumeSummaryDto(
-                            volume.getId(),
-                            volume.getVolumeNumber(),
-                            volume.getTitle(),
-                            volume.getCoverUrl(),
-                            volume.getStatus(),
-                            illustrationCount,
-                            VolumeQuotaPolicy.MAX_ILLUSTRATIONS_PER_VOLUME,
-                            visibleVolumeChapters,
-                            pageCount,
-                            minPagesToComplete,
-                            maxPages
-                    );
-                })
+                .map(volume -> WorkChapterMapper.toVolumeSummaryDto(
+                        volume,
+                        chaptersByVolumeId.getOrDefault(volume.getId(), List.of()),
+                        privilegedViewer,
+                        workIsPublic,
+                        now))
                 .toList();
-
-        AuthorSummaryDto authorDto = null;
-        if (author != null) {
-            authorDto = new AuthorSummaryDto(
-                    author.getId(),
-                    author.getUser() != null ? author.getUser().getName() : author.getHandle(),
-                    "@" + author.getHandle(),
-                    author.getAvatarUrl(),
-                    author.getMembershipPriceBrl(),
-                    author.isMonetizationUnlocked()
-            );
-        }
 
         return new WorkDetailsResponseDto(
                 work.getId(),
@@ -158,7 +106,7 @@ public class WorkApplicationService {
                 work.getTotalViews(),
                 work.getTotalLikes(),
                 work.getTotalFavorites(),
-                authorDto,
+                WorkChapterMapper.toAuthorSummaryDto(work.getAuthor()),
                 chaptersDto,
                 volumesDto
         );
@@ -187,21 +135,25 @@ public class WorkApplicationService {
 
     @Transactional
     public void deleteWork(UUID creatorId, UUID workId) {
-        WorkEntity work = workRepository.findById(workId)
-                .orElseThrow(() -> new ResourceNotFoundException("Obra nao encontrada"));
-        if (work.getAuthor() == null || !creatorId.equals(work.getAuthor().getId())) {
-            throw new AccessDeniedException("Apenas o autor da obra pode remove-la.");
-        }
+        WorkEntity work = workAccessGuard.requireOwnedWork(
+                creatorId, workId, "Apenas o autor da obra pode remove-la.");
         workRepository.delete(work);
         eventPublisher.publishEvent(new WorkFeedRemovalEvent(workId));
     }
 
     @Transactional
     public WorkDetailsResponseDto updateWork(UUID creatorId, UUID workId, UpdateWorkRequestDto dto) {
-        WorkEntity work = workRepository.findById(workId)
-                .orElseThrow(() -> new ResourceNotFoundException("Obra não encontrada"));
-        if (work.getAuthor() == null || !creatorId.equals(work.getAuthor().getId())) {
-            throw new AccessDeniedException("Apenas o autor da obra pode alterá-la.");
+        WorkEntity work = workAccessGuard.requireOwnedWork(
+                creatorId, workId, "Apenas o autor da obra pode alterá-la.");
+
+        if (dto.format() != null && dto.format() != work.getFormat()) {
+            if (dto.format() == WorkFormat.LIGHT_NOVEL && work.getPublicationType() == WorkPublicationType.ONE_SHOT) {
+                throw new IllegalArgumentException("Light Novels suportam apenas publicação seriada (SERIALIZED).");
+            }
+            if (chapterRepository.countByWorkId(workId) > 0) {
+                throw new IllegalArgumentException("Não é possível alterar o formato da obra após adicionar capítulos.");
+            }
+            work.setFormat(dto.format());
         }
 
         work.setTitle(SanitizationUtils.stripAllHtml(dto.title().trim()));
@@ -212,9 +164,6 @@ public class WorkApplicationService {
                 : null);
         if (dto.genres() != null && !dto.genres().isEmpty()) {
             work.setGenres(new ArrayList<>(dto.genres()));
-        }
-        if (dto.format() != null) {
-            work.setFormat(dto.format());
         }
         if (dto.status() != null && !dto.status().isBlank()) {
             work.setStatus(parseAuthorEditableStatus(dto.status()));
@@ -227,10 +176,14 @@ public class WorkApplicationService {
 
     @Transactional
     public WorkDetailsResponseDto updatePublicationType(UUID creatorId, UUID workId, WorkPublicationType newType) {
-        WorkEntity work = workRepository.findById(workId)
-                .orElseThrow(() -> new ResourceNotFoundException("Obra não encontrada: " + workId));
-        if (work.getAuthor() == null || !creatorId.equals(work.getAuthor().getId())) {
-            throw new AccessDeniedException("Apenas o autor da obra pode alterar o tipo de publicação.");
+        WorkEntity work = workAccessGuard.requireOwnedWork(
+                creatorId, workId, "Apenas o autor da obra pode alterar o tipo de publicação.");
+
+        if (newType == null) {
+            throw new IllegalArgumentException("O tipo de publicação é obrigatório.");
+        }
+        if (newType == WorkPublicationType.ONE_SHOT && work.getFormat() == WorkFormat.LIGHT_NOVEL) {
+            throw new IllegalArgumentException("Light Novels suportam apenas publicação seriada (SERIALIZED).");
         }
 
         // Regra de negócio: somente permitido enquanto não há capítulos PUBLISHED
@@ -247,20 +200,39 @@ public class WorkApplicationService {
             return toDetailsDto(work);
         }
 
-        work.setPublicationType(newType);
-
-        // Transição SERIALIZED → ONE_SHOT: remover Volume 1 vazio criado na obra
+        // Transição SERIALIZED -> ONE_SHOT: validar capítulo PRIVATE único e remover volumes vazios
         if (newType == WorkPublicationType.ONE_SHOT && oldType == WorkPublicationType.SERIALIZED) {
+            if (chapterRepository.countByWorkId(workId) > 1) {
+                throw new IllegalStateException(
+                        "Obras One-Shot aceitam no máximo um capítulo. Remova os extras antes de converter.");
+            }
+            List<ChapterEntity> existingChapters = chapterRepository.findAllByWorkIdOrderByChapterNumberDesc(workId);
+            if (existingChapters.size() > 1) {
+                throw new IllegalStateException(
+                        "Obras One-Shot aceitam no máximo um capítulo. Remova os extras antes de converter.");
+            }
+            if (existingChapters.size() == 1) {
+                ChapterEntity singleChapter = existingChapters.get(0);
+                if (singleChapter.getChapterNumber() == 0) {
+                    throw new IllegalStateException(
+                            "Prólogo (capítulo 0) precisa ser removido ou renumerado antes de converter para One-Shot.");
+                }
+                singleChapter.setVolume(null);
+                singleChapter.setChapterType(ChapterType.ONESHOT_CHAPTER);
+                chapterRepository.save(singleChapter);
+            }
+
             List<VolumeEntity> volumes = volumeRepository.findAllByWorkIdOrderByVolumeNumberAsc(workId);
             boolean allEmpty = volumes.stream().allMatch(v ->
                     chapterRepository.countByVolumeId(v.getId()) == 0);
-            if (allEmpty) {
+            if (allEmpty && !volumes.isEmpty()) {
                 volumeRepository.deleteAll(volumes);
             }
-            // Se tiver capítulo PRIVATE sem volume atribuído, não bloqueia (capítulo beta)
         }
 
-        // Transição ONE_SHOT → SERIALIZED: criar Volume 1 se não existir nenhum
+        work.setPublicationType(newType);
+
+        // Transição ONE_SHOT -> SERIALIZED: criar Volume 1 se não existir nenhum
         if (newType == WorkPublicationType.SERIALIZED && oldType == WorkPublicationType.ONE_SHOT) {
             boolean hasVolumes = !volumeRepository.findAllByWorkIdOrderByVolumeNumberAsc(workId).isEmpty();
             if (!hasVolumes) {
@@ -274,6 +246,7 @@ public class WorkApplicationService {
         }
 
         WorkEntity saved = workRepository.save(work);
+        publishFeedSync(saved.getId(), "alteracao de tipo de publicacao");
         return toDetailsDto(saved);
     }
 
@@ -281,6 +254,13 @@ public class WorkApplicationService {
     public WorkDetailsResponseDto createWork(UUID creatorId, CreateWorkRequestDto dto) {
         if (!dto.originalAuthorDeclaration()) {
             throw new IllegalArgumentException("É obrigatório declarar a autoria original da obra.");
+        }
+
+        WorkPublicationType publicationType = dto.publicationType() != null
+                ? dto.publicationType()
+                : WorkPublicationType.SERIALIZED;
+        if (dto.format() == WorkFormat.LIGHT_NOVEL && publicationType == WorkPublicationType.ONE_SHOT) {
+            throw new IllegalArgumentException("Light Novels suportam apenas publicação seriada (SERIALIZED).");
         }
 
         CreatorEntity author = creatorRepository.findById(creatorId)
@@ -302,10 +282,6 @@ public class WorkApplicationService {
         String safeTitle = SanitizationUtils.stripAllHtml(dto.title().trim());
         String safeSynopsis = SanitizationUtils.sanitizeText(dto.synopsis().trim());
         String safeOriginalTitle = dto.originalTitle() != null ? SanitizationUtils.stripAllHtml(dto.originalTitle().trim()) : null;
-
-        WorkPublicationType publicationType = dto.publicationType() != null
-                ? dto.publicationType()
-                : WorkPublicationType.SERIALIZED;
 
         WorkEntity work = new WorkEntity();
         work.setAuthor(author);
@@ -333,20 +309,8 @@ public class WorkApplicationService {
             initialVolume.setStatus(VolumeStatus.IN_PROGRESS);
             VolumeEntity savedVolume = volumeRepository.save(initialVolume);
             VolumeEntity effectiveVolume = savedVolume != null ? savedVolume : initialVolume;
-            boolean isManga = saved.getFormat() == WorkFormat.MANGA;
-            initialVolumes = List.of(new VolumeSummaryDto(
-                    effectiveVolume.getId(),
-                    effectiveVolume.getVolumeNumber(),
-                    effectiveVolume.getTitle(),
-                    effectiveVolume.getCoverUrl(),
-                    effectiveVolume.getStatus(),
-                    0,
-                    VolumeQuotaPolicy.MAX_ILLUSTRATIONS_PER_VOLUME,
-                    List.of(),
-                    0,
-                    isManga ? VolumeQuotaPolicy.MIN_MANGA_PAGES_TO_COMPLETE : 0,
-                    isManga ? VolumeQuotaPolicy.MAX_MANGA_PAGES_PER_VOLUME : 0
-            ));
+            initialVolumes = List.of(WorkChapterMapper.toVolumeSummaryDto(
+                    effectiveVolume, List.of(), true, true, LocalDateTime.now()));
         }
 
         publishFeedSync(saved.getId(), "cadastro");
@@ -358,18 +322,6 @@ public class WorkApplicationService {
     }
 
     private WorkDetailsResponseDto toDetailsDto(WorkEntity work, List<VolumeSummaryDto> volumes) {
-        AuthorSummaryDto authorDto = null;
-        CreatorEntity author = work.getAuthor();
-        if (author != null) {
-            authorDto = new AuthorSummaryDto(
-                    author.getId(),
-                    author.getUser() != null ? author.getUser().getName() : author.getHandle(),
-                    "@" + author.getHandle(),
-                    author.getAvatarUrl(),
-                    author.getMembershipPriceBrl(),
-                    author.isMonetizationUnlocked()
-            );
-        }
         return new WorkDetailsResponseDto(
                 work.getId(),
                 work.getTitle(),
@@ -386,42 +338,9 @@ public class WorkApplicationService {
                 work.getTotalViews(),
                 work.getTotalLikes(),
                 work.getTotalFavorites(),
-                authorDto,
+                WorkChapterMapper.toAuthorSummaryDto(work.getAuthor()),
                 List.of(),
                 volumes
-        );
-    }
-
-    private boolean isChapterVisible(
-            ChapterEntity chapter,
-            boolean privilegedViewer,
-            boolean workIsPublic,
-            LocalDateTime now
-    ) {
-        if (privilegedViewer) {
-            return true;
-        }
-        if (!chapter.isPubliclyVisible()) {
-            return false;
-        }
-        return workIsPublic
-                || (chapter.getPublicReleaseAt() != null && !chapter.getPublicReleaseAt().isAfter(now));
-    }
-
-    private ChapterSummaryDto toChapterSummaryDto(ChapterEntity cap) {
-        return new ChapterSummaryDto(
-                cap.getId(),
-                cap.getChapterNumber(),
-                cap.getTitle(),
-                cap.getCoverUrl(),
-                cap.getPublicReleaseAt(),
-                cap.isEarlyAccessForMembers(),
-                cap.getViews() != null ? cap.getViews() : 0L,
-                cap.getLikes() != null ? cap.getLikes() : 0L,
-                cap.getFormat(),
-                cap.getChapterType(),
-                cap.getVolume() != null ? cap.getVolume().getId() : null,
-                cap.getVisibility() != null ? cap.getVisibility() : ChapterVisibility.PUBLISHED
         );
     }
 
@@ -437,40 +356,6 @@ public class WorkApplicationService {
             throw new IllegalArgumentException("Este estado não pode ser alterado pelo autor.");
         }
         return status;
-    }
-
-    private void assertWorkVisible(WorkEntity work) {
-        // 1. Obras removidas por LGPD são invisíveis para todos
-        if (work != null && work.getStatus() == WorkStatus.ARCHIVED_LGPD) {
-            throw new ResourceNotFoundException("Obra não encontrada.");
-        }
-
-        // 2. Obras em DRAFT só são visíveis ao autor e moderadores
-        if (work != null && work.getStatus() == WorkStatus.DRAFT) {
-            SessionService.UserSession session = SecurityContextUtils.getCurrentSession().orElse(null);
-            boolean isModerator = session != null && session.isModerator();
-            UUID sessionCreatorId = session != null ? session.creatorId() : null;
-            boolean isAuthor = sessionCreatorId != null && work.getAuthor() != null
-                    && sessionCreatorId.equals(work.getAuthor().getId());
-            if (!isAuthor && !isModerator) {
-                throw new ResourceNotFoundException("Obra não encontrada.");
-                // Lança 404 (não 403) para não revelar a existência da obra ao público
-            }
-            return;
-        }
-
-        // 3. Obras suspensas: autor e moderadores veem, o resto recebe 403
-        if (work == null || work.getStatus() == WorkStatus.SUSPENDED) {
-            SessionService.UserSession session = SecurityContextUtils.getCurrentSession().orElse(null);
-            boolean isModerator = session != null && session.isModerator();
-            UUID sessionCreatorId = session != null ? session.creatorId() : null;
-            boolean isAuthor = sessionCreatorId != null && work != null && work.getAuthor() != null
-                    && sessionCreatorId.equals(work.getAuthor().getId());
-            if (!isAuthor && !isModerator) {
-                throw new AccessDeniedException("Esta obra está suspensa cautelarmente e indisponível.");
-            }
-        }
-        // 4. Qualquer outro status (ONGOING, HIATUS, COMPLETED) é público → passa
     }
 
     private void publishFeedSync(UUID workId, String context) {

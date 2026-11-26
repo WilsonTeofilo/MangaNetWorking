@@ -2,6 +2,7 @@ package com.manganetworking.service.work;
 
 import com.manganetworking.config.exception.AccessDeniedException;
 import com.manganetworking.config.exception.ResourceNotFoundException;
+import com.manganetworking.domain.enums.ChapterType;
 import com.manganetworking.domain.enums.ChapterVisibility;
 import com.manganetworking.domain.enums.Genre;
 import com.manganetworking.domain.enums.VolumeStatus;
@@ -64,7 +65,6 @@ class WorkApplicationServiceTest {
     @Mock
     private ApplicationEventPublisher eventPublisher;
 
-    @InjectMocks
     private WorkApplicationService workService;
 
     private CreatorEntity author;
@@ -87,6 +87,10 @@ class WorkApplicationServiceTest {
         work.setTitle("Crônicas de Cyberpunk");
         work.setSlug("cronicas-de-cyberpunk");
         work.setStatus(WorkStatus.ONGOING);
+
+        workService = new WorkApplicationService(
+                workRepository, chapterRepository, creatorRepository, volumeRepository,
+                eventPublisher, new WorkAccessGuard(workRepository));
     }
 
     @Test
@@ -556,6 +560,109 @@ class WorkApplicationServiceTest {
         assertThrows(ResourceNotFoundException.class, () ->
                 workService.updatePublicationType(creatorId, missingWorkId, WorkPublicationType.ONE_SHOT));
         verifyNoInteractions(chapterRepository, volumeRepository);
+    }
+
+    @Test
+    @DisplayName("createWork com LIGHT_NOVEL + ONE_SHOT lança IllegalArgumentException (regra editorial)")
+    void shouldRejectLightNovelOneShotOnCreate() {
+        CreateWorkRequestDto dto = new CreateWorkRequestDto(
+                "Novel Única",
+                null,
+                "Sinopse completa com mais de cem caracteres para satisfazer a validação de cadastro de obra no backend.",
+                "/api/storage/11111111-1111-1111-1111-111111111111.png",
+                null,
+                List.of(Genre.FANTASIA),
+                true,
+                WorkFormat.LIGHT_NOVEL,
+                WorkPublicationType.ONE_SHOT
+        );
+
+        assertThrows(IllegalArgumentException.class, () -> workService.createWork(creatorId, dto));
+        verifyNoInteractions(workRepository, creatorRepository, volumeRepository);
+    }
+
+    @Test
+    @DisplayName("updateWork bloqueia troca de formato quando a obra já possui capítulos")
+    void shouldBlockFormatChangeWhenWorkAlreadyHasChapters() {
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+        when(chapterRepository.countByWorkId(workId)).thenReturn(1L);
+
+        UpdateWorkRequestDto dto = new UpdateWorkRequestDto(
+                "Crônicas de Cyberpunk",
+                "Sinopse completa com mais de cem caracteres para satisfazer a validação de edição de obra no backend.",
+                "/api/storage/11111111-1111-1111-1111-111111111111.png",
+                null,
+                List.of(Genre.ACAO),
+                WorkFormat.LIGHT_NOVEL,
+                null
+        );
+
+        assertThrows(IllegalArgumentException.class, () -> workService.updateWork(creatorId, workId, dto));
+        verify(workRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("updatePublicationType bloqueia ONE_SHOT quando a obra é LIGHT_NOVEL")
+    void shouldRejectOneShotForLightNovelWork() {
+        work.setFormat(WorkFormat.LIGHT_NOVEL);
+        work.setPublicationType(WorkPublicationType.SERIALIZED);
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+
+        assertThrows(IllegalArgumentException.class, () ->
+                workService.updatePublicationType(creatorId, workId, WorkPublicationType.ONE_SHOT));
+        verify(workRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("SERIALIZED -> ONE_SHOT com mais de um capítulo lança IllegalStateException")
+    void shouldRejectOneShotConversionWhenWorkHasMultipleChapters() {
+        work.setFormat(WorkFormat.MANGA);
+        work.setPublicationType(WorkPublicationType.SERIALIZED);
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+        when(chapterRepository.countByWorkIdAndVisibility(workId, ChapterVisibility.PUBLISHED)).thenReturn(0L);
+        when(chapterRepository.countByWorkId(workId)).thenReturn(2L);
+
+        assertThrows(IllegalStateException.class, () ->
+                workService.updatePublicationType(creatorId, workId, WorkPublicationType.ONE_SHOT));
+        verify(workRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("SERIALIZED -> ONE_SHOT com 1 capítulo PRIVATE desvincula volume, vira ONESHOT_CHAPTER e sincroniza o feed")
+    void shouldConvertSinglePrivateChapterToOneShot() {
+        work.setFormat(WorkFormat.MANGA);
+        work.setPublicationType(WorkPublicationType.SERIALIZED);
+
+        VolumeEntity v1 = new VolumeEntity();
+        v1.setId(UUID.randomUUID());
+        v1.setWork(work);
+        v1.setVolumeNumber(1);
+        v1.setTitle("Volume 1");
+        v1.setStatus(VolumeStatus.IN_PROGRESS);
+
+        ChapterEntity privateChapter = chapter(1, null);
+        privateChapter.setVolume(v1);
+        privateChapter.setChapterType(ChapterType.REGULAR);
+        privateChapter.setVisibility(ChapterVisibility.PRIVATE);
+
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+        when(chapterRepository.countByWorkIdAndVisibility(workId, ChapterVisibility.PUBLISHED)).thenReturn(0L);
+        when(chapterRepository.countByWorkId(workId)).thenReturn(1L);
+        when(chapterRepository.findAllByWorkIdOrderByChapterNumberDesc(workId)).thenReturn(List.of(privateChapter));
+        when(chapterRepository.save(any(ChapterEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(volumeRepository.findAllByWorkIdOrderByVolumeNumberAsc(workId)).thenReturn(List.of(v1));
+        when(chapterRepository.countByVolumeId(v1.getId())).thenReturn(0L);
+        when(workRepository.save(any(WorkEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        WorkDetailsResponseDto response = workService.updatePublicationType(
+                creatorId, workId, WorkPublicationType.ONE_SHOT);
+
+        assertEquals(WorkPublicationType.ONE_SHOT, response.publicationType());
+        assertNull(privateChapter.getVolume());
+        assertEquals(ChapterType.ONESHOT_CHAPTER, privateChapter.getChapterType());
+        verify(chapterRepository).save(privateChapter);
+        verify(volumeRepository).deleteAll(List.of(v1));
+        verify(eventPublisher).publishEvent(new WorkFeedSyncEvent(workId, "alteracao de tipo de publicacao"));
     }
 
     private ChapterEntity chapter(int number, LocalDateTime releaseAt) {

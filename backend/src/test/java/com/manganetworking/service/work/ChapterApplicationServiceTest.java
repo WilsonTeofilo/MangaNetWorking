@@ -23,6 +23,7 @@ import com.manganetworking.repository.jpa.VolumeRepository;
 import com.manganetworking.repository.jpa.WorkRepository;
 import com.manganetworking.service.feed.event.WorkFeedSyncEvent;
 import com.manganetworking.service.notification.NotificationService;
+import com.manganetworking.service.work.dto.ChapterReadResponseDto;
 import com.manganetworking.service.work.dto.ChapterSummaryDto;
 import com.manganetworking.service.work.dto.CreateChapterRequestDto;
 import com.manganetworking.service.work.dto.UpdateChapterRequestDto;
@@ -31,7 +32,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -79,7 +79,6 @@ class ChapterApplicationServiceTest {
     @Spy
     private ObjectMapper objectMapper = new ObjectMapper();
 
-    @InjectMocks
     private ChapterApplicationService chapterService;
 
     private CreatorEntity author;
@@ -102,6 +101,53 @@ class ChapterApplicationServiceTest {
         work.setTitle("Crônicas de Cyberpunk");
         work.setSlug("cronicas-de-cyberpunk");
         work.setFormat(WorkFormat.MANGA);
+
+        chapterService = new ChapterApplicationService(
+                workRepository,
+                chapterRepository,
+                membershipRepository,
+                chapterLikeRepository,
+                volumeRepository,
+                eventPublisher,
+                properties,
+                notificationService,
+                new WorkAccessGuard(workRepository),
+                new ChapterContentSupport(chapterFileRepository, objectMapper)
+        );
+    }
+
+    @Test
+    @DisplayName("Leitor anônimo recebe 404 em capítulo PUBLISHED de obra DRAFT (anti-vazamento)")
+    void shouldHidePublishedChapterOfDraftWorkFromAnonymousReader() {
+        work.setStatus(WorkStatus.DRAFT);
+        when(workRepository.findBySlug(work.getSlug())).thenReturn(Optional.of(work));
+
+        assertThrows(ResourceNotFoundException.class,
+                () -> chapterService.readChapter(work.getSlug(), 1, null));
+
+        verifyNoInteractions(chapterRepository);
+    }
+
+    @Test
+    @DisplayName("Autor da obra DRAFT continua lendo o próprio capítulo")
+    void shouldAllowAuthorToReadChapterOfDraftWork() {
+        UserEntity user = new UserEntity();
+        user.setId(creatorId);
+        author.setUser(user);
+        work.setStatus(WorkStatus.DRAFT);
+
+        ChapterEntity published = chapter(1, LocalDateTime.now().minusDays(1));
+        published.setVisibility(ChapterVisibility.PUBLISHED);
+
+        when(workRepository.findBySlug(work.getSlug())).thenReturn(Optional.of(work));
+        when(chapterRepository.findByWorkIdAndChapterNumber(workId, 1)).thenReturn(Optional.of(published));
+        when(chapterLikeRepository.existsByUser_IdAndChapter_Id(creatorId, published.getId())).thenReturn(false);
+
+        ChapterReadResponseDto response = chapterService.readChapter(work.getSlug(), 1, creatorId);
+
+        assertNotNull(response);
+        assertEquals(1, response.chapterNumber());
+        assertEquals(published.getId(), response.chapterId());
     }
 
     private ChapterEntity chapter(int number, LocalDateTime releaseAt) {

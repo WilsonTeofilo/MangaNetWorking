@@ -12,11 +12,11 @@ import com.manganetworking.repository.jpa.WorkRepository;
 import com.manganetworking.service.storybible.dto.CreateStoryBibleNoteRequestDto;
 import com.manganetworking.service.storybible.dto.StoryBibleNoteDto;
 import com.manganetworking.service.storybible.dto.UpdateStoryBibleNoteRequestDto;
+import com.manganetworking.service.work.WorkAccessGuard;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -38,7 +38,6 @@ class StoryBibleApplicationServiceTest {
     @Mock
     private WorkRepository workRepository;
 
-    @InjectMocks
     private StoryBibleApplicationService storyBibleService;
 
     private UUID creatorId;
@@ -60,6 +59,9 @@ class StoryBibleApplicationServiceTest {
         work.setId(workId);
         work.setAuthor(author);
         work.setTitle("Crônicas do Éter");
+
+        storyBibleService = new StoryBibleApplicationService(
+                storyBibleNoteRepository, new WorkAccessGuard(workRepository));
     }
 
     @Test

@@ -24,7 +24,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -50,7 +49,6 @@ class VolumeApplicationServiceTest {
     @Mock
     private ChapterRepository chapterRepository;
 
-    @InjectMocks
     private VolumeApplicationService volumeService;
 
     private UUID creatorId;
@@ -94,6 +92,9 @@ class VolumeApplicationServiceTest {
         volume2.setVolumeNumber(2);
         volume2.setTitle("Volume 2");
         volume2.setStatus(VolumeStatus.IN_PROGRESS);
+
+        volumeService = new VolumeApplicationService(
+                workRepository, volumeRepository, chapterRepository, new WorkAccessGuard(workRepository));
     }
 
     @Test
