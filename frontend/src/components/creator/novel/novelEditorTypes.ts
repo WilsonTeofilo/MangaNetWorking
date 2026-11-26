@@ -1,4 +1,5 @@
 import { ChapterBlocksDto, ChapterType, ProseBlock } from '../../../utils/proseEditorialPolicy';
+import type { ChapterVisibility } from '../../../types';
 
 export const STEPS = [
   { id: 1, label: 'Detalhes' },
@@ -54,6 +55,7 @@ export interface ChapterDraft {
   authorNoteTop?: string | null;
   authorNoteBottom?: string | null;
   volumeId?: string | null;
+  visibility?: ChapterVisibility | null;
 }
 
 let blockSeq = 0;

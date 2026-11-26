@@ -57,7 +57,7 @@ export function LightNovelChapterWizard({
     !editor.titleError &&
     !editor.typeError &&
     editor.structureErrors.length === 0 &&
-    editor.editorial.valid &&
+    (editor.visibility === 'PRIVATE' || editor.editorial.valid) &&
     !editor.uploading;
 
   return (
@@ -178,6 +178,8 @@ export function LightNovelChapterWizard({
             isEditing={isEditing}
             isScheduled={editor.isScheduled}
             scheduledDate={editor.scheduledDate}
+            visibility={editor.visibility}
+            onChangeVisibility={editor.setVisibility}
             onPublish={editor.handlePublish}
             canPublish={canPublish}
           />

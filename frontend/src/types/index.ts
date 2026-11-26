@@ -21,6 +21,8 @@ export type ChapterType =
 
 export type VolumeStatus = 'IN_PROGRESS' | 'COMPLETED';
 
+export type ChapterVisibility = 'PRIVATE' | 'PUBLISHED';
+
 export interface Chapter {
   id: string;
   workId: string;
@@ -32,6 +34,7 @@ export interface Chapter {
   publicReleaseAt: string; // ISO when free users unlock it
   /** Verdadeiro enquanto o capitulo esta PROGRAMADO: so membros leem antes da data. */
   isEarlyAccess?: boolean;
+  visibility?: ChapterVisibility;
   views: number;
   likes: number;
   /** Curtida do capítulo pelo leitor autenticado. */

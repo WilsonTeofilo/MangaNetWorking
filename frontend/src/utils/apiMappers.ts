@@ -189,6 +189,7 @@ export function mapChapterSummary(dto: ChapterSummaryDto, workId: string): Chapt
     createdAt: dto.publicReleaseAt ?? '',
     publicReleaseAt: dto.publicReleaseAt ?? '',
     isEarlyAccess: dto.isEarlyAccess ?? false,
+    visibility: dto.visibility,
     views: dto.views ?? 0,
     likes: dto.likes ?? 0,
     commentsCount: 0,

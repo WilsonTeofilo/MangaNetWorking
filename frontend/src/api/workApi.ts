@@ -1,5 +1,5 @@
 import { request } from './client';
-import { ChapterType, VolumeStatus } from '../types';
+import { ChapterType, ChapterVisibility, VolumeStatus } from '../types';
 
 export interface CreateWorkPayload {
   title: string;
@@ -25,6 +25,21 @@ export interface CreateChapterPayload {
   authorNoteTop?: string;
   authorNoteBottom?: string;
   volumeId?: string;
+  visibility?: ChapterVisibility;
+}
+
+export interface UpdateChapterPayload {
+  title: string;
+  coverUrl?: string;
+  pages?: string[];
+  content?: string;
+  blocksJson?: string;
+  format?: 'IMAGE_PAGES' | 'PROSE';
+  chapterType?: ChapterType;
+  publicReleaseAt?: string;
+  authorNoteTop?: string;
+  authorNoteBottom?: string;
+  visibility?: ChapterVisibility;
 }
 
 /** Resumo de uma obra na lista "Minhas obras" (espelha `CreatorWorkSummaryResponseDto`). */
@@ -84,6 +99,7 @@ export interface ChapterSummaryDto {
   coverUrl?: string | null;
   publicReleaseAt?: string | null;
   isEarlyAccess: boolean;
+  visibility?: ChapterVisibility;
   views: number;
   likes: number;
   format?: 'IMAGE_PAGES' | 'PROSE';
@@ -146,6 +162,7 @@ export interface ChapterReadDto {
   chapterType?: ChapterType | null;
   authorNoteTop?: string | null;
   authorNoteBottom?: string | null;
+  visibility?: ChapterVisibility;
   likes: number;
   likedByMe?: boolean;
   authorHandle: string;
@@ -362,22 +379,22 @@ export const workApi = {
    * Edição de um capítulo pelo autor: páginas (nova ordem), capa, título, texto e
    * data de lançamento.
    */
-  updateChapter(workId: string, chapterNumber: number, payload: {
-    title: string;
-    coverUrl?: string;
-    pages?: string[];
-    content?: string;
-    blocksJson?: string;
-    format?: 'IMAGE_PAGES' | 'PROSE';
-    chapterType?: ChapterType;
-    publicReleaseAt?: string;
-    authorNoteTop?: string;
-    authorNoteBottom?: string;
-  }) {
+  updateChapter(workId: string, chapterNumber: number, payload: UpdateChapterPayload) {
     return request(`/works/${encodeURIComponent(workId)}/chapters/${chapterNumber}`, {
       method: 'PUT',
       body: JSON.stringify(payload),
     });
+  },
+
+  /** Alterna a visibilidade do capítulo entre PRIVATE (Beta Reader) e PUBLISHED (Público). */
+  updateChapterVisibility(workId: string, chapterNumber: number, visibility: ChapterVisibility) {
+    return request<ChapterSummaryDto>(
+      `/works/${encodeURIComponent(workId)}/chapters/${chapterNumber}/visibility`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ visibility }),
+      }
+    );
   },
 
   /** Lista os volumes da obra com contagem de ilustrações e capítulos. */

@@ -21,6 +21,7 @@ import { storageApi } from '../../../api/storageApi';
 import { VolumeSummaryDto, workApi } from '../../../api/workApi';
 import { toBackendLocalDateTime } from '../../../utils/datetime';
 import { useAuth } from '../../../context/AuthContext';
+import type { ChapterVisibility } from '../../../types';
 
 const RECOVERABLE_DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -133,6 +134,9 @@ export function useLightNovelEditor({
   const [selectedVolumeId, setSelectedVolumeId] = useState<string>(
     () => draft?.volumeId ?? pickDefaultVolumeId(volumes)
   );
+  const [visibility, setVisibility] = useState<ChapterVisibility>(
+    () => draft?.visibility ?? 'PUBLISHED'
+  );
   const [releaseDate, setReleaseDate] = useState(
     draft?.releaseDate
       ? draft.releaseDate.slice(0, 16)
@@ -156,6 +160,7 @@ export function useLightNovelEditor({
     authorNoteTop: string;
     authorNoteBottom: string;
     volumeId: string;
+    visibility: ChapterVisibility;
     savedAt: string;
   } | null>(null);
 
@@ -319,15 +324,19 @@ export function useLightNovelEditor({
       : null;
 
   const titleValid = !titleError && !typeError;
-  const contentReady =
-    blocks.length > 0 && editorial.valid && !volumeQuotaExceeded && structureErrors.length === 0;
+  const hasAnyContent = totalChars > 0 || illustrationCount > 0;
+  const canProceedToPublish =
+    blocks.length > 0 &&
+    !volumeQuotaExceeded &&
+    structureErrors.length === 0 &&
+    (visibility === 'PRIVATE' || editorial.valid || hasAnyContent);
 
   const maxStep = useMemo(() => {
     if (isEditing) return 4;
     if (!titleValid) return 1;
-    if (!contentReady) return 2;
+    if (!canProceedToPublish) return 2;
     return 4;
-  }, [isEditing, titleValid, contentReady]);
+  }, [isEditing, titleValid, canProceedToPublish]);
 
   const goToStep = useCallback(
     (target: number) => {
@@ -350,6 +359,7 @@ export function useLightNovelEditor({
           authorNoteTop,
           authorNoteBottom,
           volumeId: selectedVolumeId,
+          visibility,
           releaseDate,
           coverUrl,
           savedAt: new Date().toISOString(),
@@ -370,6 +380,7 @@ export function useLightNovelEditor({
     authorNoteTop,
     authorNoteBottom,
     selectedVolumeId,
+    visibility,
     releaseDate,
     coverUrl,
     draftKey,
@@ -404,6 +415,7 @@ export function useLightNovelEditor({
             authorNoteBottom:
               typeof parsed.authorNoteBottom === 'string' ? parsed.authorNoteBottom : '',
             volumeId: typeof parsed.volumeId === 'string' ? parsed.volumeId : '',
+            visibility: parsed.visibility === 'PRIVATE' ? 'PRIVATE' : 'PUBLISHED',
             savedAt: parsed.savedAt,
           });
         }
@@ -421,6 +433,7 @@ export function useLightNovelEditor({
     if (recoverable.authorNoteTop) setAuthorNoteTop(recoverable.authorNoteTop);
     if (recoverable.authorNoteBottom) setAuthorNoteBottom(recoverable.authorNoteBottom);
     if (recoverable.volumeId) setSelectedVolumeId(recoverable.volumeId);
+    setVisibility(recoverable.visibility);
     setDirty(true);
     setRecoverable(null);
   }, [recoverable]);
@@ -552,7 +565,7 @@ export function useLightNovelEditor({
       setStep(2);
       return;
     }
-    if (!editorial.valid) {
+    if (visibility !== 'PRIVATE' && !editorial.valid) {
       setError(editorial.errors[0] ?? 'O capítulo não cumpre a política editorial.');
       setStep(2);
       return;
@@ -582,11 +595,16 @@ export function useLightNovelEditor({
           chapterType,
           authorNoteTop: trimmedNoteTop,
           authorNoteBottom: trimmedNoteBottom,
+          visibility,
         });
         if (draft?.id && selectedVolumeId && selectedVolumeId !== (draft.volumeId ?? '')) {
           await workApi.moveChapterToVolume(workId, draft.id, selectedVolumeId);
         }
-        setSuccess('Capítulo atualizado com sucesso!');
+        setSuccess(
+          visibility === 'PRIVATE'
+            ? 'Capítulo salvo como privado (Beta Reader)!'
+            : 'Capítulo atualizado com sucesso!'
+        );
       } else {
         const assignedNumber = chapterType === 'PROLOGUE' ? 0 : resolvedNextChapterNumber;
         await workApi.createChapter(workId, {
@@ -597,14 +615,19 @@ export function useLightNovelEditor({
           format: 'PROSE',
           publicReleaseAt: effectiveReleaseAt,
           chapterType,
+          visibility,
           ...(trimmedNoteTop ? { authorNoteTop: trimmedNoteTop } : {}),
           ...(trimmedNoteBottom ? { authorNoteBottom: trimmedNoteBottom } : {}),
           ...(selectedVolumeId ? { volumeId: selectedVolumeId } : {}),
         });
         setSuccess(
-          chapterType === 'PROLOGUE'
-            ? 'Prólogo publicado com sucesso!'
-            : `Capítulo ${assignedNumber} publicado com sucesso!`
+          visibility === 'PRIVATE'
+            ? chapterType === 'PROLOGUE'
+              ? 'Prólogo salvo como privado (Beta Reader)!'
+              : `Capítulo ${assignedNumber} salvo como privado (Beta Reader)!`
+            : chapterType === 'PROLOGUE'
+              ? 'Prólogo publicado com sucesso!'
+              : `Capítulo ${assignedNumber} publicado com sucesso!`
         );
       }
 
@@ -637,12 +660,18 @@ export function useLightNovelEditor({
     authorNoteTop,
     authorNoteBottom,
     selectedVolumeId,
+    visibility,
     draft?.id,
     draft?.volumeId,
     resolvedNextChapterNumber,
     draftKey,
     onSaved,
   ]);
+
+  const updateVisibility = useCallback((next: ChapterVisibility) => {
+    setVisibility(next);
+    setDirty(true);
+  }, []);
 
   const selectCoverFile = useCallback((file: File) => {
     setCoverFile(file);
@@ -679,6 +708,8 @@ export function useLightNovelEditor({
     setAuthorNoteBottom,
     selectedVolumeId,
     setSelectedVolumeId,
+    visibility,
+    setVisibility: updateVisibility,
     selectedVolume,
     projectedVolumeIllustrations,
     volumeMaxIllustrations,

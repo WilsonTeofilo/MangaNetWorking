@@ -154,6 +154,9 @@ export function MangaChapterWizard(props: UseMangaChapterEditorProps) {
         <MangaPublishStep
           workTitle={props.workTitle}
           releaseDate={editor.releaseDate}
+          isEditing={editor.isEditing}
+          visibility={editor.visibility}
+          onChangeVisibility={editor.setVisibility}
           busy={editor.busy}
           publish={editor.publish}
         />
