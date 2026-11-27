@@ -122,10 +122,6 @@ vi.mock('../../../../pages/CreatorAnalyticsPage', () => ({
   CreatorAnalyticsPage: () => <div data-testid="creator-analytics-page">Analytics Page</div>,
 }));
 
-vi.mock('../../../../pages/CreatorMonetizationPage', () => ({
-  CreatorMonetizationPage: () => <div data-testid="creator-monetization-page">Monetization Page</div>,
-}));
-
 vi.mock('../../../../pages/CreatorDashboardPage', () => ({
   CreatorDashboardPage: () => <div data-testid="creator-dashboard-page">Dashboard Page</div>,
 }));
@@ -216,10 +212,6 @@ describe('TASK-116 — Hub Unificado do Workspace do Autor & Sincronização via
     it('creator-analytics renderiza CreatorWorkspacePage com seção analytics', () => {
       expect(() => renderRouter('creator-analytics')).not.toThrow();
     });
-
-    it('creator-monetization renderiza CreatorWorkspacePage com seção monetization', () => {
-      expect(() => renderRouter('creator-monetization')).not.toThrow();
-    });
   });
 
   describe('2. CREATOR_MENU possui os itens essenciais do criador', () => {
@@ -262,8 +254,8 @@ describe('TASK-116 — Hub Unificado do Workspace do Autor & Sincronização via
       });
     });
 
-    it('oculta Monetização & Ganhos enquanto creatorMonetization === false', () => {
-      expect(CREATOR_MENU.find((i) => i.tab === 'creator-monetization')).toBeUndefined();
+    it('não possui item Monetização & Ganhos no CREATOR_MENU', () => {
+      expect(CREATOR_MENU.find((i) => String(i.tab) === 'creator-monetization')).toBeUndefined();
     });
   });
 
@@ -271,9 +263,6 @@ describe('TASK-116 — Hub Unificado do Workspace do Autor & Sincronização via
     it('não renderiza o botão redundante NOVA OBRA / CAPÍTULO', () => {
       const html = renderToString(
         <CreatorOverviewTab
-          walletBalanceBrl={0}
-          totalDonationsBrl={0}
-          monthlyMembersCount={0}
           onNavigateTab={noop as never}
           onOpenDeclarationModal={noop}
         />,
@@ -327,10 +316,10 @@ describe('TASK-116 — Hub Unificado do Workspace do Autor & Sincronização via
       expect(html).toContain('data-testid="creator-chapters-page"');
     });
 
-    it('?aba=monetizacao exibe aviso de modo Premiação Semestral quando creatorMonetization === false', () => {
+    it('?aba=monetizacao faz fallthrough seguro para overview sem renderizar monetização legada', () => {
       setLocationSearch('?aba=monetizacao');
       const html = renderToString(<CreatorWorkspacePage />);
-      expect(html).toContain('MODO PREMIAÇÃO SEMESTRAL');
+      expect(html).toContain('PAINEL DO AUTOR');
       expect(html).not.toContain('data-testid="creator-monetization-page"');
     });
 

@@ -127,15 +127,7 @@ public class CreatorController {
     public ResponseEntity<Map<String, Object>> updateMembershipPrice(
             @Valid @RequestBody UpdateMembershipPriceRequestDto dto
     ) {
-        if (!creatorMonetizationEnabled) {
-            return ResponseEntity.status(HttpStatus.GONE).build();
-        }
-        UUID creatorId = com.manganetworking.config.security.SecurityContextUtils.requireCurrentCreatorId();
-        BigDecimal updatedPrice = creatorService.updateMembershipPrice(creatorId, dto.priceBrl());
-        return ResponseEntity.ok(Map.of(
-                "message", "Preço de membros atualizado",
-                "membershipPriceBrl", updatedPrice
-        ));
+        return ResponseEntity.status(HttpStatus.GONE).build();
     }
 
     @PostMapping("/workspace/missions/{missionId}/claim")

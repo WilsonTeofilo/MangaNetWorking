@@ -35,7 +35,8 @@ export function ReaderPage({
   onRequireAuth,
 }: ReaderPageProps) {
   const { user, toggleFavorite } = useAuth();
-  const { openDonate, openReport } = useModals();
+  const { openReport } = useModals();
+  const noopDonate = () => {};
 
   const state = useReaderState({
     work,
@@ -125,7 +126,7 @@ export function ReaderPage({
           onBack={onBack}
           onUpdateProseSettings={state.updateProseSettings}
           onChangeReadingMode={state.changeReadingMode}
-          onOpenDonate={openDonate}
+          onOpenDonate={noopDonate}
           onOpenReport={openReport}
         />
 
@@ -167,7 +168,7 @@ export function ReaderPage({
             onBack={onBack}
             onReplay={state.replayChapter}
             onToggleLike={state.handleToggleChapterLike}
-            onOpenDonate={openDonate}
+            onOpenDonate={noopDonate}
           />
         ) : (
           <MangaReaderView
@@ -200,7 +201,7 @@ export function ReaderPage({
             onBack={onBack}
             onReplay={state.replayChapter}
             onToggleLike={state.handleToggleChapterLike}
-            onOpenDonate={openDonate}
+            onOpenDonate={noopDonate}
           />
         )}
 
@@ -228,14 +229,16 @@ export function ReaderPage({
       />
 
       {/* 4. Anúncio em Overlay (desligado por FEATURE_FLAGS.adsEnabled até ativação real) */}
-      <AdOverlay
-        open={FEATURE_FLAGS.adsEnabled && state.adSlot !== null}
-        slot={state.adSlot ?? 'start'}
-        seconds={AD_SECONDS}
-        workTitle={work.title}
-        creatorName={work.authorName}
-        onComplete={() => state.setAdSlot(null)}
-      />
+      {FEATURE_FLAGS.adsEnabled && (
+        <AdOverlay
+          open={state.adSlot !== null}
+          slot={state.adSlot ?? 'start'}
+          seconds={AD_SECONDS}
+          workTitle={work.title}
+          creatorName={work.authorName}
+          onComplete={() => state.setAdSlot(null)}
+        />
+      )}
     </div>
   );
 }

@@ -4,8 +4,6 @@ import { workApi, AuthorSummaryDto } from '../../api/workApi';
 import { userApi, ReadingProgressDto } from '../../api/authApi';
 import { mapChapterSummary, mapVolumeSummary } from '../../utils/apiMappers';
 import { useAuth } from '../../context/AuthContext';
-import { useModals } from '../../context/ModalContext';
-import { isChapterEarlyAccess } from '../../utils/discoveryAlgorithm';
 import { offlineStorage } from '../../services/offlineStorage';
 
 export interface UseWorkDetailDataProps {
@@ -19,8 +17,7 @@ export function useWorkDetailData({
   onOpenChapter,
   onRequireAuth,
 }: UseWorkDetailDataProps) {
-  const { user, toggleFavorite, isMemberOf, isAuthenticated } = useAuth();
-  const { openEarlyAccess, openVip } = useModals();
+  const { user, toggleFavorite, isAuthenticated } = useAuth();
 
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [readingProgress, setReadingProgress] = useState<ReadingProgressDto | null>(null);
@@ -42,7 +39,6 @@ export function useWorkDetailData({
   const handleDownloadOffline = async (e: React.MouseEvent, chapter: Chapter) => {
     e.stopPropagation();
     if (!user?.isVip) {
-      openVip();
       return;
     }
     if (offlineChapterIds.has(chapter.id)) {
@@ -208,13 +204,6 @@ export function useWorkDetailData({
   );
 
   const handleOpenWithProgress = (chapter: Chapter, page?: number) => {
-    const isLocked = isChapterEarlyAccess(chapter) && !isMemberOf(work.authorId);
-    if (isLocked) {
-      if (creator) {
-        openEarlyAccess(chapter, creator, work);
-        return;
-      }
-    }
     onOpenChapter(work, chapter, page);
   };
 

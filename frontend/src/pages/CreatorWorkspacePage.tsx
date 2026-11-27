@@ -4,13 +4,11 @@ import { CreatorMissionsPanel } from '../components/creator/CreatorMissionsPanel
 import { CreatorWorksPage } from './CreatorWorksPage';
 import { CreatorChaptersPage } from './CreatorChaptersPage';
 import { CreatorAnalyticsPage } from './CreatorAnalyticsPage';
-import { CreatorMonetizationPage } from './CreatorMonetizationPage';
 import { useCreatorWorkspaceData } from '../components/creator/workspace/useCreatorWorkspaceData';
 import { CreatorKpiHeader, WorkspaceTab } from '../components/creator/workspace/CreatorKpiHeader';
 import { CreatorOverviewTab } from '../components/creator/workspace/CreatorOverviewTab';
 import { CreatorProfileSettingsTab } from '../components/creator/workspace/CreatorProfileSettingsTab';
 import { OriginalWorkDeclarationModal } from '../components/creator/workspace/OriginalWorkDeclarationModal';
-import { FEATURE_FLAGS } from '../config/featureFlags';
 
 export type CreatorWorkspaceSection =
   | 'dashboard'
@@ -19,8 +17,7 @@ export type CreatorWorkspaceSection =
   | 'settings'
   | 'overview'
   | 'chapters'
-  | 'analytics'
-  | 'monetization';
+  | 'analytics';
 
 export interface CreatorWorkspacePageProps {
   section?: CreatorWorkspaceSection;
@@ -43,17 +40,14 @@ function getAbaParam(): string | null {
 }
 
 function resolveWorkspaceState(section?: CreatorWorkspaceSection): {
-  dedicated: 'analytics' | 'monetization' | null;
+  dedicated: 'analytics' | null;
   tab: WorkspaceTab;
 } {
   const aba = getAbaParam();
 
-  // 1. Seções analíticas/monetização dedicadas por query param ?aba= ou pela prop section
+  // 1. Seção analítica dedicada por query param ?aba= ou pela prop section
   if (aba === 'analytics' || (!aba && section === 'analytics')) {
     return { dedicated: 'analytics', tab: 'overview' };
-  }
-  if (aba === 'monetizacao' || aba === 'monetization' || (!aba && section === 'monetization')) {
-    return { dedicated: 'monetization', tab: 'overview' };
   }
 
   // 2. Abas operacionais do workspace via ?aba=
@@ -177,26 +171,8 @@ export function CreatorWorkspacePage({
   const { workspace } = data;
   const currentResolved = resolveWorkspaceState(section);
 
-  // Seções dedicadas sem a UI de WorkspaceTab interna
+  // Seção dedicada sem a UI de WorkspaceTab interna
   if (currentResolved.dedicated === 'analytics') return <CreatorAnalyticsPage />;
-  if (currentResolved.dedicated === 'monetization') {
-    if (!FEATURE_FLAGS.creatorMonetization) {
-      return (
-        <div className="mn-container py-12">
-          <div className="bg-[var(--mn-ink-2)] border border-[var(--mn-line)] p-6 space-y-2">
-            <h1 className="font-display text-2xl text-[var(--mn-paper)] uppercase">
-              MODO PREMIAÇÃO SEMESTRAL
-            </h1>
-            <p className="font-body text-sm text-[var(--mn-mute)]">
-              A monetização direta (doações, membros e chave PIX) está temporariamente pausada por segurança.
-              As obras concorrem automaticamente às premiações semestrais da plataforma.
-            </p>
-          </div>
-        </div>
-      );
-    }
-    return <CreatorMonetizationPage />;
-  }
 
   return (
     <div className="mn-container py-8 space-y-8 select-none pb-24">
@@ -216,9 +192,6 @@ export function CreatorWorkspacePage({
 
       {activeTab === 'overview' && (
         <CreatorOverviewTab
-          walletBalanceBrl={Number(workspace.walletBalanceBrl || 0)}
-          totalDonationsBrl={Number(workspace.totalDonationsBrl || 0)}
-          monthlyMembersCount={workspace.monthlyMembersCount || 0}
           onNavigateTab={handleTabChange}
           onManageWorkChapters={(workId) => {
             handleTabChange('chapters');

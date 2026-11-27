@@ -65,7 +65,6 @@ function readNavSnapshot(): NavSnapshot | null {
 export function useAppNavigation() {
   const { refreshSession } = useAuth();
 
-  const [paymentReturnStatus, setPaymentReturnStatus] = useState<string | null>(null);
   const [betaReaderToken, setBetaReaderToken] = useState<string | null>(() =>
     typeof window !== 'undefined' ? extractBetaReaderToken(window.location.pathname) : null
   );
@@ -78,16 +77,6 @@ export function useAppNavigation() {
     setPasswordResetToken(token);
     window.history.replaceState({}, '', '/reset-password');
   }, []);
-
-  useEffect(() => {
-    if (window.location.pathname !== '/vip') return;
-    const status = new URLSearchParams(window.location.search).get('status');
-    if (status === 'approved' || status === 'pending' || status === 'failure') {
-      setPaymentReturnStatus(status);
-      if (status === 'approved') void refreshSession();
-    }
-    window.history.replaceState({}, '', '/');
-  }, [refreshSession]);
 
   const [currentTab, setCurrentTab] = useState<AppTab>(() => {
     if (typeof window !== 'undefined') {
@@ -396,8 +385,6 @@ export function useAppNavigation() {
   };
 
   return {
-    paymentReturnStatus,
-    setPaymentReturnStatus,
     betaReaderToken,
     exitBetaReaderRoute,
     passwordResetRoute,

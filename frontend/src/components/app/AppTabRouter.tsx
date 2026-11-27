@@ -17,7 +17,6 @@ const ModerationBackofficePage = lazy(() => import('../../pages/ModerationBackof
 const CreatorChaptersPage = lazy(() => import('../../pages/CreatorChaptersPage').then((m) => ({ default: m.CreatorChaptersPage })));
 const CreatorWorksPage = lazy(() => import('../../pages/CreatorWorksPage').then((m) => ({ default: m.CreatorWorksPage })));
 const CreatorMissionsPage = lazy(() => import('../../pages/CreatorMissionsPage').then((m) => ({ default: m.CreatorMissionsPage })));
-const CreatorMonetizationPage = lazy(() => import('../../pages/CreatorMonetizationPage').then((m) => ({ default: m.CreatorMonetizationPage })));
 const BecomeWriterPage = lazy(() => import('../../pages/BecomeWriterPage').then((m) => ({ default: m.BecomeWriterPage })));
 const OnboardingPage = lazy(() => import('../../pages/OnboardingPage').then((m) => ({ default: m.OnboardingPage })));
 const PublicProfilePage = lazy(() => import('../../pages/PublicProfilePage').then((m) => ({ default: m.PublicProfilePage })));
@@ -159,9 +158,6 @@ export function AppTabRouter({
 
           case 'creator-analytics':
             return <CreatorAnalyticsPage />;
-
-          case 'creator-monetization':
-            return <CreatorMonetizationPage />;
 
           case 'moderation':
             return <ModerationBackofficePage onBack={() => onSwitchTab('feed')} />;

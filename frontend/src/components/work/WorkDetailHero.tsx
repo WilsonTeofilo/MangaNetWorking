@@ -5,8 +5,6 @@ import { Cover } from '../ui/Cover';
 import { Button } from '../ui/Button';
 import { Sticker } from '../ui/Sticker';
 import { FormatBadge } from '../ui/FormatBadge';
-import { useModals } from '../../context/ModalContext';
-import { FEATURE_FLAGS } from '../../config/featureFlags';
 
 export interface WorkDetailHeroProps {
   work: Work;
@@ -41,7 +39,6 @@ export function WorkDetailHero({
   onChapterClick,
   onOpenPublicProfile,
 }: WorkDetailHeroProps) {
-  const { openDonate } = useModals();
 
   return (
     <section className="border border-[var(--mn-line)] bg-[var(--mn-ink-2)] p-6 sm:p-8 relative overflow-hidden">
@@ -182,16 +179,6 @@ export function WorkDetailHero({
               <span>{isFavorited ? 'NA BIBLIOTECA' : 'FAVORITAR'}</span>
               <span className="tabular-nums opacity-80">{Number(favoritesCount).toLocaleString('pt-BR')}</span>
             </button>
-
-            {FEATURE_FLAGS.creatorMonetization && creator && (
-              <Button
-                variant="secondary"
-                onClick={() => openDonate(creator.id, creator.name, work.title, work.id)}
-                className="!text-sm"
-              >
-                APOIAR AUTOR
-              </Button>
-            )}
 
             {resumeChapter && !chapterFinished && readingProgress?.totalPages ? (
               <p className="w-full font-body text-xs text-[var(--mn-mute)]">

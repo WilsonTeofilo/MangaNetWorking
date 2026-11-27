@@ -321,13 +321,7 @@ public class ChapterApplicationService {
         boolean likedByMe = currentUserId != null
                 && chapterLikeRepository.existsByUser_IdAndChapter_Id(currentUserId, chapter.getId());
 
-        String accessToken = properties != null && properties.getMercadopago() != null
-                ? properties.getMercadopago().getAccessToken()
-                : null;
-        boolean paymentsConfigured = accessToken != null && !accessToken.isBlank();
-        boolean supportEnabled = author != null && author.isMonetizationUnlocked() && paymentsConfigured;
-
-        return buildChapterReadResponseDto(work, chapter, likedByMe, supportEnabled);
+        return buildChapterReadResponseDto(work, chapter, likedByMe, false);
     }
 
     /**

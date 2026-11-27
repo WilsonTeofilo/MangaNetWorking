@@ -2,14 +2,11 @@ import { createContext, useContext, useState, useEffect, ReactNode } from 'react
 import { UserProfile } from '../types';
 import { authApi, SessionUserDto, userApi } from '../api/authApi';
 import { creatorApi } from '../api/creatorApi';
-import { monetizationApi } from '../api/monetizationApi';
 
 interface AuthContextType {
   user: UserProfile;
   isAuthenticated: boolean;
   isMemberOf: (creatorId: string) => boolean;
-  subscribeToCreator: (creatorId: string, idempotencyKey: string) => Promise<{ checkoutUrl: string; amountBrl: number }>;
-  createVipCheckout: () => Promise<{ checkoutUrl: string; priceBrl: number }>;
   /** Transição de leitor para escritor (exige vínculo social no servidor). */
   becomeWriter: (payload: { handle?: string; instagramUrl?: string; youtubeUrl?: string; portfolioUrl?: string; cpf?: string }) => Promise<{ message: string; creatorId: string; creatorHandle: string }>;
   /** Atualiza avatar/visibilidade do perfil e reidrata a sessão. */
@@ -113,12 +110,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser((prev) => ({ ...prev, avatarUrl }));
   };
 
-  const subscribeToCreator = async (creatorId: string, idempotencyKey: string) => {
-    return monetizationApi.createMembershipCheckout({ creatorId, idempotencyKey });
-  };
-
-  const createVipCheckout = async () => monetizationApi.createVipCheckout();
-
 
   /**
    * Transição real de leitor para escritor: o servidor exige pelo menos um vínculo social
@@ -180,8 +171,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         isAuthenticated,
         isMemberOf,
-        subscribeToCreator,
-        createVipCheckout,
         becomeWriter,
         saveProfile,
         toggleFavorite,

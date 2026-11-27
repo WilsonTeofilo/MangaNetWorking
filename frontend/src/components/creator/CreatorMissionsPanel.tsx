@@ -13,10 +13,42 @@ export interface CreatorMissionsPanelProps {
   boostMultiplier: number;
 }
 
+const DEV_PREVIEW_MISSIONS: CreatorMissionDto[] = [
+  {
+    id: 'preview-1',
+    title: '1. CONSISTÊNCIA DE LANÇAMENTO',
+    description: 'Publicar ao menos 1 capítulo novo nesta semana.',
+    currentProgress: 1,
+    targetGoal: 1,
+    completed: true,
+    boostRewardMultiplier: 1.15,
+    boostDurationHours: 48,
+  },
+  {
+    id: 'preview-2',
+    title: '2. DIÁLOGO COM A COMUNIDADE',
+    description: 'Responder 5 comentários de leitores nas suas obras.',
+    currentProgress: 3,
+    targetGoal: 5,
+    completed: false,
+  },
+  {
+    id: 'preview-3',
+    title: '3. RETENÇÃO DO LEITOR',
+    description: 'Alcançar 1.000 leituras completas em capítulos gratuitos.',
+    currentProgress: 0,
+    targetGoal: 1000,
+    completed: false,
+  },
+];
+
 export function CreatorMissionsPanel({
   missions,
   boostMultiplier,
 }: CreatorMissionsPanelProps) {
+  const visibleMissions =
+    missions.length > 0 ? missions : import.meta.env.DEV ? DEV_PREVIEW_MISSIONS : [];
+
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
       {/* Janela de Missões Semanais */}
@@ -28,9 +60,13 @@ export function CreatorMissionsPanel({
             </span>
           </div>
 
-          {missions.length > 0 && (
+          {visibleMissions.length === 0 ? (
+            <p className="font-body text-xs text-[var(--mn-mute)] py-4">
+              Nenhuma missão ativa no momento. Continue publicando para ganhar destaque orgânico no feed!
+            </p>
+          ) : (
             <div className="space-y-3">
-              {missions.map((mission) => (
+              {visibleMissions.map((mission) => (
                 <div
                   key={mission.id}
                   className={`p-3 border-2 space-y-1 ${
@@ -63,53 +99,6 @@ export function CreatorMissionsPanel({
                   ) : null}
                 </div>
               ))}
-            </div>
-          )}
-
-          {/* Fallback de demonstração apenas em DEV quando o servidor não devolve missões. */}
-          {import.meta.env.DEV && missions.length === 0 && (
-            <div className="space-y-3">
-              <div className="p-3 border-2 border-[var(--mn-ink)] bg-[var(--mn-ink)] space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="font-display text-sm text-[var(--mn-paper)] uppercase">
-                    1. CONSISTÊNCIA DE LANÇAMENTO
-                  </span>
-                  <Check size={16} className="text-[var(--mn-yellow)]" />
-                </div>
-                <p className="font-body text-xs text-[var(--mn-mute)]">
-                  Publicar ao menos 1 capítulo novo nesta semana.
-                </p>
-                <span className="font-pixel text-[12px] text-[var(--mn-yellow)] block mt-1">
-                  RECOMPENSA: +15% DESCOBERTA NO FEED POR 48H
-                </span>
-              </div>
-
-              <div className="p-3 border-2 border-[var(--mn-line)] bg-[var(--mn-ink-2)] space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="font-display text-sm text-[var(--mn-paper)] uppercase">
-                    2. DIÁLOGO COM A COMUNIDADE
-                  </span>
-                  <span className="font-pixel text-[12px] text-[var(--mn-mute)]">EM PROGRESSO</span>
-                </div>
-                <p className="font-body text-xs text-[var(--mn-mute)]">
-                  Responder 5 comentários de leitores nas suas obras.
-                </p>
-                <span className="font-pixel text-[12px] text-[var(--mn-mute)] block mt-1">
-                  PROGRESSO: 3/5 COMENTÁRIOS
-                </span>
-              </div>
-
-              <div className="p-3 border-2 border-[var(--mn-line)] bg-[var(--mn-ink-2)] space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="font-display text-sm text-[var(--mn-paper)] uppercase">
-                    3. RETENÇÃO DO LEITOR
-                  </span>
-                  <span className="font-pixel text-[12px] text-[var(--mn-mute)]">BLOQUEADO</span>
-                </div>
-                <p className="font-body text-xs text-[var(--mn-mute)]">
-                  Alcançar 1.000 leituras completas em capítulos gratuitos.
-                </p>
-              </div>
             </div>
           )}
         </div>

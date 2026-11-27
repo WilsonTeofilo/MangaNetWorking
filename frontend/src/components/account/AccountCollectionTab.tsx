@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Crown } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { useModals } from '../../context/ModalContext';
 import { LibraryWorkDto, ReadingProgressDto, userApi } from '../../api/authApi';
 import { Work, Chapter } from '../../types';
 import { Button } from '../ui/Button';
@@ -44,7 +43,6 @@ export function AccountCollectionTab({
   onExploreCatalog,
 }: AccountCollectionTabProps) {
   const { user, isAuthenticated, toggleFavorite, libraryVersion } = useAuth();
-  const { openVip } = useModals();
   const [entries, setEntries] = useState<LibraryWorkDto[]>([]);
   const [progress, setProgress] = useState<ReadingProgressDto[]>([]);
   const [loading, setLoading] = useState(true);
@@ -100,8 +98,8 @@ export function AccountCollectionTab({
 
   return (
     <div className="space-y-8">
-      {/* Seção Compacta de Assinatura VIP */}
-      {user.isVip ? (
+      {/* Selo VIP apenas quando o usuário possuir assinatura ativa */}
+      {user.isVip && (
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-[var(--mn-ink-2)] p-5 sm:p-6 border-l-2 border-[var(--mn-yellow)]">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-[var(--mn-yellow)] text-[var(--mn-ink)] border border-[var(--mn-ink)]">
@@ -117,23 +115,6 @@ export function AccountCollectionTab({
           <span className="font-pixel text-[11px] uppercase bg-[var(--mn-yellow)] text-[var(--mn-ink)] px-3 py-1 font-bold">
             ATIVO
           </span>
-        </div>
-      ) : (
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-[var(--mn-ink-2)] p-5 sm:p-6 border-l-2 border-[var(--mn-yellow)]">
-          <div className="flex items-center gap-3">
-            <div className="p-2 border border-[var(--mn-yellow)] text-[var(--mn-yellow)]">
-              <Crown size={20} />
-            </div>
-            <div>
-              <p className="font-display text-base text-[var(--mn-paper)] uppercase">SEJA VIP NA MANGANETWORKING</p>
-              <p className="font-body text-xs text-[var(--mn-mute)]">
-                Remova todos os anúncios da leitura e ganhe vantagens exclusivas.
-              </p>
-            </div>
-          </div>
-          <Button variant="primary" onClick={openVip} className="!text-xs">
-            ASSINAR VIP
-          </Button>
         </div>
       )}
 

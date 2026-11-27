@@ -141,10 +141,7 @@ function AppContent() {
         </div>
       )}
 
-      <GlobalAppNotices
-        paymentReturnStatus={nav.paymentReturnStatus}
-        onClearPaymentStatus={() => nav.setPaymentReturnStatus(null)}
-      />
+      <GlobalAppNotices />
     </>
   );
 }

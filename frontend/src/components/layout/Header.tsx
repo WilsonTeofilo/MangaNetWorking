@@ -21,8 +21,7 @@ export type AppTab =
   | 'creator-missions'
   | 'creator-analytics'
   | 'creator-works'
-  | 'creator-chapters'
-  | 'creator-monetization';
+  | 'creator-chapters';
 
 interface HeaderProps {
   currentTab: AppTab;

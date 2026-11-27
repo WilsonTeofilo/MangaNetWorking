@@ -12,7 +12,6 @@ import com.manganetworking.repository.jpa.CreatorPixKeyAuditRepository;
 import com.manganetworking.repository.jpa.UserRepository;
 import com.manganetworking.repository.jpa.WorkRepository;
 import com.manganetworking.repository.mongo.CreatorMissionMongoRepository;
-import com.manganetworking.service.monetization.MonetizationService;
 import com.manganetworking.service.mfa.TwoFactorAuthService;
 import com.manganetworking.service.storage.ProfileAvatarUrlPolicy;
 import com.manganetworking.service.creator.dto.*;
@@ -32,7 +31,6 @@ public class CreatorApplicationService {
     private final CreatorPixKeyAuditRepository pixKeyAuditRepository;
     private final WorkRepository workRepository;
     private final CreatorMissionMongoRepository missionRepository;
-    private final MonetizationService monetizationService;
     private final TwoFactorAuthService twoFactorAuthService;
     private final UserRepository userRepository;
     private final CreatorProfileFactory creatorProfileFactory;
@@ -42,7 +40,6 @@ public class CreatorApplicationService {
             CreatorPixKeyAuditRepository pixKeyAuditRepository,
             WorkRepository workRepository,
             CreatorMissionMongoRepository missionRepository,
-            MonetizationService monetizationService,
             TwoFactorAuthService twoFactorAuthService,
             UserRepository userRepository,
             CreatorProfileFactory creatorProfileFactory
@@ -51,7 +48,6 @@ public class CreatorApplicationService {
         this.pixKeyAuditRepository = pixKeyAuditRepository;
         this.workRepository = workRepository;
         this.missionRepository = missionRepository;
-        this.monetizationService = monetizationService;
         this.twoFactorAuthService = twoFactorAuthService;
         this.userRepository = userRepository;
         this.creatorProfileFactory = creatorProfileFactory;
@@ -204,12 +200,6 @@ public class CreatorApplicationService {
         if (dto.avatarUrl() != null) creator.setAvatarUrl(ProfileAvatarUrlPolicy.validate(dto.avatarUrl()));
 
         creatorRepository.save(creator);
-    }
-
-    @Transactional
-    public BigDecimal updateMembershipPrice(UUID creatorId, BigDecimal newPriceBrl) {
-        CreatorEntity updated = monetizationService.updateMembershipPrice(creatorId, newPriceBrl);
-        return updated.getMembershipPriceBrl();
     }
 
     /**

@@ -7,12 +7,10 @@ import {
   FileText,
   Award,
   BarChart3,
-  Coins,
   LogOut,
   ShieldAlert,
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
-import { useModals } from '../../../context/ModalContext';
 import { FEATURE_FLAGS } from '../../../config/featureFlags';
 import { NotificationBell } from '../NotificationBell';
 import { AppTab } from '../Header';
@@ -37,9 +35,6 @@ export const CREATOR_MENU: CreatorMenuItem[] = [
   { label: 'Capítulos & Lançamento', tab: 'creator-chapters', icon: FileText },
   { label: 'Dashboard & Analytics', tab: 'creator-analytics', icon: BarChart3 },
   { label: 'Missões & XP', tab: 'creator-missions', icon: Award },
-  ...(FEATURE_FLAGS.creatorMonetization
-    ? [{ label: 'Monetização & Ganhos', tab: 'creator-monetization' as AppTab, icon: Coins }]
-    : []),
 ];
 
 export function HeaderUserMenu({
@@ -50,7 +45,6 @@ export function HeaderUserMenu({
   onOpenPublicProfile,
 }: HeaderUserMenuProps) {
   const { user, isAuthenticated, logout } = useAuth();
-  const { openVip } = useModals();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
@@ -152,28 +146,15 @@ export function HeaderUserMenu({
                     </span>
                   )}
 
-                  {FEATURE_FLAGS.vipMembership && (user.isVip ? (
+                  {FEATURE_FLAGS.vipMembership && user.isVip && (
                     <span
                       className="inline-flex items-center gap-1 px-2 py-0.5 bg-[var(--mn-yellow)] text-[var(--mn-ink)] font-pixel text-[10px] uppercase font-bold tracking-wider"
-                      title="Assinante VIP MangaNetWorking — 100% Livre de Anúncios"
+                      title="Assinante VIP MangaNetWorking"
                     >
                       <Crown size={10} className="fill-[var(--mn-ink)]" />
                       <span>VIP</span>
                     </span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        openVip();
-                      }}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 border border-[var(--mn-yellow)] text-[var(--mn-yellow)] hover:bg-[var(--mn-yellow)] hover:text-[var(--mn-ink)] font-pixel text-[10px] uppercase tracking-wider transition-colors cursor-pointer"
-                      title="Assinar VIP MangaNetWorking — Remova todos os anúncios da leitura"
-                    >
-                      <Crown size={10} />
-                      <span>Assinar VIP</span>
-                    </button>
-                  ))}
+                  )}
                 </div>
               </div>
 
