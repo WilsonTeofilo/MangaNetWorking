@@ -10,6 +10,7 @@ const AccountProfilePage = lazy(() => import('../../pages/AccountProfilePage').t
 
 // Rotas secundárias e administrativas carregadas sob demanda via Code-Splitting (React.lazy)
 const SobrePage = lazy(() => import('../../pages/SobrePage').then((m) => ({ default: m.SobrePage })));
+const AwardsPage = lazy(() => import('../../pages/AwardsPage').then((m) => ({ default: m.AwardsPage })));
 const CreatorDashboardPage = lazy(() => import('../../pages/CreatorDashboardPage').then((m) => ({ default: m.CreatorDashboardPage })));
 const CreatorAnalyticsPage = lazy(() => import('../../pages/CreatorAnalyticsPage').then((m) => ({ default: m.CreatorAnalyticsPage })));
 const ModerationBackofficePage = lazy(() => import('../../pages/ModerationBackofficePage').then((m) => ({ default: m.ModerationBackofficePage })));
@@ -62,8 +63,18 @@ export function AppTabRouter({
                 onSelectWork={onSelectWork}
                 onOpenChapter={onOpenChapter}
                 onNavigateToCatalog={() => onSwitchTab('works')}
+                onNavigateToAwards={() => onSwitchTab('awards')}
                 onPublishWork={() => onSwitchTab('become-writer')}
                 onOpenPublicProfile={onOpenPublicProfile}
+              />
+            );
+
+          case 'awards':
+            return (
+              <AwardsPage
+                onExploreCatalog={() => onSwitchTab('works')}
+                onPublishWork={() => onSwitchTab('become-writer')}
+                onBackToFeed={() => onSwitchTab('feed')}
               />
             );
 

@@ -8,11 +8,13 @@ import { HomeFormatBar } from '../components/home/HomeFormatBar';
 import { HomeRecentReleases } from '../components/home/HomeRecentReleases';
 import { HomeRankingsSidebar } from '../components/home/HomeRankingsSidebar';
 import { HomeOneShotsSection } from '../components/home/HomeOneShotsSection';
+import { HomeAwardsBanner } from '../components/home/HomeAwardsBanner';
 
 export interface HomePageProps {
   onSelectWork: (work: Work) => void;
   onOpenChapter: (work: Work, chapter: Chapter, page?: number) => void;
   onNavigateToCatalog?: () => void;
+  onNavigateToAwards?: () => void;
   /** CTA de cold start (autor logado). */
   onPublishWork?: () => void;
   onOpenPublicProfile?: (username: string) => void;
@@ -27,6 +29,7 @@ export function HomePage({
   onSelectWork,
   onOpenChapter,
   onNavigateToCatalog,
+  onNavigateToAwards,
   onPublishWork,
   onOpenPublicProfile,
 }: HomePageProps) {
@@ -149,7 +152,10 @@ export function HomePage({
           isAuthenticated={isAuthenticated}
         />
 
-        {/* 5. AVISO COLD-START ÚNICO (UMA ÚNICA NOTIFICAÇÃO CONDICIONAL) */}
+        {/* 5. CHAMADA PREMIAÇÃO SEMESTRAL */}
+        {onNavigateToAwards && <HomeAwardsBanner onOpenAwards={onNavigateToAwards} />}
+
+        {/* 6. AVISO COLD-START ÚNICO (UMA ÚNICA NOTIFICAÇÃO CONDICIONAL) */}
         {coldStartCta}
       </div>
     </div>

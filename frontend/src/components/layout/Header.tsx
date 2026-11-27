@@ -7,6 +7,7 @@ import { HeaderMobileNav } from './header/HeaderMobileNav';
 export type AppTab =
   | 'feed'
   | 'works'
+  | 'awards'
   | 'library'
   | 'about'
   | 'login'

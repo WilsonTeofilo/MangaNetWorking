@@ -36,6 +36,18 @@ export function HeaderNav({ currentTab, favoritesCount, onNavigate }: HeaderNavP
 
       <button
         type="button"
+        onClick={() => onNavigate('awards')}
+        className={`px-3 py-1.5 font-display text-sm lg:text-base tracking-wider uppercase transition-all ${
+          currentTab === 'awards'
+            ? 'bg-[var(--mn-yellow)] text-[var(--mn-ink)] border-2 border-[var(--mn-ink)] shadow-[3px_3px_0_var(--mn-ink)]'
+            : 'text-[var(--mn-paper)] hover:text-[var(--mn-yellow)] border-2 border-transparent'
+        }`}
+      >
+        PREMIAÇÃO
+      </button>
+
+      <button
+        type="button"
         onClick={() => onNavigate('about')}
         className={`px-3 py-1.5 font-display text-sm lg:text-base tracking-wider uppercase transition-all ${
           currentTab === 'about'
