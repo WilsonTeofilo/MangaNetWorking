@@ -10,6 +10,7 @@ import com.manganetworking.domain.enums.ChapterVisibility;
 import com.manganetworking.domain.relational.ChapterEntity;
 import com.manganetworking.domain.relational.ChapterFileEntity;
 import com.manganetworking.repository.jpa.ChapterFileRepository;
+import com.manganetworking.service.storage.FileStorageService;
 import com.manganetworking.service.work.dto.ChapterBlockDto;
 import com.manganetworking.service.work.dto.CreateChapterRequestDto;
 import com.manganetworking.service.work.dto.UpdateChapterRequestDto;
@@ -17,12 +18,17 @@ import com.manganetworking.util.StorageFileNames;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Suporte para validação, sanitização, serialização e vínculo de arquivos de capítulos.
@@ -40,13 +46,16 @@ public class ChapterContentSupport {
     ) {}
 
     private final ChapterFileRepository chapterFileRepository;
+    private final FileStorageService fileStorageService;
     private final ObjectMapper objectMapper;
 
     public ChapterContentSupport(
             ChapterFileRepository chapterFileRepository,
+            FileStorageService fileStorageService,
             ObjectMapper objectMapper
     ) {
         this.chapterFileRepository = chapterFileRepository;
+        this.fileStorageService = fileStorageService;
         this.objectMapper = objectMapper;
     }
 
@@ -264,14 +273,40 @@ public class ChapterContentSupport {
         if (chapterId == null) {
             return;
         }
+        Set<String> previousFiles = collectChapterFilenames(chapterId);
         chapterFileRepository.deleteByChapterId(chapterId);
         chapterFileRepository.flush();
-        registerChapterFiles(chapterId, pages);
+        Set<String> nextFiles = registerChapterFiles(chapterId, pages);
+        chapterFileRepository.flush();
+
+        previousFiles.removeAll(nextFiles);
+        deleteOrphanFilesAfterCommit(previousFiles);
     }
 
-    private void registerChapterFiles(UUID chapterId, List<String> pages) {
-        if (chapterId == null || pages == null || pages.isEmpty()) {
+    public void removeChapterFiles(UUID chapterId) {
+        if (chapterId == null) {
             return;
+        }
+        Set<String> previousFiles = collectChapterFilenames(chapterId);
+        chapterFileRepository.deleteByChapterId(chapterId);
+        chapterFileRepository.flush();
+        deleteOrphanFilesAfterCommit(previousFiles);
+    }
+
+    private Set<String> collectChapterFilenames(UUID chapterId) {
+        List<ChapterFileEntity> existing = chapterFileRepository.findByChapterId(chapterId);
+        if (existing == null || existing.isEmpty()) {
+            return new LinkedHashSet<>();
+        }
+        return existing.stream()
+                .map(ChapterFileEntity::getFilename)
+                .filter(name -> name != null && !name.isBlank())
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+    }
+
+    private Set<String> registerChapterFiles(UUID chapterId, List<String> pages) {
+        if (chapterId == null || pages == null || pages.isEmpty()) {
+            return Set.of();
         }
 
         List<ChapterFileEntity> files = new ArrayList<>(pages.size());
@@ -285,6 +320,40 @@ public class ChapterContentSupport {
 
         if (!files.isEmpty()) {
             chapterFileRepository.saveAll(files);
+        }
+        return registered;
+    }
+
+    private void deleteOrphanFilesAfterCommit(Collection<String> candidates) {
+        if (candidates == null || candidates.isEmpty()) {
+            return;
+        }
+        List<String> orphans = candidates.stream()
+                .filter(name -> !chapterFileRepository.existsByFilename(name))
+                .toList();
+        if (orphans.isEmpty()) {
+            return;
+        }
+
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    deleteSafely(orphans);
+                }
+            });
+        } else {
+            deleteSafely(orphans);
+        }
+    }
+
+    private void deleteSafely(List<String> filenames) {
+        for (String filename : filenames) {
+            try {
+                fileStorageService.deleteFile(filename);
+            } catch (RuntimeException ex) {
+                log.warn("[STORAGE] Falha ao remover arquivo órfão {}: {}", filename, ex.getMessage());
+            }
         }
     }
 }

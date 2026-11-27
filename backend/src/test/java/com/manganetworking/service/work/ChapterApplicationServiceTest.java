@@ -112,7 +112,11 @@ class ChapterApplicationServiceTest {
                 properties,
                 notificationService,
                 new WorkAccessGuard(workRepository),
-                new ChapterContentSupport(chapterFileRepository, objectMapper)
+                new ChapterContentSupport(
+                        chapterFileRepository,
+                        mock(com.manganetworking.service.storage.FileStorageService.class),
+                        objectMapper
+                )
         );
     }
 

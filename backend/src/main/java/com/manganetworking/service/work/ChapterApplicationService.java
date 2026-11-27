@@ -265,6 +265,7 @@ public class ChapterApplicationService {
         long removedLikes = chapter.getLikes() == null ? 0L : chapter.getLikes();
         long removedViews = chapter.getViews() == null ? 0L : chapter.getViews();
 
+        chapterContentSupport.removeChapterFiles(chapter.getId());
         chapterRepository.delete(chapter);
         chapterRepository.flush();
 
