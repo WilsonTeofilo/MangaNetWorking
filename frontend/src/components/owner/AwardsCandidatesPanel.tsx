@@ -113,23 +113,26 @@ export function AwardsCandidatesPanel() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async (sem: string) => {
+  const load = useCallback(async (sem: string, signal?: AbortSignal) => {
     if (!sem) return;
     setIsLoading(true);
     setError(null);
     try {
-      const result = await ownerApi.getAwardsCandidates(sem, 3);
-      setData(result);
+      const result = await ownerApi.getAwardsCandidates(sem, 3, signal);
+      if (!signal?.aborted) setData(result);
     } catch (err) {
+      if (signal?.aborted) return;
       setError(err instanceof Error ? err.message : 'Falha ao carregar candidatos.');
       setData(null);
     } finally {
-      setIsLoading(false);
+      if (!signal?.aborted) setIsLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    load(semester);
+    const controller = new AbortController();
+    void load(semester, controller.signal);
+    return () => controller.abort();
   }, [semester, load]);
 
   return (

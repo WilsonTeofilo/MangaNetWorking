@@ -11,6 +11,8 @@ import com.manganetworking.repository.jpa.WorkRepository;
 import com.manganetworking.repository.mongo.WorkFeedMongoRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -253,9 +255,9 @@ public class RecommendationAlgorithmService {
         int pageNumber = 0;
         int processed = 0;
 
-        org.springframework.data.domain.Page<UUID> idPage;
+        Page<UUID> idPage;
         do {
-            idPage = workRepository.findAllIds(org.springframework.data.domain.PageRequest.of(pageNumber, batchSize));
+            idPage = workRepository.findAllIds(PageRequest.of(pageNumber, batchSize));
             List<UUID> ids = idPage.getContent();
             if (!ids.isEmpty()) {
                 List<WorkEntity> batch = workRepository.findAllWithAuthorByIdIn(ids);

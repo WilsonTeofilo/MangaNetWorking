@@ -7,6 +7,8 @@ export interface CoverProps {
   className?: string;
   aspectRatio?: '2/3' | '3/4';
   dropShadow?: boolean;
+  /** Define carregamento prioritário (eager + fetchPriority="high") para imagem LCP above-the-fold. */
+  priority?: boolean;
 }
 
 export function Cover({
@@ -16,6 +18,7 @@ export function Cover({
   className = '',
   aspectRatio = '2/3',
   dropShadow = true,
+  priority = false,
 }: CoverProps) {
   const [hasError, setHasError] = useState(false);
 
@@ -71,7 +74,9 @@ export function Cover({
         alt={alt || title}
         onError={() => setHasError(true)}
         className="w-full h-full object-cover"
-        loading="lazy"
+        loading={priority ? 'eager' : 'lazy'}
+        fetchPriority={priority ? 'high' : 'auto'}
+        decoding="async"
       />
     </div>
   );

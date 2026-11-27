@@ -183,15 +183,16 @@ public class CatalogQueryService {
                 predicates.add(cb.equal(root.get("publicationType"), publicationType));
             }
             if (search != null && !search.isBlank()) {
-                String like = "%" + search + "%";
+                String escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+                String like = "%" + escaped + "%";
                 Join<WorkEntity, CreatorEntity> author = root.join("author", JoinType.LEFT);
                 Join<CreatorEntity, ?> authorUser = author.join("user", JoinType.LEFT);
 
                 List<Predicate> textMatches = new ArrayList<>();
-                textMatches.add(cb.like(cb.lower(root.get("title")), like));
-                textMatches.add(cb.like(cb.lower(root.get("synopsis")), like));
-                textMatches.add(cb.like(cb.lower(author.get("handle").as(String.class)), like));
-                textMatches.add(cb.like(cb.lower(authorUser.get("name").as(String.class)), like));
+                textMatches.add(cb.like(cb.lower(root.get("title")), like, '\\'));
+                textMatches.add(cb.like(cb.lower(root.get("synopsis")), like, '\\'));
+                textMatches.add(cb.like(cb.lower(author.get("handle").as(String.class)), like, '\\'));
+                textMatches.add(cb.like(cb.lower(authorUser.get("name").as(String.class)), like, '\\'));
 
                 List<Genre> termGenres = GenreLabels.matching(search);
                 if (!termGenres.isEmpty()) {

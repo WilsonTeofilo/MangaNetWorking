@@ -1,13 +1,22 @@
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { BookMarked, FileText, Link2 } from 'lucide-react';
-import { ChapterPublishWizard } from '../components/creator/ChapterPublishWizard';
-import { CreatorVolumesPanel } from '../components/creator/volumes/CreatorVolumesPanel';
 import { CreatorPublishedChaptersList } from '../components/creator/CreatorPublishedChaptersList';
 import { CreatorWorkPicker } from '../components/creator/CreatorWorkPicker';
 import { useCreatorChaptersData } from '../components/creator/useCreatorChaptersData';
-import { BetaReaderTokenPanel } from '../components/creator/betareader/BetaReaderTokenPanel';
-import { StoryBiblePanel } from '../components/creator/storybible/StoryBiblePanel';
 import { Button } from '../components/ui/Button';
+
+const ChapterPublishWizard = lazy(() =>
+  import('../components/creator/ChapterPublishWizard').then((m) => ({ default: m.ChapterPublishWizard }))
+);
+const CreatorVolumesPanel = lazy(() =>
+  import('../components/creator/volumes/CreatorVolumesPanel').then((m) => ({ default: m.CreatorVolumesPanel }))
+);
+const BetaReaderTokenPanel = lazy(() =>
+  import('../components/creator/betareader/BetaReaderTokenPanel').then((m) => ({ default: m.BetaReaderTokenPanel }))
+);
+const StoryBiblePanel = lazy(() =>
+  import('../components/creator/storybible/StoryBiblePanel').then((m) => ({ default: m.StoryBiblePanel }))
+);
 
 type WorkSectionTab = 'chapters' | 'beta-reader' | 'story-bible';
 
@@ -83,25 +92,31 @@ export function CreatorChaptersPage() {
       )}
 
       {selectedWork && !editing && workSection === 'beta-reader' && (
-        <BetaReaderTokenPanel
-          workId={selectedWork.id}
-          chapters={data.chapters.map((c) => ({ chapterNumber: c.chapterNumber, title: c.title, visibility: c.visibility }))}
-        />
+        <Suspense fallback={<p className="font-pixel text-xs text-[var(--mn-mute)] py-4">CARREGANDO BETA READER...</p>}>
+          <BetaReaderTokenPanel
+            workId={selectedWork.id}
+            chapters={data.chapters.map((c) => ({ chapterNumber: c.chapterNumber, title: c.title, visibility: c.visibility }))}
+          />
+        </Suspense>
       )}
 
       {selectedWork && !editing && workSection === 'story-bible' && (
-        <StoryBiblePanel workId={selectedWork.id} />
+        <Suspense fallback={<p className="font-pixel text-xs text-[var(--mn-mute)] py-4">CARREGANDO STORY BIBLE...</p>}>
+          <StoryBiblePanel workId={selectedWork.id} />
+        </Suspense>
       )}
 
       {selectedWork && !editing && workSection === 'chapters' && (
         <>
-          <CreatorVolumesPanel
-            workId={selectedWork.id}
-            workFormat={selectedWork.format}
-            volumes={data.volumes}
-            loading={data.volumesLoading}
-            onVolumesChanged={data.triggerReload}
-          />
+          <Suspense fallback={<p className="font-pixel text-xs text-[var(--mn-mute)] py-4">CARREGANDO VOLUMES...</p>}>
+            <CreatorVolumesPanel
+              workId={selectedWork.id}
+              workFormat={selectedWork.format}
+              volumes={data.volumes}
+              loading={data.volumesLoading}
+              onVolumesChanged={data.triggerReload}
+            />
+          </Suspense>
           <CreatorPublishedChaptersList
             workFormat={selectedWork.format}
             chapters={data.chapters}
@@ -130,21 +145,23 @@ export function CreatorChaptersPage() {
               </Button>
             </div>
           )}
-          <ChapterPublishWizard
-            key={editing ? `${selectedWork.id}-edicao-${editing.chapterNumber}` : `${selectedWork.id}-novo`}
-            workId={selectedWork.id}
-            workTitle={selectedWork.title}
-            workFormat={selectedWork.format}
-            publicationType={selectedWork.publicationType ?? 'SERIALIZED'}
-            nextChapterNumber={editing?.chapterNumber ?? data.suggestedNextChapterNumber}
-            draft={editing}
-            existingChapterNumbers={data.allExistingChapterNumbers}
-            volumes={data.volumes}
-            onPublished={() => {
-              data.triggerReload();
-              data.reloadWorks();
-            }}
-          />
+          <Suspense fallback={<p className="font-pixel text-xs text-[var(--mn-mute)] py-4">CARREGANDO EDITOR...</p>}>
+            <ChapterPublishWizard
+              key={editing ? `${selectedWork.id}-edicao-${editing.chapterNumber}` : `${selectedWork.id}-novo`}
+              workId={selectedWork.id}
+              workTitle={selectedWork.title}
+              workFormat={selectedWork.format}
+              publicationType={selectedWork.publicationType ?? 'SERIALIZED'}
+              nextChapterNumber={editing?.chapterNumber ?? data.suggestedNextChapterNumber}
+              draft={editing}
+              existingChapterNumbers={data.allExistingChapterNumbers}
+              volumes={data.volumes}
+              onPublished={() => {
+                data.triggerReload();
+                data.reloadWorks();
+              }}
+            />
+          </Suspense>
         </>
       )}
     </section>

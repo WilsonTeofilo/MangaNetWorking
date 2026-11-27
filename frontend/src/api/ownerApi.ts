@@ -28,10 +28,11 @@ export const ownerApi = {
    * @param semester Ex: "2026-S1" | "2026-S2"
    * @param limit    Quantidade por formato (1–10, default: 3)
    */
-  getAwardsCandidates(semester: string, limit = 3): Promise<AwardsCandidatesResponse> {
+  getAwardsCandidates(semester: string, limit = 3, signal?: AbortSignal): Promise<AwardsCandidatesResponse> {
     const params = new URLSearchParams({ semester, limit: String(limit) });
     return request<AwardsCandidatesResponse>(`/owner/awards/candidates?${params.toString()}`, {
       method: 'GET',
+      signal,
     });
   },
 };
