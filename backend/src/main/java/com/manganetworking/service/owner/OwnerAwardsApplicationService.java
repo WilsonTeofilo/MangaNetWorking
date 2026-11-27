@@ -1,7 +1,7 @@
 package com.manganetworking.service.owner;
 
-import com.manganetworking.controller.dto.owner.AwardsCandidateItemDto;
-import com.manganetworking.controller.dto.owner.AwardsCandidatesResponseDto;
+import com.manganetworking.service.owner.dto.AwardsCandidateItemDto;
+import com.manganetworking.service.owner.dto.AwardsCandidatesResponseDto;
 import com.manganetworking.domain.enums.WorkFormat;
 import com.manganetworking.domain.enums.WorkStatus;
 import com.manganetworking.domain.relational.WorkEntity;

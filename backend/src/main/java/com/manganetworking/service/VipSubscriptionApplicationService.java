@@ -1,8 +1,8 @@
 package com.manganetworking.service;
 
 import com.manganetworking.config.properties.PlatformProperties;
-import com.manganetworking.controller.dto.vip.CreateVipSubscriptionRequestDto;
-import com.manganetworking.controller.dto.vip.VipStatusResponseDto;
+import com.manganetworking.service.vip.dto.CreateVipSubscriptionRequestDto;
+import com.manganetworking.service.vip.dto.VipStatusResponseDto;
 import com.manganetworking.domain.enums.VipSubscriptionStatus;
 import com.manganetworking.domain.relational.UserEntity;
 import com.manganetworking.domain.relational.VipSubscriptionEntity;

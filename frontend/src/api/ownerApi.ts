@@ -2,11 +2,7 @@
  * Owner API — endpoints exclusivos para ROLE_OWNER.
  */
 
-import { ApiError } from './client';
-
-const API_BASE = import.meta.env.VITE_API_URL || '/api';
-
-// ─── Types ───────────────────────────────────────────────────────────────────
+import { request } from './client';
 
 export interface AwardsCandidateItem {
   workId: string;
@@ -26,17 +22,6 @@ export interface AwardsCandidatesResponse {
   topLightNovel: AwardsCandidateItem[];
 }
 
-// ─── API calls ───────────────────────────────────────────────────────────────
-
-async function apiFetch<T>(url: string): Promise<T> {
-  const res = await fetch(url, { credentials: 'include' });
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new ApiError(res.status, data?.message || res.statusText, data);
-  }
-  return res.json() as Promise<T>;
-}
-
 export const ownerApi = {
   /**
    * Busca candidatos à Premiação Semestral.
@@ -45,8 +30,8 @@ export const ownerApi = {
    */
   getAwardsCandidates(semester: string, limit = 3): Promise<AwardsCandidatesResponse> {
     const params = new URLSearchParams({ semester, limit: String(limit) });
-    return apiFetch<AwardsCandidatesResponse>(
-      `${API_BASE}/owner/awards/candidates?${params.toString()}`
-    );
+    return request<AwardsCandidatesResponse>(`/owner/awards/candidates?${params.toString()}`, {
+      method: 'GET',
+    });
   },
 };

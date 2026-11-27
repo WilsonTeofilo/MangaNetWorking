@@ -1,4 +1,4 @@
-package com.manganetworking.controller.dto.vip;
+package com.manganetworking.service.vip.dto;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;

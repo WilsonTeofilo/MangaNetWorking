@@ -243,21 +243,35 @@ public class RecommendationAlgorithmService {
     }
 
     /**
-     * Reindexa o catálogo inteiro (job agendado ou reindexação manual).
+     * Reindexa o catálogo inteiro em lotes paginados (evita carregar todas as obras em RAM e N+1).
      * Uma falha em uma obra não interrompe as demais; obras suspensas/arquivadas por LGPD são removidas do feed
      * (ver {@link #syncWorkToFeed(WorkEntity)}).
      */
     @Transactional(readOnly = true)
     public int syncAllWorksToFeed() {
-        List<WorkEntity> works = workRepository.findAll();
-        for (WorkEntity work : works) {
-            try {
-                syncWorkToFeed(work);
-            } catch (Exception e) {
-                log.error("[ALGORITMO] Falha ao sincronizar obra {}: {}", work.getId(), e.getMessage(), e);
+        final int batchSize = 100;
+        int pageNumber = 0;
+        int processed = 0;
+
+        org.springframework.data.domain.Page<UUID> idPage;
+        do {
+            idPage = workRepository.findAllIds(org.springframework.data.domain.PageRequest.of(pageNumber, batchSize));
+            List<UUID> ids = idPage.getContent();
+            if (!ids.isEmpty()) {
+                List<WorkEntity> batch = workRepository.findAllWithAuthorByIdIn(ids);
+                for (WorkEntity work : batch) {
+                    try {
+                        syncWorkToFeed(work);
+                    } catch (Exception e) {
+                        log.error("[ALGORITMO] Falha ao sincronizar obra {}: {}", work.getId(), e.getMessage(), e);
+                    }
+                    processed++;
+                }
             }
-        }
-        return works.size();
+            pageNumber++;
+        } while (idPage.hasNext());
+
+        return processed;
     }
 
     /**

@@ -1,8 +1,8 @@
 package com.manganetworking.controller;
 
 import com.manganetworking.config.security.SecurityContextUtils;
-import com.manganetworking.controller.dto.vip.CreateVipSubscriptionRequestDto;
-import com.manganetworking.controller.dto.vip.VipStatusResponseDto;
+import com.manganetworking.service.vip.dto.CreateVipSubscriptionRequestDto;
+import com.manganetworking.service.vip.dto.VipStatusResponseDto;
 import com.manganetworking.service.VipSubscriptionApplicationService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Value;

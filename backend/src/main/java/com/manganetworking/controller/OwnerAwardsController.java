@@ -1,6 +1,6 @@
 package com.manganetworking.controller;
 
-import com.manganetworking.controller.dto.owner.AwardsCandidatesResponseDto;
+import com.manganetworking.service.owner.dto.AwardsCandidatesResponseDto;
 import com.manganetworking.service.owner.OwnerAwardsApplicationService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;

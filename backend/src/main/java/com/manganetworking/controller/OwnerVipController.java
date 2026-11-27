@@ -1,7 +1,7 @@
 package com.manganetworking.controller;
 
 import com.manganetworking.config.security.SecurityContextUtils;
-import com.manganetworking.controller.dto.vip.VipStatusResponseDto;
+import com.manganetworking.service.vip.dto.VipStatusResponseDto;
 import com.manganetworking.service.VipSubscriptionApplicationService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;

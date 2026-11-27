@@ -1,7 +1,7 @@
 package com.manganetworking.controller;
 
 import com.manganetworking.config.security.SecurityConfig;
-import com.manganetworking.controller.dto.owner.AwardsCandidatesResponseDto;
+import com.manganetworking.service.owner.dto.AwardsCandidatesResponseDto;
 import com.manganetworking.service.owner.OwnerAwardsApplicationService;
 import com.manganetworking.service.session.SessionService;
 import org.junit.jupiter.api.DisplayName;

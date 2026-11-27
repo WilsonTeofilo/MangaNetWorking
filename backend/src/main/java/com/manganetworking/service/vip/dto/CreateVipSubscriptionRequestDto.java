@@ -1,4 +1,4 @@
-package com.manganetworking.controller.dto.vip;
+package com.manganetworking.service.vip.dto;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;

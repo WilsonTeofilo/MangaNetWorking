@@ -3,6 +3,7 @@ package com.manganetworking.repository.jpa;
 import com.manganetworking.domain.enums.WorkFormat;
 import com.manganetworking.domain.enums.WorkStatus;
 import com.manganetworking.domain.relational.WorkEntity;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
@@ -25,6 +26,14 @@ public interface WorkRepository extends JpaRepository<WorkEntity, UUID>, JpaSpec
     /** Carrega as obras com o autor em um único SELECT (evita N+1 na rotação de Season). */
     @Query("select w from WorkEntity w join fetch w.author")
     List<WorkEntity> findAllWithAuthor();
+
+    /** Pagina apenas os IDs no banco (evita HHH90003004) para reindexação em lote do feed. */
+    @Query("select w.id from WorkEntity w order by w.id")
+    Page<UUID> findAllIds(Pageable pageable);
+
+    /** Carrega um lote específico de obras com o autor já resolvido (zero N+1). */
+    @Query("select w from WorkEntity w join fetch w.author where w.id in :ids")
+    List<WorkEntity> findAllWithAuthorByIdIn(@Param("ids") Collection<UUID> ids);
 
     /**
      * Consulta paginada no banco para os candidatos da Premiação Semestral.

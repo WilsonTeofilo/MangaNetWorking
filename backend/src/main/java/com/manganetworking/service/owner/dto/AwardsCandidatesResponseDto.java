@@ -1,4 +1,4 @@
-package com.manganetworking.controller.dto.owner;
+package com.manganetworking.service.owner.dto;
 
 import java.util.List;
 
