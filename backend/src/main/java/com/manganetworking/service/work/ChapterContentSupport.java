@@ -7,11 +7,15 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.manganetworking.domain.enums.ChapterFormat;
 import com.manganetworking.domain.enums.ChapterType;
 import com.manganetworking.domain.enums.ChapterVisibility;
+import com.manganetworking.domain.enums.WorkFormat;
 import com.manganetworking.domain.relational.ChapterEntity;
 import com.manganetworking.domain.relational.ChapterFileEntity;
+import com.manganetworking.domain.relational.CreatorEntity;
+import com.manganetworking.domain.relational.WorkEntity;
 import com.manganetworking.repository.jpa.ChapterFileRepository;
 import com.manganetworking.service.storage.FileStorageService;
 import com.manganetworking.service.work.dto.ChapterBlockDto;
+import com.manganetworking.service.work.dto.ChapterReadResponseDto;
 import com.manganetworking.service.work.dto.CreateChapterRequestDto;
 import com.manganetworking.service.work.dto.UpdateChapterRequestDto;
 import com.manganetworking.util.StorageFileNames;
@@ -354,6 +358,54 @@ public class ChapterContentSupport {
             } catch (RuntimeException ex) {
                 log.warn("[STORAGE] Falha ao remover arquivo órfão {}: {}", filename, ex.getMessage());
             }
+        }
+    }
+
+    public static ChapterReadResponseDto buildReadResponseDto(
+            WorkEntity work,
+            ChapterEntity chapter,
+            boolean likedByMe,
+            boolean supportEnabled
+    ) {
+        CreatorEntity author = work.getAuthor();
+        return new ChapterReadResponseDto(
+                false,
+                chapter.getId(),
+                work.getTitle(),
+                chapter.getChapterNumber(),
+                chapter.getTitle(),
+                chapter.getPagesJson(),
+                chapter.getLikes() != null ? chapter.getLikes() : 0L,
+                likedByMe,
+                author != null ? "@" + author.getHandle() : "",
+                author != null ? author.getId() : null,
+                supportEnabled,
+                author != null ? author.getMembershipPriceBrl() : null,
+                chapter.getFormat(),
+                chapter.getContentText(),
+                chapter.getBlocksJson(),
+                chapter.getChapterType(),
+                chapter.getAuthorNoteTop(),
+                chapter.getAuthorNoteBottom(),
+                chapter.getVisibility() != null ? chapter.getVisibility() : ChapterVisibility.PUBLISHED
+        );
+    }
+
+    public static void assertFormatMatchesWork(WorkEntity work, ChapterFormat chapterFormat) {
+        boolean formatMatchesWork = work.getFormat() == WorkFormat.MANGA
+                ? chapterFormat == ChapterFormat.IMAGE_PAGES
+                : chapterFormat == ChapterFormat.PROSE;
+        if (!formatMatchesWork) {
+            throw new IllegalArgumentException("O formato do capítulo deve corresponder ao formato da obra.");
+        }
+    }
+
+    public static void validateChapterTypeAndNumber(Integer chapterNumber, ChapterType chapterType) {
+        if (chapterType == ChapterType.PROLOGUE && chapterNumber != 0) {
+            throw new IllegalArgumentException("Prólogo deve ser o capítulo 0.");
+        }
+        if (chapterType != ChapterType.PROLOGUE && chapterNumber == 0) {
+            throw new IllegalArgumentException("O capítulo 0 é reservado para o prólogo.");
         }
     }
 }

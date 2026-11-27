@@ -3,18 +3,8 @@ import {
   ChapterDraft,
   EditorBlock,
   initialBlocks,
-  newIllustrationBlock,
-  newTextBlock,
-  toProseBlock,
 } from './novelEditorTypes';
-import {
-  ChapterBlocksDto,
-  ChapterType,
-  countTotalVisibleChars,
-  countTotalVisibleWords,
-  validateChapterBlocks,
-} from '../../../utils/proseEditorialPolicy';
-import { storageApi } from '../../../api/storageApi';
+import { ChapterType } from '../../../utils/proseEditorialPolicy';
 import { VolumeSummaryDto } from '../../../api/workApi';
 import { toBackendLocalDateTime } from '../../../utils/datetime';
 import { useAuth } from '../../../context/AuthContext';
@@ -29,11 +19,10 @@ import {
 } from './novelDraftStorage';
 import {
   collectExistingChapterNumbers,
-  computeNovelStructureErrors,
-  computeVolumeIllustrationQuota,
   submitLightNovelChapter,
-  validateNovelIllustrationFile,
 } from './novelEditorSubmit';
+import { computeNovelEditorDerived } from './novelEditorDerived';
+import { useNovelBlockActions } from './useNovelBlockActions';
 
 export type { RecoverableNovelDraft };
 
@@ -155,92 +144,38 @@ export function useLightNovelEditor({
   const scheduledDate = () => (releaseDate ? new Date(releaseDate) : new Date());
   const isScheduled = Boolean(releaseDate) && scheduledDate().getTime() > Date.now();
 
-  const blocksDto: ChapterBlocksDto = useMemo(
-    () => ({
-      version: blocks.some((b) => b.type === 'system_box') ? 2 : 1,
-      blocks: blocks.map(toProseBlock),
-    }),
-    [blocks]
-  );
-
-  const totalChars = useMemo(() => countTotalVisibleChars(blocksDto), [blocksDto]);
-  const totalWords = useMemo(() => countTotalVisibleWords(blocksDto), [blocksDto]);
-
-  const illustrationCount = blocks.filter((b) => b.type === 'illustration').length;
-  const textBlockCount = blocks.filter((b) => b.type === 'text').length;
-  const systemBoxCount = blocks.filter((b) => b.type === 'system_box').length;
-  const uploading = blocks.some((b) => b.type === 'illustration' && b.uploading);
-
-  const initialIllustrationCount = useMemo(
-    () => initialBlocks(draft).filter((b) => b.type === 'illustration').length,
-    [draft]
-  );
-
-  const {
-    selectedVolume,
-    projectedVolumeIllustrations,
-    volumeMaxIllustrations,
-    volumeQuotaExceeded,
-  } = useMemo(
+  const derived = useMemo(
     () =>
-      computeVolumeIllustrationQuota(
+      computeNovelEditorDerived({
+        blocks,
+        draft,
         volumes,
         selectedVolumeId,
         isEditing,
         editingNumber,
-        initialIllustrationCount,
-        illustrationCount
-      ),
-    [volumes, selectedVolumeId, isEditing, editingNumber, initialIllustrationCount, illustrationCount]
-  );
-
-  const structureErrors = useMemo(
-    () =>
-      computeNovelStructureErrors({
-        blocks,
-        illustrationCount,
-        volumeQuotaExceeded,
-        selectedVolume,
-        projectedVolumeIllustrations,
-        volumeMaxIllustrations,
         authorNoteTop,
         authorNoteBottom,
-        uploading,
+        chapterTitle,
+        chapterType,
+        prologueTaken,
+        visibility,
       }),
-    [blocks, illustrationCount, volumeQuotaExceeded, selectedVolume, projectedVolumeIllustrations, volumeMaxIllustrations, authorNoteTop, authorNoteBottom, uploading]
+    [
+      blocks,
+      draft,
+      volumes,
+      selectedVolumeId,
+      isEditing,
+      editingNumber,
+      authorNoteTop,
+      authorNoteBottom,
+      chapterTitle,
+      chapterType,
+      prologueTaken,
+      visibility,
+    ]
   );
-
-  const editorial = useMemo(
-    () => validateChapterBlocks(blocksDto, chapterType),
-    [blocksDto, chapterType]
-  );
-
-  const titleError =
-    chapterTitle.trim().length === 0
-      ? 'Informe o título do capítulo.'
-      : chapterTitle.trim().length > 120
-        ? 'Use no máximo 120 caracteres no título.'
-        : null;
-
-  const typeError =
-    chapterType === 'PROLOGUE' && prologueTaken
-      ? 'Esta obra já possui um capítulo 0 (Prólogo). Apenas um capítulo 0 é permitido por obra — edite o prólogo existente ou escolha outro tipo.'
-      : null;
-
-  const titleValid = !titleError && !typeError;
-  const hasAnyContent = totalChars > 0 || illustrationCount > 0;
-  const canProceedToPublish =
-    blocks.length > 0 &&
-    !volumeQuotaExceeded &&
-    structureErrors.length === 0 &&
-    (visibility === 'PRIVATE' || editorial.valid || hasAnyContent);
-
-  const maxStep = useMemo(() => {
-    if (isEditing) return 4;
-    if (!titleValid) return 1;
-    if (!canProceedToPublish) return 2;
-    return 4;
-  }, [isEditing, titleValid, canProceedToPublish]);
+  const { blocksDto, structureErrors, editorial, titleError, typeError, maxStep } = derived;
 
   const goToStep = useCallback(
     (target: number) => {
@@ -309,85 +244,18 @@ export function useLightNovelEditor({
 
   const markDirty = useCallback(() => setDirty(true), []);
 
-  const updateBlock = useCallback((key: string, updater: (b: EditorBlock) => EditorBlock) => {
-    setBlocks((prev) => prev.map((b) => (b.key === key ? updater(b) : b)));
-    setDirty(true);
-  }, []);
-
-  const addBlockAt = useCallback((index: number, block: EditorBlock) => {
-    setBlocks((prev) => {
-      const next = [...prev];
-      next.splice(index + 1, 0, block);
-      return next;
-    });
-    setDirty(true);
-    setTimeout(() => {
-      if (block.type === 'text') textareaRefs.current[block.key]?.focus();
-    }, 50);
-  }, []);
-
-  const removeBlock = useCallback((key: string) => {
-    setBlocks((prev) => (prev.length <= 1 ? [newTextBlock()] : prev.filter((b) => b.key !== key)));
-    setDirty(true);
-  }, []);
-
-  const moveBlock = useCallback((from: number, to: number) => {
-    setBlocks((prev) => {
-      if (to < 0 || to >= prev.length || from === to) return prev;
-      const next = [...prev];
-      const [item] = next.splice(from, 1);
-      next.splice(to, 0, item);
-      return next;
-    });
-    setDirty(true);
-  }, []);
-
-  const handleIllustrationUpload = useCallback(
-    async (file: File, targetKey?: string, insertIndex?: number) => {
-      setError(null);
-      const validationError = validateNovelIllustrationFile(file);
-      if (validationError) {
-        setError(validationError);
-        return;
-      }
-
-      const localPreview = URL.createObjectURL(file);
-      let blockKey = targetKey;
-
-      if (!blockKey) {
-        const placeholder = newIllustrationBlock('', localPreview, file.name);
-        placeholder.uploading = true;
-        blockKey = placeholder.key;
-        if (typeof insertIndex === 'number') {
-          addBlockAt(insertIndex, placeholder);
-        } else {
-          setBlocks((prev) => [...prev, placeholder]);
-          setDirty(true);
-        }
-      } else {
-        updateBlock(blockKey, (b) =>
-          b.type === 'illustration'
-            ? { ...b, previewUrl: localPreview, uploading: true, fileName: file.name }
-            : b
-        );
-      }
-
-      try {
-        const uploaded = await storageApi.uploadFile(file);
-        updateBlock(blockKey, (b) =>
-          b.type === 'illustration'
-            ? { ...b, fileId: uploaded.filename, previewUrl: uploaded.url, uploading: false }
-            : b
-        );
-      } catch (err) {
-        updateBlock(blockKey, (b) =>
-          b.type === 'illustration' ? { ...b, uploading: false } : b
-        );
-        setError(err instanceof Error ? err.message : 'Falha ao enviar a ilustração.');
-      }
-    },
-    [addBlockAt, updateBlock]
-  );
+  const {
+    updateBlock,
+    addBlockAt,
+    removeBlock,
+    moveBlock,
+    handleIllustrationUpload,
+  } = useNovelBlockActions({
+    setBlocks,
+    setDirty,
+    setError,
+    textareaRefs,
+  });
 
   const handlePublish = useCallback(async () => {
     setError(null);
@@ -494,9 +362,9 @@ export function useLightNovelEditor({
   }, []);
 
   return {
+    ...derived,
     step,
     setStep,
-    maxStep,
     goToStep,
     chapterType,
     setChapterType,
@@ -511,10 +379,6 @@ export function useLightNovelEditor({
     setSelectedVolumeId,
     visibility,
     setVisibility: updateVisibility,
-    selectedVolume,
-    projectedVolumeIllustrations,
-    volumeMaxIllustrations,
-    volumeQuotaExceeded,
     releaseDate,
     setReleaseDate,
     coverFile,
@@ -552,17 +416,6 @@ export function useLightNovelEditor({
     cropConfirmed,
     isScheduled,
     scheduledDate,
-    blocksDto,
-    totalChars,
-    totalWords,
-    illustrationCount,
-    textBlockCount,
-    systemBoxCount,
-    uploading,
-    structureErrors,
-    editorial,
-    titleError,
-    typeError,
     restoreDraft,
     discardStoredDraft,
     markDirty,

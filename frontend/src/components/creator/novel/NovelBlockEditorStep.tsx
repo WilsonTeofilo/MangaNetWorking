@@ -2,23 +2,14 @@ import React from 'react';
 import {
   AlertTriangle,
   BookOpen,
-  ImagePlus,
   Maximize2,
-  MessageSquare,
   Minimize2,
-  Minus,
-  Plus,
-  Terminal,
   Upload,
 } from 'lucide-react';
-import {
-  EditorBlock,
-  newIllustrationBlock,
-  newSeparatorBlock,
-  newSystemBoxBlock,
-  newTextBlock,
-} from './novelEditorTypes';
+import { EditorBlock } from './novelEditorTypes';
 import { NovelBlockItem } from './NovelBlockItem';
+import { NovelInlineInsertBar, NovelBottomInsertBar } from './NovelQuickInsertBar';
+import { NovelAuthorNoteField } from './NovelAuthorNoteField';
 import {
   ChapterType,
   PROSE_EDITORIAL_POLICY,
@@ -262,35 +253,21 @@ export function NovelBlockEditorStep({
       </div>
 
       {/* 2. Nota Inicial do Autor (não conta na política editorial) */}
-      <div className="border-2 border-[var(--mn-line)] bg-[var(--mn-ink-2)] p-4 space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <label
-            htmlFor="ln-author-note-top"
-            className="inline-flex items-center gap-1.5 font-pixel text-[11px] uppercase text-[var(--mn-paper)]"
-          >
-            <MessageSquare className="w-3.5 h-3.5 text-[var(--mn-yellow)]" />
-            NOTA DO AUTOR — INÍCIO (OPCIONAL)
-          </label>
-          <span className="font-body text-xs text-[var(--mn-mute)] tabular-nums">
-            {Array.from(authorNoteTop).length} / {PROSE_EDITORIAL_POLICY.authorNoteMax.toLocaleString('pt-BR')}
-          </span>
-        </div>
-        <textarea
-          id="ln-author-note-top"
-          maxLength={PROSE_EDITORIAL_POLICY.authorNoteMax}
-          rows={2}
-          value={authorNoteTop}
-          onChange={(e) => {
-            setAuthorNoteTop(e.target.value);
-            markDirty();
-          }}
-          placeholder="Recado antes da leitura (ex: agradecimentos, aviso de gatilho, resumo do arco)..."
-          className="w-full bg-[var(--mn-ink)] border-2 border-[var(--mn-line)] px-3 py-2 font-body text-sm text-[var(--mn-paper)] placeholder:text-[var(--mn-mute)] focus:outline-none focus:border-[var(--mn-yellow)] resize-y"
-        />
-        <p className="text-[11px] font-body text-[var(--mn-mute)]">
-          As notas do autor aparecem em destaque separado no leitor e <strong>não contam</strong> na política de palavras/caracteres.
-        </p>
-      </div>
+      <NovelAuthorNoteField
+        id="ln-author-note-top"
+        label="NOTA DO AUTOR — INÍCIO (OPCIONAL)"
+        value={authorNoteTop}
+        onChange={(value) => {
+          setAuthorNoteTop(value);
+          markDirty();
+        }}
+        placeholder="Recado antes da leitura (ex: agradecimentos, aviso de gatilho, resumo do arco)..."
+        helperText={
+          <>
+            As notas do autor aparecem em destaque separado no leitor e <strong>não contam</strong> na política de palavras/caracteres.
+          </>
+        }
+      />
 
       {/* 3. Área Dropzone para arquivos soltos diretamente no documento */}
       <div
@@ -365,105 +342,26 @@ export function NovelBlockEditorStep({
             />
 
             {/* Inserção Rápida entre blocos */}
-            <div className="flex flex-wrap items-center justify-center gap-2 opacity-40 hover:opacity-100 transition-opacity py-1">
-              <span className="font-pixel text-[12px] uppercase text-[var(--mn-mute)]">
-                + INSERIR:
-              </span>
-              <button
-                type="button"
-                onClick={() => addBlockAt(index, newTextBlock())}
-                className="px-2.5 py-1 border border-[var(--mn-line)] bg-[var(--mn-ink)] font-display text-xs uppercase tracking-wider text-[var(--mn-paper)] hover:border-[var(--mn-yellow)]"
-              >
-                + PARÁGRAFO
-              </button>
-              <button
-                type="button"
-                onClick={() => addBlockAt(index, newIllustrationBlock())}
-                className="px-2.5 py-1 border border-[var(--mn-line)] bg-[var(--mn-ink)] font-display text-xs uppercase tracking-wider text-[var(--mn-paper)] hover:border-[var(--mn-yellow)]"
-              >
-                + ILUSTRAÇÃO
-              </button>
-              <button
-                type="button"
-                onClick={() => addBlockAt(index, newSystemBoxBlock())}
-                className="px-2.5 py-1 border border-[var(--mn-line)] bg-[var(--mn-ink)] font-display text-xs uppercase tracking-wider text-[var(--mn-yellow)] hover:border-[var(--mn-yellow)]"
-              >
-                + SISTEMA RPG
-              </button>
-              <button
-                type="button"
-                onClick={() => addBlockAt(index, newSeparatorBlock())}
-                className="px-2.5 py-1 border border-[var(--mn-line)] bg-[var(--mn-ink)] font-display text-xs uppercase tracking-wider text-[var(--mn-paper)] hover:border-[var(--mn-yellow)]"
-              >
-                + SEPARADOR
-              </button>
-            </div>
+            <NovelInlineInsertBar index={index} addBlockAt={addBlockAt} />
           </React.Fragment>
         ))}
       </div>
 
       {/* 5. Toolbar Final de Inserção */}
-      <div className="p-4 border-2 border-dashed border-[var(--mn-line)] bg-[var(--mn-ink-2)] flex flex-wrap items-center justify-center gap-3">
-        <button
-          type="button"
-          onClick={() => addBlockAt(blocks.length - 1, newTextBlock())}
-          className="inline-flex items-center gap-1.5 px-3 py-2 border-2 border-[var(--mn-line)] bg-[var(--mn-ink)] font-display text-xs uppercase tracking-wider text-[var(--mn-paper)] hover:border-[var(--mn-yellow)] hover:text-[var(--mn-yellow)] transition-all"
-        >
-          <Plus className="w-4 h-4" /> ADICIONAR PARÁGRAFO
-        </button>
-        <button
-          type="button"
-          onClick={() => addBlockAt(blocks.length - 1, newIllustrationBlock())}
-          className="inline-flex items-center gap-1.5 px-3 py-2 border-2 border-[var(--mn-line)] bg-[var(--mn-ink)] font-display text-xs uppercase tracking-wider text-[var(--mn-paper)] hover:border-[var(--mn-yellow)] hover:text-[var(--mn-yellow)] transition-all"
-        >
-          <ImagePlus className="w-4 h-4" /> ADICIONAR ILUSTRAÇÃO
-        </button>
-        <button
-          type="button"
-          onClick={() => addBlockAt(blocks.length - 1, newSystemBoxBlock())}
-          className="inline-flex items-center gap-1.5 px-3 py-2 border-2 border-[var(--mn-yellow)] bg-[var(--mn-ink)] font-display text-xs uppercase tracking-wider text-[var(--mn-yellow)] hover:bg-[var(--mn-yellow)] hover:text-black transition-all"
-        >
-          <Terminal className="w-4 h-4" /> + CAIXA DE SISTEMA RPG
-        </button>
-        <button
-          type="button"
-          onClick={() => addBlockAt(blocks.length - 1, newSeparatorBlock())}
-          className="inline-flex items-center gap-1.5 px-3 py-2 border-2 border-[var(--mn-line)] bg-[var(--mn-ink)] font-display text-xs uppercase tracking-wider text-[var(--mn-paper)] hover:border-[var(--mn-yellow)] hover:text-[var(--mn-yellow)] transition-all"
-        >
-          <Minus className="w-4 h-4" /> SEPARADOR DE CENA
-        </button>
-      </div>
+      <NovelBottomInsertBar lastIndex={blocks.length - 1} addBlockAt={addBlockAt} />
 
       {/* 6. Nota Final do Autor (não conta na política editorial) */}
-      <div className="border-2 border-[var(--mn-line)] bg-[var(--mn-ink-2)] p-4 space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <label
-            htmlFor="ln-author-note-bottom"
-            className="inline-flex items-center gap-1.5 font-pixel text-[11px] uppercase text-[var(--mn-paper)]"
-          >
-            <MessageSquare className="w-3.5 h-3.5 text-[var(--mn-yellow)]" />
-            NOTA DO AUTOR — FINAL (OPCIONAL)
-          </label>
-          <span className="font-body text-xs text-[var(--mn-mute)] tabular-nums">
-            {Array.from(authorNoteBottom).length} / {PROSE_EDITORIAL_POLICY.authorNoteMax.toLocaleString('pt-BR')}
-          </span>
-        </div>
-        <textarea
-          id="ln-author-note-bottom"
-          maxLength={PROSE_EDITORIAL_POLICY.authorNoteMax}
-          rows={2}
-          value={authorNoteBottom}
-          onChange={(e) => {
-            setAuthorNoteBottom(e.target.value);
-            markDirty();
-          }}
-          placeholder="Recado após a leitura (ex: teaser do próximo capítulo, agradecimento aos apoiadores)..."
-          className="w-full bg-[var(--mn-ink)] border-2 border-[var(--mn-line)] px-3 py-2 font-body text-sm text-[var(--mn-paper)] placeholder:text-[var(--mn-mute)] focus:outline-none focus:border-[var(--mn-yellow)] resize-y"
-        />
-        <p className="text-[11px] font-body text-[var(--mn-mute)]">
-          Não entra na contagem de palavras ou caracteres da política editorial.
-        </p>
-      </div>
+      <NovelAuthorNoteField
+        id="ln-author-note-bottom"
+        label="NOTA DO AUTOR — FINAL (OPCIONAL)"
+        value={authorNoteBottom}
+        onChange={(value) => {
+          setAuthorNoteBottom(value);
+          markDirty();
+        }}
+        placeholder="Recado após a leitura (ex: teaser do próximo capítulo, agradecimento aos apoiadores)..."
+        helperText="Não entra na contagem de palavras ou caracteres da política editorial."
+      />
     </div>
   );
 

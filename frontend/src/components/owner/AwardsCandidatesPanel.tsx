@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Trophy, RefreshCw, AlertTriangle, Eye, Heart, Star, BookOpen, Flag } from 'lucide-react';
 import { ownerApi, AwardsCandidatesResponse, AwardsCandidateItem } from '../../api/ownerApi';
 import { Button } from '../ui/Button';
@@ -109,31 +109,31 @@ function FormatSection({
 export function AwardsCandidatesPanel() {
   const semesterOptions = useMemo(() => buildSemesterOptions(), []);
   const [semester, setSemester] = useState(semesterOptions[0]?.value ?? '');
+  const [reloadToken, setReloadToken] = useState(0);
   const [data, setData] = useState<AwardsCandidatesResponse | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async (sem: string, signal?: AbortSignal) => {
-    if (!sem) return;
+  useEffect(() => {
+    if (!semester) return;
+    const controller = new AbortController();
     setIsLoading(true);
     setError(null);
-    try {
-      const result = await ownerApi.getAwardsCandidates(sem, 3, signal);
-      if (!signal?.aborted) setData(result);
-    } catch (err) {
-      if (signal?.aborted) return;
-      setError(err instanceof Error ? err.message : 'Falha ao carregar candidatos.');
-      setData(null);
-    } finally {
-      if (!signal?.aborted) setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    void load(semester, controller.signal);
+    ownerApi
+      .getAwardsCandidates(semester, 3, controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) setData(result);
+      })
+      .catch((err) => {
+        if (controller.signal.aborted) return;
+        setError(err instanceof Error ? err.message : 'Falha ao carregar candidatos.');
+        setData(null);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoading(false);
+      });
     return () => controller.abort();
-  }, [semester, load]);
+  }, [semester, reloadToken]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -166,7 +166,7 @@ export function AwardsCandidatesPanel() {
 
           <Button
             variant="secondary"
-            onClick={() => load(semester)}
+            onClick={() => setReloadToken((t) => t + 1)}
             disabled={isLoading}
             className="!py-1.5 !px-2.5"
             aria-label="Atualizar dados"

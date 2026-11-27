@@ -80,14 +80,14 @@ public class ChapterApplicationService {
         ChapterVisibility visibility = dto.visibility() != null ? dto.visibility() : ChapterVisibility.PUBLISHED;
         List<String> pages = dto.pages() == null ? List.of() : dto.pages();
 
-        validateChapterTypeAndNumber(dto.chapterNumber(), chapterType);
+        ChapterContentSupport.validateChapterTypeAndNumber(dto.chapterNumber(), chapterType);
         ChapterContentSupport.PreparedChapterPayload payload = chapterContentSupport.prepareForCreation(
                 dto, format, chapterType, visibility, pages);
 
         WorkEntity work = workAccessGuard.requireOwnedWork(
                 creatorId, workId, "Apenas o autor proprietário pode publicar capítulos nesta obra.");
 
-        assertChapterFormatMatchesWork(work, format);
+        ChapterContentSupport.assertFormatMatchesWork(work, format);
         validateWorkPublicationTypeForChapter(work, chapterType, true);
 
         if (chapterRepository.findByWorkIdAndChapterNumber(workId, dto.chapterNumber()).isPresent()) {
@@ -151,12 +151,12 @@ public class ChapterApplicationService {
         ChapterVisibility targetVisibility = dto.visibility() != null ? dto.visibility() : previousVisibility;
         List<String> pages = dto.pages() != null ? dto.pages() : chapterContentSupport.readPages(chapter);
 
-        validateChapterTypeAndNumber(number, chapterType);
+        ChapterContentSupport.validateChapterTypeAndNumber(number, chapterType);
         MangaEditorialPolicy.assertTypeAllowedForFormat(chapterType, format);
         if (chapterType == ChapterType.FRONTISPIECE && format != ChapterFormat.PROSE) {
             throw new IllegalArgumentException("Frontispício aceita apenas formato PROSE com blocos.");
         }
-        assertChapterFormatMatchesWork(work, format);
+        ChapterContentSupport.assertFormatMatchesWork(work, format);
         validateWorkPublicationTypeForChapter(work, chapterType, false);
 
         ChapterContentSupport.PreparedChapterPayload payload = chapterContentSupport.prepareForUpdate(
@@ -334,28 +334,7 @@ public class ChapterApplicationService {
             boolean likedByMe,
             boolean supportEnabled
     ) {
-        CreatorEntity author = work.getAuthor();
-        return new ChapterReadResponseDto(
-                false,
-                chapter.getId(),
-                work.getTitle(),
-                chapter.getChapterNumber(),
-                chapter.getTitle(),
-                chapter.getPagesJson(),
-                chapter.getLikes() != null ? chapter.getLikes() : 0L,
-                likedByMe,
-                author != null ? "@" + author.getHandle() : "",
-                author != null ? author.getId() : null,
-                supportEnabled,
-                author != null ? author.getMembershipPriceBrl() : null,
-                chapter.getFormat(),
-                chapter.getContentText(),
-                chapter.getBlocksJson(),
-                chapter.getChapterType(),
-                chapter.getAuthorNoteTop(),
-                chapter.getAuthorNoteBottom(),
-                chapter.getVisibility() != null ? chapter.getVisibility() : ChapterVisibility.PUBLISHED
-        );
+        return ChapterContentSupport.buildReadResponseDto(work, chapter, likedByMe, supportEnabled);
     }
 
     private WorkEntity syncWorkAfterChapterSave(WorkEntity work, ChapterVisibility visibility) {
@@ -369,12 +348,12 @@ public class ChapterApplicationService {
     private void validateChapterForPublication(WorkEntity work, ChapterEntity chapter) {
         ChapterFormat format = chapter.getFormat();
         ChapterType chapterType = chapter.getChapterType();
-        validateChapterTypeAndNumber(chapter.getChapterNumber(), chapterType);
+        ChapterContentSupport.validateChapterTypeAndNumber(chapter.getChapterNumber(), chapterType);
         MangaEditorialPolicy.assertTypeAllowedForFormat(chapterType, format);
         if (chapterType == ChapterType.FRONTISPIECE && format != ChapterFormat.PROSE) {
             throw new IllegalArgumentException("Frontispício aceita apenas formato PROSE com blocos.");
         }
-        assertChapterFormatMatchesWork(work, format);
+        ChapterContentSupport.assertFormatMatchesWork(work, format);
         validateWorkPublicationTypeForChapter(work, chapterType, false);
 
         if (format == ChapterFormat.PROSE) {
@@ -439,24 +418,6 @@ public class ChapterApplicationService {
             }
         } else if (chapterType == ChapterType.ONESHOT_CHAPTER) {
             throw new IllegalArgumentException("Tipo ONESHOT_CHAPTER é exclusivo de obras One-Shot.");
-        }
-    }
-
-    private void assertChapterFormatMatchesWork(WorkEntity work, ChapterFormat chapterFormat) {
-        boolean formatMatchesWork = work.getFormat() == WorkFormat.MANGA
-                ? chapterFormat == ChapterFormat.IMAGE_PAGES
-                : chapterFormat == ChapterFormat.PROSE;
-        if (!formatMatchesWork) {
-            throw new IllegalArgumentException("O formato do capítulo deve corresponder ao formato da obra.");
-        }
-    }
-
-    private void validateChapterTypeAndNumber(Integer chapterNumber, ChapterType chapterType) {
-        if (chapterType == ChapterType.PROLOGUE && chapterNumber != 0) {
-            throw new IllegalArgumentException("Prólogo deve ser o capítulo 0.");
-        }
-        if (chapterType != ChapterType.PROLOGUE && chapterNumber == 0) {
-            throw new IllegalArgumentException("O capítulo 0 é reservado para o prólogo.");
         }
     }
 
