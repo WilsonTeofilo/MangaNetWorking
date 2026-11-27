@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useMangaChapterEditor, UseMangaChapterEditorProps } from '../useMangaChapterEditor';
+import { storageApi } from '../../../../api/storageApi';
 
 // Mock do contexto de autenticação com capacidade de alterar uid
 const mockAuthState = {
@@ -237,6 +238,28 @@ describe('useMangaChapterEditor', () => {
 
     expect(result.current.recoverable).toBeNull();
     expect(localStorage.getItem(draftKey)).toBeNull();
+    unmount();
+  });
+
+  it('preserva páginas e exibe erro quando uploadBatch falha na publicação', async () => {
+    vi.mocked(storageApi.uploadBatch).mockRejectedValueOnce(new Error('Falha de rede no upload'));
+
+    const { result, unmount } = renderHook(() => useMangaChapterEditor(defaultProps));
+    const pageFile = new File(['img'], 'page-1.jpg', { type: 'image/jpeg' });
+    Object.defineProperty(pageFile, 'size', { value: 2048 });
+
+    act(() => {
+      result.current.setChapterTitle('Capítulo Teste');
+      result.current.addPages([pageFile]);
+    });
+
+    await act(async () => {
+      await result.current.publish();
+    });
+
+    expect(result.current.error).toBe('Falha de rede no upload');
+    expect(result.current.pages).toHaveLength(1);
+    expect(result.current.busy).toBe(false);
     unmount();
   });
 });
