@@ -35,9 +35,11 @@ export const ORDER_OPTIONS: ReadonlyArray<{ value: CatalogOrder; label: string }
 export type CatalogStatus = 'all' | 'ongoing' | 'completed' | 'hiatus';
 export type CatalogOrder = 'relevance' | 'recent' | 'updated' | 'views' | 'title';
 export type CatalogAudience = 'all' | 'shonen' | 'seinen';
+export type CatalogPublicationType = 'all' | 'SERIALIZED' | 'ONE_SHOT';
 
 export interface CatalogFilters {
   formato: FormatFilter;
+  tipoPublicacao: CatalogPublicationType;
   /** Nomes do enum do backend (`ACAO`, `SCI_FI`...). */
   generos: string[];
   status: CatalogStatus;
@@ -50,6 +52,7 @@ export interface CatalogFilters {
 
 export const DEFAULT_CATALOG_FILTERS: CatalogFilters = {
   formato: 'all',
+  tipoPublicacao: 'all',
   generos: [],
   status: 'all',
   publico: 'all',
@@ -61,6 +64,7 @@ export const DEFAULT_CATALOG_FILTERS: CatalogFilters = {
 
 export const CATALOG_PARAM_KEYS = [
   'formato',
+  'publicacao',
   'genero',
   'status',
   'publico',
@@ -89,10 +93,19 @@ export function readCatalogFilters(search: string): CatalogFilters {
   const status = params.get('status');
   const publico = params.get('publico');
   const ordem = params.get('ordem');
+  const publicacao = params.get('publicacao');
   const page = Number(params.get('pagina') ?? '0');
+
+  const tipoPublicacao: CatalogPublicationType =
+    publicacao === 'one-shot'
+      ? 'ONE_SHOT'
+      : publicacao === 'series'
+      ? 'SERIALIZED'
+      : 'all';
 
   return {
     formato: formatFromParam(params.get('formato')),
+    tipoPublicacao,
     generos: Array.from(new Set(generos)),
     status: STATUS_OPTIONS.some((option) => option.value === status) ? (status as CatalogStatus) : 'all',
     publico: AUDIENCE_OPTIONS.some((option) => option.value === publico) ? (publico as CatalogAudience) : 'all',
@@ -108,6 +121,8 @@ export function writeCatalogFilters(filters: CatalogFilters): string {
   const params = new URLSearchParams();
   const formato = formatToParam(filters.formato);
   if (formato) params.set('formato', formato);
+  if (filters.tipoPublicacao === 'SERIALIZED') params.set('publicacao', 'series');
+  else if (filters.tipoPublicacao === 'ONE_SHOT') params.set('publicacao', 'one-shot');
   filters.generos.forEach((genero) => params.append('genero', genero));
   if (filters.status !== 'all') params.set('status', filters.status);
   if (filters.publico !== 'all') params.set('publico', filters.publico);
@@ -121,6 +136,12 @@ export function writeCatalogFilters(filters: CatalogFilters): string {
 /** Pílulas de filtro ativo (rótulo + ação de remover). */
 export function activeFilterPills(filters: CatalogFilters): Array<{ key: string; label: string }> {
   const pills: Array<{ key: string; label: string }> = [];
+  if (filters.tipoPublicacao !== 'all') {
+    pills.push({
+      key: 'tipoPublicacao',
+      label: filters.tipoPublicacao === 'ONE_SHOT' ? 'One-Shots' : 'Séries',
+    });
+  }
   filters.generos.forEach((genero) => {
     const label = CATALOG_GENRES.find((genre) => genre.value === genero)?.label ?? genero;
     pills.push({ key: `genero:${genero}`, label });
@@ -149,6 +170,8 @@ export function removePill(filters: CatalogFilters, key: string): CatalogFilters
     return { ...filters, generos: filters.generos.filter((value) => value !== genero), page: 0 };
   }
   switch (key) {
+    case 'tipoPublicacao':
+      return { ...filters, tipoPublicacao: 'all', page: 0 };
     case 'status':
       return { ...filters, status: 'all', page: 0 };
     case 'publico':

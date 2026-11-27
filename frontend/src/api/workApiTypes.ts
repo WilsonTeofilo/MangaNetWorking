@@ -77,6 +77,7 @@ export interface FeedWorkDto {
   genres: string[];
   status?: string | null;
   format?: 'MANGA' | 'LIGHT_NOVEL';
+  publicationType?: WorkPublicationType | null;
   totalViews?: number | null;
   totalLikes?: number | null;
   totalFavorites?: number | null;
@@ -145,6 +146,7 @@ export interface WorkDetailsDto {
   bannerUrl?: string | null;
   status?: string | null;
   format?: 'MANGA' | 'LIGHT_NOVEL';
+  publicationType?: WorkPublicationType | null;
   genres: string[];
   totalChapters: number;
   totalViews: number;
@@ -230,6 +232,7 @@ export interface CatalogWorkDto {
   synopsis?: string | null;
   coverUrl?: string | null;
   format?: WorkFormatDto | null;
+  publicationType?: WorkPublicationType | null;
   genres: string[];
   status?: string | null;
   totalChapters: number;
@@ -258,6 +261,7 @@ export interface CatalogPageDto {
 
 export interface CatalogQuery {
   formato?: 'manga' | 'light-novel';
+  tipoPublicacao?: 'serialized' | 'one-shot';
   genero?: string[];
   status?: 'ongoing' | 'completed' | 'hiatus';
   publico?: 'shonen' | 'seinen';

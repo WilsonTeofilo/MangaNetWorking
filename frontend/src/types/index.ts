@@ -118,6 +118,7 @@ export interface Work {
   genres: Genre[];
   status: 'ongoing' | 'completed' | 'hiatus';
   format?: 'MANGA' | 'LIGHT_NOVEL';
+  publicationType?: WorkPublicationType;
   totalChapters: number;
   totalViews: number;
   /** Soma das curtidas reais dos capítulos; não há curtida direta da obra. */

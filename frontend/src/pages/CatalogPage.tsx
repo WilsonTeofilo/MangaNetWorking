@@ -86,6 +86,12 @@ export function CatalogPage({ onSelectWork, onPublishWork }: CatalogPageProps) {
       <p className="sr-only" aria-live="polite">
         {`${totalLabel}. Formato: ${
           filters.formato === 'all' ? 'tudo' : filters.formato === 'MANGA' ? 'mangá' : 'light novel'
+        }. Publicação: ${
+          filters.tipoPublicacao === 'all'
+            ? 'todas'
+            : filters.tipoPublicacao === 'ONE_SHOT'
+            ? 'one-shots'
+            : 'séries'
         }.`}
       </p>
     </div>

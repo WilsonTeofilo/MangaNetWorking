@@ -43,6 +43,7 @@ export const workApi = {
   getCatalog(query: CatalogQuery) {
     const params = new URLSearchParams();
     if (query.formato) params.set('formato', query.formato);
+    if (query.tipoPublicacao) params.set('tipoPublicacao', query.tipoPublicacao);
     (query.genero ?? []).forEach((genero) => params.append('genero', genero));
     if (query.status) params.set('status', query.status);
     if (query.publico) params.set('publico', query.publico);

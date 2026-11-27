@@ -7,6 +7,7 @@ import { HomeHeroSection } from '../components/home/HomeHeroSection';
 import { HomeFormatBar } from '../components/home/HomeFormatBar';
 import { HomeRecentReleases } from '../components/home/HomeRecentReleases';
 import { HomeRankingsSidebar } from '../components/home/HomeRankingsSidebar';
+import { HomeOneShotsSection } from '../components/home/HomeOneShotsSection';
 
 export interface HomePageProps {
   onSelectWork: (work: Work) => void;
@@ -138,6 +139,15 @@ export function HomePage({
             </div>
           )}
         </div>
+
+        {/* 4. SEÇÃO DEDICADA DE ONE-SHOTS */}
+        <HomeOneShotsSection
+          works={[...discovery.hero, ...discovery.trendingManga, ...discovery.trendingLightNovel]}
+          onSelectWork={onSelectWork}
+          onNavigateToCatalog={onNavigateToCatalog}
+          favorites={user?.favorites}
+          isAuthenticated={isAuthenticated}
+        />
 
         {/* 5. AVISO COLD-START ÚNICO (UMA ÚNICA NOTIFICAÇÃO CONDICIONAL) */}
         {coldStartCta}
