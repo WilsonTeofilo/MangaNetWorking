@@ -1,5 +1,6 @@
 package com.manganetworking.service;
 
+import com.manganetworking.config.properties.PlatformProperties;
 import com.manganetworking.controller.dto.vip.CreateVipSubscriptionRequestDto;
 import com.manganetworking.controller.dto.vip.VipStatusResponseDto;
 import com.manganetworking.domain.enums.VipSubscriptionStatus;
@@ -33,15 +34,17 @@ import java.util.UUID;
 public class VipSubscriptionApplicationService {
 
     private static final Logger log = LoggerFactory.getLogger(VipSubscriptionApplicationService.class);
-    private static final BigDecimal PRICE_PER_MONTH = new BigDecimal("9.90");
 
     private final VipSubscriptionRepository vipRepo;
     private final UserRepository userRepo;
+    private final PlatformProperties properties;
 
     public VipSubscriptionApplicationService(VipSubscriptionRepository vipRepo,
-                                             UserRepository userRepo) {
+                                             UserRepository userRepo,
+                                             PlatformProperties properties) {
         this.vipRepo = vipRepo;
         this.userRepo = userRepo;
+        this.properties = properties;
     }
 
     @Transactional
@@ -60,7 +63,10 @@ public class VipSubscriptionApplicationService {
         }
 
         int months = request.durationMonths();
-        BigDecimal amount = PRICE_PER_MONTH.multiply(BigDecimal.valueOf(months));
+        BigDecimal pricePerMonth = properties != null && properties.getVipPrice() != null
+                ? properties.getVipPrice()
+                : new BigDecimal("23.00");
+        BigDecimal amount = pricePerMonth.multiply(BigDecimal.valueOf(months));
         LocalDateTime expiresAt = LocalDateTime.now().plusMonths(months);
 
         VipSubscriptionEntity sub = new VipSubscriptionEntity();

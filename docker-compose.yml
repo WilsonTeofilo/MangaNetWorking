@@ -108,7 +108,7 @@ services:
       MAIL_FROM: ${MAIL_FROM:-nao-responda@localhost}
       MAIL_FROM_NAME: ${MAIL_FROM_NAME:-MangaNetWorking}
       PUBLIC_FRONTEND_URL: ${PUBLIC_FRONTEND_URL:-http://localhost:5180}
-      PLATFORM_CORS_ALLOWED_ORIGINS: ${PLATFORM_CORS_ALLOWED_ORIGINS:-http://localhost:5180,http://127.0.0.1:5180,http://192.168.1.8:5180,http://localhost:5173,http://127.0.0.1:5173}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5180,http://127.0.0.1:5180,http://192.168.1.8:5180,http://localhost:5173,http://127.0.0.1:5173}
       PASSWORD_RESET_TOKEN_TTL: ${PASSWORD_RESET_TOKEN_TTL:-PT30M}
       # Token de coleta de metricas (Bearer) e segredo do webhook de bounce.
       # Vazio = webhook desabilitado e metricas restritas ao papel de moderacao.

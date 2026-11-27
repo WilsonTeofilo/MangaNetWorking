@@ -114,7 +114,7 @@ services:
       COOKIE_SECURE: "true"
       # O frontend Nginx é o único proxy confiável e acrescenta o IP real ao X-Forwarded-For.
       TRUST_FORWARDED_HEADERS: "true"
-      STORAGE_UPLOAD_DIR: /data/uploads
+      UPLOAD_DIR: /data/uploads
     volumes:
       - storage_prod_uploads:/data/uploads
     networks:
