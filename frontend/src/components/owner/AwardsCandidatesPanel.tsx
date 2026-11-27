@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Trophy, RefreshCw, AlertTriangle, Eye, Heart, Star, BookOpen, Flag } from 'lucide-react';
 import { ownerApi, AwardsCandidatesResponse, AwardsCandidateItem } from '../../api/ownerApi';
 import { Button } from '../ui/Button';
@@ -41,15 +41,12 @@ function CandidateCard({ item, rank }: { item: AwardsCandidateItem; rank: number
       </span>
 
       <div className="flex flex-col gap-1">
-        <a
-          href={`/works/${item.slug}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-display text-base uppercase font-bold hover:underline line-clamp-1"
-        >
+        <span className="font-display text-base uppercase font-bold line-clamp-1">
           {item.title}
-        </a>
-        <span className="font-body text-xs text-[var(--mn-mute)]">@{item.authorHandle}</span>
+        </span>
+        <span className="font-body text-xs text-[var(--mn-mute)]">
+          @{item.authorHandle} · /{item.slug}
+        </span>
       </div>
 
       <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm font-body">
@@ -110,7 +107,7 @@ function FormatSection({
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export function AwardsCandidatesPanel() {
-  const semesterOptions = buildSemesterOptions();
+  const semesterOptions = useMemo(() => buildSemesterOptions(), []);
   const [semester, setSemester] = useState(semesterOptions[0]?.value ?? '');
   const [data, setData] = useState<AwardsCandidatesResponse | null>(null);
   const [isLoading, setIsLoading] = useState(false);

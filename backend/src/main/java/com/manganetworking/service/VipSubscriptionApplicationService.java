@@ -24,43 +24,43 @@ import java.util.UUID;
  *
  * <p>Responsabilidades:</p>
  * <ul>
- *   <li>Criar registro PENDING_PAYMENT para o usuário confirmar o PIX</li>
- *   <li>Ativar a assinatura manualmente (apenas Owner)</li>
+ *   <li>Criar registro PENDING_PAYMENT (cancelando pendentes anteriores para evitar acúmulo)</li>
+ *   <li>Ativar a assinatura manualmente com lock pessimista (estendendo se já ativo)</li>
  *   <li>Expirar automaticamente assinaturas vencidas via scheduler</li>
  * </ul>
- *
- * <p><strong>Nota de segurança:</strong> este service não valida a flag
- * {@code platform.monetization.vip-enabled} — a validação é responsabilidade
- * exclusiva do {@link com.manganetworking.controller.VipSubscriptionController}.</p>
  */
 @Service
 public class VipSubscriptionApplicationService {
 
     private static final Logger log = LoggerFactory.getLogger(VipSubscriptionApplicationService.class);
-
-    /** Preço fixo por mês de VIP (pode ser externalizado para configuração futura). */
     private static final BigDecimal PRICE_PER_MONTH = new BigDecimal("9.90");
 
     private final VipSubscriptionRepository vipRepo;
     private final UserRepository userRepo;
 
     public VipSubscriptionApplicationService(VipSubscriptionRepository vipRepo,
-                                              UserRepository userRepo) {
+                                             UserRepository userRepo) {
         this.vipRepo = vipRepo;
         this.userRepo = userRepo;
     }
 
-    // ─── Criação de assinatura pendente ─────────────────────────────────────
-
     @Transactional
     public VipStatusResponseDto createPending(UUID userId, CreateVipSubscriptionRequestDto request) {
         UserEntity user = userRepo.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException("Usuário não encontrado: " + userId));
+                .orElseThrow(() -> new IllegalArgumentException("Usuário não encontrado."));
+
+        // Cancela pedidos pendentes anteriores para evitar spam/acúmulo na tabela
+        List<VipSubscriptionEntity> pending = vipRepo.findAllByUserIdAndStatus(
+                userId, VipSubscriptionStatus.PENDING_PAYMENT);
+        for (VipSubscriptionEntity old : pending) {
+            old.setStatus(VipSubscriptionStatus.CANCELLED);
+        }
+        if (!pending.isEmpty()) {
+            vipRepo.saveAll(pending);
+        }
 
         int months = request.durationMonths();
         BigDecimal amount = PRICE_PER_MONTH.multiply(BigDecimal.valueOf(months));
-
-        // Calcula a expiração a partir de agora (pois não sabemos quando o PIX será pago)
         LocalDateTime expiresAt = LocalDateTime.now().plusMonths(months);
 
         VipSubscriptionEntity sub = new VipSubscriptionEntity();
@@ -70,11 +70,8 @@ public class VipSubscriptionApplicationService {
         sub.setExpiresAt(expiresAt);
         sub.setStatus(VipSubscriptionStatus.PENDING_PAYMENT);
 
-        VipSubscriptionEntity saved = vipRepo.save(sub);
-        return toStatusDto(saved);
+        return toStatusDto(vipRepo.save(sub));
     }
-
-    // ─── Consulta de status ──────────────────────────────────────────────────
 
     @Transactional(readOnly = true)
     public Optional<VipStatusResponseDto> getLatestStatus(UUID userId) {
@@ -82,21 +79,23 @@ public class VipSubscriptionApplicationService {
                 .map(this::toStatusDto);
     }
 
-    // ─── Ativação manual pelo Owner ──────────────────────────────────────────
-
     @Transactional
     public VipStatusResponseDto activate(UUID subscriptionId, UUID ownerUserId) {
-        VipSubscriptionEntity sub = vipRepo.findById(subscriptionId)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Assinatura não encontrada: " + subscriptionId));
+        VipSubscriptionEntity sub = vipRepo.findByIdForUpdate(subscriptionId)
+                .orElseThrow(() -> new IllegalArgumentException("Assinatura não encontrada."));
 
         if (sub.getStatus() != VipSubscriptionStatus.PENDING_PAYMENT) {
             throw new IllegalStateException(
                     "Apenas assinaturas PENDING_PAYMENT podem ser ativadas. Status atual: " + sub.getStatus());
         }
 
+        UserEntity user = sub.getUser();
         LocalDateTime now = LocalDateTime.now();
-        LocalDateTime expiresAt = now.plusMonths(sub.getDurationMonths());
+        // Se o usuário já possui VIP ativo, estende a partir do vencimento atual
+        LocalDateTime baseStart = (user.isVipActive() && user.getVipExpiresAt() != null)
+                ? user.getVipExpiresAt()
+                : now;
+        LocalDateTime expiresAt = baseStart.plusMonths(sub.getDurationMonths());
 
         sub.setStatus(VipSubscriptionStatus.ACTIVE);
         sub.setStartsAt(now);
@@ -104,47 +103,32 @@ public class VipSubscriptionApplicationService {
         sub.setActivatedBy(ownerUserId);
         sub.setActivatedAt(now);
 
-        // Propaga VIP para o perfil do usuário
-        UserEntity user = sub.getUser();
         user.setVip(true);
         user.setVipExpiresAt(expiresAt);
         userRepo.save(user);
 
         log.info("VIP ativado para user={} até {} por owner={}", user.getId(), expiresAt, ownerUserId);
-
         return toStatusDto(vipRepo.save(sub));
     }
 
-    // ─── Scheduler: rebaixamento automático ─────────────────────────────────
-
-    /**
-     * Executa a cada hora para rebaixar usuários com VIP expirado.
-     * Sobrecarga mínima: query indexada em (status, expires_at).
-     */
     @Scheduled(cron = "0 0 * * * *")
     @Transactional
     public void expireVipSubscriptions() {
         List<VipSubscriptionEntity> expired = vipRepo.findExpiredActive(LocalDateTime.now());
-
         for (VipSubscriptionEntity sub : expired) {
             sub.setStatus(VipSubscriptionStatus.EXPIRED);
-            vipRepo.save(sub);
-
             UserEntity user = sub.getUser();
             if (user != null) {
                 user.setVip(false);
                 user.setVipExpiresAt(null);
                 userRepo.save(user);
-                log.info("VIP expirado e rebaixado para user={}", user.getId());
             }
         }
-
         if (!expired.isEmpty()) {
+            vipRepo.saveAll(expired);
             log.info("Rebaixamento VIP concluído: {} assinaturas expiradas.", expired.size());
         }
     }
-
-    // ─── Mapper ─────────────────────────────────────────────────────────────
 
     private VipStatusResponseDto toStatusDto(VipSubscriptionEntity sub) {
         return new VipStatusResponseDto(

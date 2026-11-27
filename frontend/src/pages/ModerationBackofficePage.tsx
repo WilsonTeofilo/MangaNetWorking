@@ -141,17 +141,19 @@ export function ModerationBackofficePage({ onBack }: ModerationBackofficePagePro
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          <Button
-            variant="secondary"
-            onClick={loadReports}
-            disabled={isLoading}
-            className="flex items-center gap-2 !text-xs !py-2"
-          >
-            <RefreshCw size={14} className={isLoading ? 'animate-spin' : ''} />
-            <span>ATUALIZAR FILA</span>
-          </Button>
-        </div>
+        {activeTab === 'reports' && (
+          <div className="flex items-center gap-3">
+            <Button
+              variant="secondary"
+              onClick={loadReports}
+              disabled={isLoading}
+              className="flex items-center gap-2 !text-xs !py-2"
+            >
+              <RefreshCw size={14} className={isLoading ? 'animate-spin' : ''} />
+              <span>ATUALIZAR FILA</span>
+            </Button>
+          </div>
+        )}
       </header>
 
       {/* Abas de navegação do backoffice — aba Premiação visível apenas para Owner */}

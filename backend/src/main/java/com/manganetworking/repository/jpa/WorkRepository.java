@@ -1,6 +1,9 @@
 package com.manganetworking.repository.jpa;
 
+import com.manganetworking.domain.enums.WorkFormat;
+import com.manganetworking.domain.enums.WorkStatus;
 import com.manganetworking.domain.relational.WorkEntity;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
@@ -8,6 +11,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -20,6 +25,27 @@ public interface WorkRepository extends JpaRepository<WorkEntity, UUID>, JpaSpec
     /** Carrega as obras com o autor em um único SELECT (evita N+1 na rotação de Season). */
     @Query("select w from WorkEntity w join fetch w.author")
     List<WorkEntity> findAllWithAuthor();
+
+    /**
+     * Consulta paginada no banco para os candidatos da Premiação Semestral.
+     * Evita carregar toda a tabela works em memória e filtra apenas status públicos.
+     */
+    @Query("""
+            select w from WorkEntity w
+            join fetch w.author
+            where w.format = :format
+              and w.status in :statuses
+              and w.createdAt >= :start
+              and w.createdAt < :end
+            order by w.totalViews desc, w.totalLikes desc
+            """)
+    List<WorkEntity> findTopAwardCandidates(
+            @Param("format") WorkFormat format,
+            @Param("statuses") Collection<WorkStatus> statuses,
+            @Param("start") LocalDateTime start,
+            @Param("end") LocalDateTime end,
+            Pageable pageable
+    );
 
     /**
      * Contadores atômicos: dois leitores curtindo ao mesmo tempo não podem perder

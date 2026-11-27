@@ -24,7 +24,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Garante que a estrutura VIP pré-pago via PIX (Cofre Único) respeita:
- * 1) Feature flag platform.monetization.vip-enabled=false -> 410 Gone
+ * 1) Feature flag platform.monetization.vip-enabled=false -> 410 Gone (via GlobalExceptionHandler)
  * 2) Autorização server-side (anônimo -> 401; não-owner em /api/owner/vip/** -> 403)
  */
 @WebMvcTest(controllers = {VipSubscriptionController.class, OwnerVipController.class})
@@ -51,27 +51,27 @@ class VipSubscriptionControllerTest {
     }
 
     @Test
-    @WithMockUser(username = "00000000-0000-0000-0000-000000000001", roles = "READER")
+    @WithMockUser(roles = "READER")
     @DisplayName("Autenticado em /api/vip/pix/status com vip-enabled=false → 410 Gone")
     void authenticated_status_whenDisabled_returns410() throws Exception {
         mockMvc.perform(get("/api/vip/pix/status"))
                 .andExpect(status().isGone())
-                .andExpect(jsonPath("$.error").value("FEATURE_DISABLED"));
+                .andExpect(jsonPath("$.status").value(410));
     }
 
     @Test
-    @WithMockUser(username = "00000000-0000-0000-0000-000000000001", roles = "READER")
+    @WithMockUser(roles = "READER")
     @DisplayName("Autenticado em /api/vip/pix/create-pending com vip-enabled=false → 410 Gone")
     void authenticated_createPending_whenDisabled_returns410() throws Exception {
         mockMvc.perform(post("/api/vip/pix/create-pending")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"durationMonths\": 1}"))
                 .andExpect(status().isGone())
-                .andExpect(jsonPath("$.error").value("FEATURE_DISABLED"));
+                .andExpect(jsonPath("$.status").value(410));
     }
 
     @Test
-    @WithMockUser(username = "00000000-0000-0000-0000-000000000001", roles = "CREATOR")
+    @WithMockUser(roles = "CREATOR")
     @DisplayName("CREATOR em /api/owner/vip/activate/{id} → 403 Forbidden")
     void creator_activate_isForbidden() throws Exception {
         mockMvc.perform(post("/api/owner/vip/activate/" + UUID.randomUUID()))
@@ -79,11 +79,11 @@ class VipSubscriptionControllerTest {
     }
 
     @Test
-    @WithMockUser(username = "00000000-0000-0000-0000-000000000099", roles = "OWNER")
+    @WithMockUser(roles = "OWNER")
     @DisplayName("OWNER em /api/owner/vip/activate/{id} com vip-enabled=false → 410 Gone")
     void owner_activate_whenDisabled_returns410() throws Exception {
         mockMvc.perform(post("/api/owner/vip/activate/" + UUID.randomUUID()))
                 .andExpect(status().isGone())
-                .andExpect(jsonPath("$.error").value("FEATURE_DISABLED"));
+                .andExpect(jsonPath("$.status").value(410));
     }
 }
