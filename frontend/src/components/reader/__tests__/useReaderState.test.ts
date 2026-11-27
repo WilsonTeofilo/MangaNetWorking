@@ -236,4 +236,33 @@ describe('useReaderState (TASK-LN-04B: fallback listVolumes)', () => {
 
     unmount();
   });
+
+  it('mantém adSlot nulo na abertura e conclusão enquanto FEATURE_FLAGS.adsEnabled for false', async () => {
+    const { result, unmount } = renderHook(useReaderState, {
+      work: {
+        ...baseWorkEmpty,
+        id: 'w-ads',
+        slug: 'manga-ads-off',
+        title: 'Manga Sem Ads',
+        format: 'MANGA',
+        chapters: [baseChapter],
+      },
+      chapter: { ...baseChapter, format: 'IMAGE_PAGES', pages: ['p1.jpg'] },
+    });
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(result.current.adSlot).toBeNull();
+
+    act(() => {
+      result.current.finishChapter();
+    });
+
+    expect(result.current.chapterFinished).toBe(true);
+    expect(result.current.adSlot).toBeNull();
+
+    unmount();
+  });
 });

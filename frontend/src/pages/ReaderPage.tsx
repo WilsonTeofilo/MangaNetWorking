@@ -13,6 +13,7 @@ import { ReaderProgressBar } from '../components/reader/ReaderProgressBar';
 import { ReaderNavigationFooter } from '../components/reader/ReaderNavigationFooter';
 import { ReaderEarlyAccessLock } from '../components/reader/ReaderEarlyAccessLock';
 import { PROSE_THEME_STYLES } from '../components/reader/readerTypes';
+import { FEATURE_FLAGS } from '../config/featureFlags';
 
 interface ReaderPageProps {
   work: Work;
@@ -226,9 +227,9 @@ export function ReaderPage({
         onNavigateChapter={onNavigateChapter}
       />
 
-      {/* 4. Anúncio em Overlay */}
+      {/* 4. Anúncio em Overlay (desligado por FEATURE_FLAGS.adsEnabled até ativação real) */}
       <AdOverlay
-        open={state.adSlot !== null}
+        open={FEATURE_FLAGS.adsEnabled && state.adSlot !== null}
         slot={state.adSlot ?? 'start'}
         seconds={AD_SECONDS}
         workTitle={work.title}

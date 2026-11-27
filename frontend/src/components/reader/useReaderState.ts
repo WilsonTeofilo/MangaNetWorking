@@ -20,6 +20,7 @@ import {
   saveMangaFitMode,
 } from './mangaReaderSettingsStorage';
 import { AdSlot } from '../ads/AdOverlay';
+import { FEATURE_FLAGS } from '../../config/featureFlags';
 
 const AD_EVERY_PAGES = 30;
 
@@ -126,7 +127,9 @@ export function useReaderState({
     if (endTriggeredRef.current) return;
     endTriggeredRef.current = true;
     setChapterFinished(true);
-    setAdSlot('end');
+    if (FEATURE_FLAGS.adsEnabled) {
+      setAdSlot('end');
+    }
   };
 
   const replayChapter = () => {
@@ -186,7 +189,7 @@ export function useReaderState({
     lastCountedPageRef.current = 1;
     endTriggeredRef.current = false;
     initialPageAppliedRef.current = null;
-    setAdSlot('start');
+    setAdSlot(FEATURE_FLAGS.adsEnabled ? 'start' : null);
 
     const offlineMeta = offlineStorage.getOfflineChapters().find((c) => c.chapterId === chapter.id);
     if (offlineMeta && offlineMeta.pages.length > 0) {
@@ -283,9 +286,9 @@ export function useReaderState({
     }
   }, [work.slug, chapter.number, initialPage]);
 
-  // Anúncio a cada 30 páginas lidas (apenas imagem)
+  // Anúncio a cada 30 páginas lidas (apenas imagem, quando anúncios reais estiverem habilitados)
   useEffect(() => {
-    if (chapterFormat === 'PROSE') return;
+    if (!FEATURE_FLAGS.adsEnabled || chapterFormat === 'PROSE') return;
     if (currentPage <= lastCountedPageRef.current) return;
     const adv = currentPage - lastCountedPageRef.current;
     lastCountedPageRef.current = currentPage;

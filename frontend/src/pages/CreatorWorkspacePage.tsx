@@ -243,10 +243,6 @@ export function CreatorWorkspacePage({
         <CreatorMissionsPanel
           missions={workspace.missions || []}
           boostMultiplier={workspace.engagementBoostMul || 1}
-          walletBalanceBrl={Number(workspace.walletBalanceBrl || 0)}
-          totalDonationsBrl={Number(workspace.totalDonationsBrl || 0)}
-          monthlyMembersCount={workspace.monthlyMembersCount || 0}
-          membershipPriceBrl={Number(workspace.membershipPriceBrl || 0)}
         />
       )}
 

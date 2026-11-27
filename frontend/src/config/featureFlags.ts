@@ -6,4 +6,5 @@
 export const FEATURE_FLAGS = {
   creatorMonetization: false,
   vipMembership: false,
+  adsEnabled: false,
 } as const;

@@ -1,89 +1,73 @@
-import { Check } from 'lucide-react';
+import { Check, Trophy } from 'lucide-react';
 import { Win } from '../ui/Win';
 import { CreatorMissionDto } from '../../api/creatorApi';
 
 /**
- * Painel de Missões & Ganhos do criador (bloco apresentacional).
+ * Painel de Missões & Engajamento do criador (bloco apresentacional).
  *
- * Recebe os dados já calculados pelo servidor e não recalcula progresso, recompensa nem
- * saldo. Extraído do container do workspace para que cada arquivo tenha uma
- * responsabilidade só.
+ * Recebe os dados já calculados pelo servidor e exibe o progresso das missões
+ * da banca e o multiplicador de descoberta no feed (sem repasses/monetização direta).
  */
 export interface CreatorMissionsPanelProps {
   missions: CreatorMissionDto[];
   boostMultiplier: number;
-  walletBalanceBrl: number;
-  totalDonationsBrl: number;
-  monthlyMembersCount: number;
-  membershipPriceBrl: number;
-}
-
-/** Formata valores monetários em reais (pt-BR). */
-function formatBrl(value: number): string {
-  if (!Number.isFinite(value)) return 'R$ —';
-  return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
 export function CreatorMissionsPanel({
   missions,
   boostMultiplier,
-  walletBalanceBrl,
-  totalDonationsBrl,
-  monthlyMembersCount,
-  membershipPriceBrl,
 }: CreatorMissionsPanelProps) {
   return (
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
-        
-        {/* Janela de Missões Semanais */}
-        <Win title="MISSÕES DA BANCA">
-          <div className="space-y-4">
-            <div className="border-b border-[var(--mn-line)] pb-2">
-              <span className="font-pixel text-[12px] text-[var(--mn-yellow)]">
-                MISSÕES DA BANCA
-              </span>
-            </div>
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
+      {/* Janela de Missões Semanais */}
+      <Win title="MISSÕES DA BANCA">
+        <div className="space-y-4">
+          <div className="border-b border-[var(--mn-line)] pb-2">
+            <span className="font-pixel text-[12px] text-[var(--mn-yellow)]">
+              MISSÕES DA BANCA
+            </span>
+          </div>
 
-            {missions.length > 0 && (
-              <div className="space-y-3">
-                {missions.map((mission) => (
-                  <div
-                    key={mission.id}
-                    className={`p-3 border-2 space-y-1 ${
-                      mission.completed
-                        ? 'border-[var(--mn-ink)] bg-[var(--mn-ink)]'
-                        : 'border-[var(--mn-line)] bg-[var(--mn-ink-2)]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-display text-sm text-[var(--mn-paper)] uppercase">
-                        {mission.title}
-                      </span>
-                      {mission.completed ? (
-                        <Check size={16} className="text-[var(--mn-yellow)]" />
-                      ) : (
-                        <span className="font-pixel text-[12px] text-[var(--mn-mute)]">EM PROGRESSO</span>
-                      )}
-                    </div>
-                    {mission.description && (
-                      <p className="font-body text-xs text-[var(--mn-mute)]">{mission.description}</p>
-                    )}
-                    <span className="font-pixel text-[12px] text-[var(--mn-yellow)] block mt-1">
-                      PROGRESSO: {mission.currentProgress}/{mission.targetGoal}
+          {missions.length > 0 && (
+            <div className="space-y-3">
+              {missions.map((mission) => (
+                <div
+                  key={mission.id}
+                  className={`p-3 border-2 space-y-1 ${
+                    mission.completed
+                      ? 'border-[var(--mn-ink)] bg-[var(--mn-ink)]'
+                      : 'border-[var(--mn-line)] bg-[var(--mn-ink-2)]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-display text-sm text-[var(--mn-paper)] uppercase">
+                      {mission.title}
                     </span>
-                    {mission.boostRewardMultiplier ? (
-                      <span className="font-pixel text-[12px] text-[var(--mn-yellow)] block">
-                        RECOMPENSA: +{Math.round((mission.boostRewardMultiplier - 1) * 100)}% DESCOBERTA
-                        NO FEED POR {mission.boostDurationHours ?? 48}H
-                      </span>
-                    ) : null}
+                    {mission.completed ? (
+                      <Check size={16} className="text-[var(--mn-yellow)]" />
+                    ) : (
+                      <span className="font-pixel text-[12px] text-[var(--mn-mute)]">EM PROGRESSO</span>
+                    )}
                   </div>
-                ))}
-              </div>
-            )}
+                  {mission.description && (
+                    <p className="font-body text-xs text-[var(--mn-mute)]">{mission.description}</p>
+                  )}
+                  <span className="font-pixel text-[12px] text-[var(--mn-yellow)] block mt-1">
+                    PROGRESSO: {mission.currentProgress}/{mission.targetGoal}
+                  </span>
+                  {mission.boostRewardMultiplier ? (
+                    <span className="font-pixel text-[12px] text-[var(--mn-yellow)] block">
+                      RECOMPENSA: +{Math.round((mission.boostRewardMultiplier - 1) * 100)}% DESCOBERTA
+                      NO FEED POR {mission.boostDurationHours ?? 48}H
+                    </span>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          )}
 
-            {/* Fallback de demonstração quando o servidor não devolve missões (sem sessão de criador). */}
-            {import.meta.env.DEV && missions.length === 0 && (
+          {/* Fallback de demonstração apenas em DEV quando o servidor não devolve missões. */}
+          {import.meta.env.DEV && missions.length === 0 && (
             <div className="space-y-3">
               <div className="p-3 border-2 border-[var(--mn-ink)] bg-[var(--mn-ink)] space-y-1">
                 <div className="flex items-center justify-between">
@@ -127,62 +111,41 @@ export function CreatorMissionsPanel({
                 </p>
               </div>
             </div>
-            )}
+          )}
+        </div>
+      </Win>
+
+      {/* Janela de Descoberta & Premiação Semestral */}
+      <Win title="IMPULSO & PREMIAÇÃO SEMESTRAL">
+        <div className="space-y-4">
+          <div className="border-b border-[var(--mn-line)] pb-2 flex items-center gap-2">
+            <Trophy size={16} className="text-[var(--mn-yellow)]" aria-hidden="true" />
+            <span className="font-pixel text-[12px] text-[var(--mn-yellow)]">
+              DESCOBERTA NO FEED & PREMIAÇÃO
+            </span>
           </div>
-        </Win>
 
-        {/* Janela de Ganhos Financeiros Transparentes */}
-        <Win title="GANHOS DA TEMPORADA">
-          <div className="space-y-4">
-            <div className="border-b border-[var(--mn-line)] pb-2">
-              <span className="font-pixel text-[12px] text-[var(--mn-yellow)]">
-                DIVISÃO DA BANCA (SERVIDOR SEGURO)
-              </span>
-            </div>
-
-            <div className="space-y-3">
-              <div className="flex justify-between items-center p-3 bg-[var(--mn-ink)] border border-[var(--mn-line)]">
-                <span className="font-body text-xs text-[var(--mn-mute)]">DOAÇÕES DIRETAS PIX RECEBIDAS</span>
-                <span className="font-display text-lg text-[var(--mn-yellow)] tabular-nums">
-                  {totalDonationsBrl == null ? '—' : formatBrl(totalDonationsBrl)}
-                </span>
-              </div>
-
-              <div className="flex justify-between items-center p-3 bg-[var(--mn-ink)] border border-[var(--mn-line)]">
-                <span className="font-body text-xs text-[var(--mn-mute)]">MEMBROS ATIVOS NO CLUBE</span>
-                <span className="font-display text-lg text-[var(--mn-yellow)] tabular-nums">
-                  {monthlyMembersCount ?? '—'}
-                </span>
-              </div>
-
-              <div className="flex justify-between items-center p-3 bg-[var(--mn-ink)] border border-[var(--mn-line)]">
-                <span className="font-body text-xs text-[var(--mn-mute)]">PREÇO DA ASSINATURA MENSAL</span>
-                <span className="font-display text-lg text-[var(--mn-yellow)] tabular-nums">
-                  {membershipPriceBrl == null ? '—' : formatBrl(membershipPriceBrl)}
-                </span>
-              </div>
-
-              <div className="p-3 border-2 border-[var(--mn-yellow)] bg-[var(--mn-yellow)] text-[var(--mn-ink)] flex justify-between items-center">
-                <span className="font-display text-sm uppercase">SALDO DISPONÍVEL PARA SAQUE</span>
-                <span className="font-display text-2xl tabular-nums">
-                  {walletBalanceBrl == null ? '—' : formatBrl(walletBalanceBrl)}
-                </span>
-              </div>
-            </div>
-
-            {boostMultiplier > 1 && (
-              <span className="font-pixel text-[12px] text-[var(--mn-ok)] block">
-                BOOST ATIVO: {boostMultiplier.toFixed(1)}x NO FEED DE DESCOBERTA
-              </span>
-            )}
-
-            <p className="font-body text-[12px] text-[var(--mn-mute)] leading-relaxed pt-1">
-              * Taxa padrão de 17% retida para infraestrutura e servidores. Ao alcançar o Nível 4 na Season, a taxa cai para 10% por 15 dias.
-            </p>
+          <div className="p-3 bg-[var(--mn-ink)] border border-[var(--mn-line)] flex justify-between items-center">
+            <span className="font-body text-xs text-[var(--mn-mute)]">
+              MULTIPLICADOR DE DESCOBERTA NO FEED
+            </span>
+            <span className="font-display text-lg text-[var(--mn-yellow)] tabular-nums">
+              {boostMultiplier > 1 ? `${boostMultiplier.toFixed(1)}x` : '1.0x (BASE)'}
+            </span>
           </div>
-        </Win>
 
-      </div>
+          {boostMultiplier > 1 && (
+            <span className="font-pixel text-[12px] text-[var(--mn-ok)] block">
+              BOOST ATIVO: {boostMultiplier.toFixed(1)}x NO FEED DE DESCOBERTA
+            </span>
+          )}
+
+          <p className="font-body text-xs text-[var(--mn-mute)] leading-relaxed">
+            Conclua missões para ganhar destaque orgânico no feed de descoberta e aumentar as
+            leituras e conclusões da sua obra rumo ao Top 3 da Premiação Semestral.
+          </p>
+        </div>
+      </Win>
+    </div>
   );
 }
-
