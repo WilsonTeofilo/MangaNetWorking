@@ -90,7 +90,7 @@ class WorkApplicationServiceTest {
 
         workService = new WorkApplicationService(
                 workRepository, chapterRepository, creatorRepository, volumeRepository,
-                eventPublisher, new WorkAccessGuard(workRepository));
+                eventPublisher, new WorkAccessGuard(workRepository), mock(ChapterContentSupport.class));
     }
 
     @Test

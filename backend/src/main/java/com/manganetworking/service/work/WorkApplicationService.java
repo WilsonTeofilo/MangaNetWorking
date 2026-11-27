@@ -42,6 +42,7 @@ public class WorkApplicationService {
     private final VolumeRepository volumeRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final WorkAccessGuard workAccessGuard;
+    private final ChapterContentSupport chapterContentSupport;
 
     public WorkApplicationService(
             WorkRepository workRepository,
@@ -49,7 +50,8 @@ public class WorkApplicationService {
             CreatorRepository creatorRepository,
             VolumeRepository volumeRepository,
             ApplicationEventPublisher eventPublisher,
-            WorkAccessGuard workAccessGuard
+            WorkAccessGuard workAccessGuard,
+            ChapterContentSupport chapterContentSupport
     ) {
         this.workRepository = workRepository;
         this.chapterRepository = chapterRepository;
@@ -57,6 +59,7 @@ public class WorkApplicationService {
         this.volumeRepository = volumeRepository;
         this.eventPublisher = eventPublisher;
         this.workAccessGuard = workAccessGuard;
+        this.chapterContentSupport = chapterContentSupport;
     }
 
     @Transactional(readOnly = true)
@@ -137,6 +140,12 @@ public class WorkApplicationService {
     public void deleteWork(UUID creatorId, UUID workId) {
         WorkEntity work = workAccessGuard.requireOwnedWork(
                 creatorId, workId, "Apenas o autor da obra pode remove-la.");
+        List<ChapterEntity> chapters = chapterRepository.findAllByWorkIdOrderByChapterNumberDesc(work.getId());
+        if (chapters != null) {
+            for (ChapterEntity chapter : chapters) {
+                chapterContentSupport.removeChapterFiles(chapter.getId());
+            }
+        }
         workRepository.delete(work);
         eventPublisher.publishEvent(new WorkFeedRemovalEvent(workId));
     }
