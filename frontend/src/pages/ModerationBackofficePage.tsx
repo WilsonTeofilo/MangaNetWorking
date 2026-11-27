@@ -1,16 +1,25 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { AlertTriangle, CheckCircle2, ArrowLeft, RefreshCw } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ArrowLeft, RefreshCw, Trophy } from 'lucide-react';
 import { reportApi, PendingReportItem } from '../api/reportApi';
 import { Button } from '../components/ui/Button';
 import { ModerationStats } from '../components/moderation/ModerationStats';
 import { ModerationFilterBar } from '../components/moderation/ModerationFilterBar';
 import { ModerationReportsTable } from '../components/moderation/ModerationReportsTable';
+import { AwardsCandidatesPanel } from '../components/owner/AwardsCandidatesPanel';
+import { useAuth } from '../context/AuthContext';
+
+type BackofficeTab = 'reports' | 'awards';
 
 interface ModerationBackofficePageProps {
   onBack: () => void;
 }
 
 export function ModerationBackofficePage({ onBack }: ModerationBackofficePageProps) {
+  const { user } = useAuth();
+  const isOwner = Boolean(user?.isOwner);
+
+  const [activeTab, setActiveTab] = useState<BackofficeTab>('reports');
+
   const [reports, setReports] = useState<PendingReportItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
@@ -145,6 +154,46 @@ export function ModerationBackofficePage({ onBack }: ModerationBackofficePagePro
         </div>
       </header>
 
+      {/* Abas de navegação do backoffice — aba Premiação visível apenas para Owner */}
+      {isOwner && (
+        <nav
+          aria-label="Seções do backoffice"
+          className="flex gap-1 border-b-2 border-[var(--mn-line)]"
+        >
+          <button
+            type="button"
+            onClick={() => setActiveTab('reports')}
+            className={`px-4 py-2 font-pixel text-xs uppercase tracking-widest transition-colors ${
+              activeTab === 'reports'
+                ? 'text-[var(--mn-yellow)] border-b-2 border-[var(--mn-yellow)]'
+                : 'text-[var(--mn-mute)] hover:text-[var(--mn-paper)]'
+            }`}
+            aria-current={activeTab === 'reports' ? 'page' : undefined}
+          >
+            Denúncias
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('awards')}
+            className={`flex items-center gap-1 px-4 py-2 font-pixel text-xs uppercase tracking-widest transition-colors ${
+              activeTab === 'awards'
+                ? 'text-[var(--mn-yellow)] border-b-2 border-[var(--mn-yellow)]'
+                : 'text-[var(--mn-mute)] hover:text-[var(--mn-paper)]'
+            }`}
+            aria-current={activeTab === 'awards' ? 'page' : undefined}
+          >
+            <Trophy size={12} />
+            Premiação
+          </button>
+        </nav>
+      )}
+
+      {/* Conteúdo da aba Premiação */}
+      {isOwner && activeTab === 'awards' && <AwardsCandidatesPanel />}
+
+      {/* Conteúdo da aba Denúncias (padrão para todos com acesso) */}
+      {activeTab === 'reports' && (<>
+
       {/* Alertas */}
       {loadError && (
         <div
@@ -193,6 +242,7 @@ export function ModerationBackofficePage({ onBack }: ModerationBackofficePagePro
         onSuspend={handleSuspend}
         onDismiss={handleDismiss}
       />
+      </>)}
     </div>
   );
 }

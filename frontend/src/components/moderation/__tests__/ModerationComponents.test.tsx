@@ -1,10 +1,15 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { ModerationStats } from '../ModerationStats';
 import { ModerationFilterBar } from '../ModerationFilterBar';
 import { ModerationReportsTable } from '../ModerationReportsTable';
 import { ModerationBackofficePage } from '../../../pages/ModerationBackofficePage';
 import { PendingReportItem } from '../../../api/reportApi';
+
+const mockUseAuth = vi.fn();
+vi.mock('../../../context/AuthContext', () => ({
+  useAuth: () => mockUseAuth(),
+}));
 
 const mockReports: PendingReportItem[] = [
   {
@@ -119,6 +124,12 @@ describe('ModerationReportsTable', () => {
 });
 
 describe('ModerationBackofficePage', () => {
+  beforeEach(() => {
+    mockUseAuth.mockReturnValue({
+      user: { isOwner: false, isModerator: true },
+    });
+  });
+
   it('renders header, stats, filter bar and reports table', () => {
     const html = renderToString(
       <ModerationBackofficePage onBack={() => {}} />
@@ -130,5 +141,19 @@ describe('ModerationBackofficePage', () => {
     expect(html).toContain('DENÚNCIAS PENDENTES');
     expect(html).toContain('CASOS NA FILA:');
     expect(html).toContain('FILA DE INVESTIGAÇÃO DE OBRAS');
+    expect(html).not.toContain('Premiação');
+  });
+
+  it('renders Premiação tab only when user isOwner is true', () => {
+    mockUseAuth.mockReturnValue({
+      user: { isOwner: true, isModerator: true },
+    });
+
+    const html = renderToString(
+      <ModerationBackofficePage onBack={() => {}} />
+    );
+
+    expect(html).toContain('Premiação');
+    expect(html).toContain('Denúncias');
   });
 });

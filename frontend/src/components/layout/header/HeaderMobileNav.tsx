@@ -1,4 +1,4 @@
-import { BookOpen, Compass, Heart, Info, LayoutDashboard, User as UserIcon } from 'lucide-react';
+import { BookOpen, Compass, Heart, LayoutDashboard, Trophy, User as UserIcon } from 'lucide-react';
 import { AppTab } from '../Header';
 
 interface HeaderMobileNavProps {
@@ -56,13 +56,14 @@ export function HeaderMobileNav({
 
       <button
         type="button"
-        onClick={() => onNavigate('about')}
+        onClick={() => onNavigate('awards')}
         className={`flex flex-col items-center justify-center w-14 h-14 ${
-          currentTab === 'about' ? 'text-[var(--mn-yellow)]' : 'text-[var(--mn-mute)]'
+          currentTab === 'awards' ? 'text-[var(--mn-yellow)]' : 'text-[var(--mn-mute)]'
         }`}
+        aria-label="Premiação semestral"
       >
-        <Info size={20} />
-        <span className="font-pixel text-[12px] tracking-wider mt-1">SOBRE</span>
+        <Trophy size={20} />
+        <span className="font-pixel text-[12px] tracking-wider mt-1">PRÊMIO</span>
       </button>
 
       {isAuthenticated && isCreator ? (
