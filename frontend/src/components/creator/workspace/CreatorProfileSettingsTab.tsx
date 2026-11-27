@@ -2,6 +2,7 @@ import { Check, ShieldCheck, ExternalLink } from 'lucide-react';
 import { Button } from '../../ui/Button';
 import { Field } from '../../ui/Field';
 import { CreatorPrivacyAccordion } from './CreatorPrivacyAccordion';
+import { FEATURE_FLAGS } from '../../../config/featureFlags';
 
 export interface CreatorProfileSettingsTabProps {
   profileName: string;
@@ -92,17 +93,19 @@ export function CreatorProfileSettingsTab({
             placeholder="Como você assina suas obras"
           />
 
-          <Field
-            label="VALOR DA MENSALIDADE DE MEMBROS (R$)"
-            type="number"
-            step="0.01"
-            value={membershipPrice ?? ''}
-            onChange={(e) =>
-              setMembershipPrice(e.target.value === '' ? null : Number(e.target.value))
-            }
-            helperText="Preço cobrado dos leitores para acesso antecipado"
-            placeholder="Ex: 9.90"
-          />
+          {FEATURE_FLAGS.creatorMonetization && (
+            <Field
+              label="VALOR DA MENSALIDADE DE MEMBROS (R$)"
+              type="number"
+              step="0.01"
+              value={membershipPrice ?? ''}
+              onChange={(e) =>
+                setMembershipPrice(e.target.value === '' ? null : Number(e.target.value))
+              }
+              helperText="Preço cobrado dos leitores para acesso antecipado"
+              placeholder="Ex: 9.90"
+            />
+          )}
         </div>
 
         {/* Biografia Editorial */}

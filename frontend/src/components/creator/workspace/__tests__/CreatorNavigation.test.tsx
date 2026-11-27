@@ -223,8 +223,8 @@ describe('TASK-116 — Hub Unificado do Workspace do Autor & Sincronização via
   });
 
   describe('2. CREATOR_MENU possui os itens essenciais do criador', () => {
-    it('CREATOR_MENU.length === 6', () => {
-      expect(CREATOR_MENU).toHaveLength(6);
+    it('CREATOR_MENU.length === 5 (monetização oculta via feature flag)', () => {
+      expect(CREATOR_MENU).toHaveLength(5);
     });
 
     it('contém Visão Geral apontando para creator-dashboard', () => {
@@ -262,11 +262,8 @@ describe('TASK-116 — Hub Unificado do Workspace do Autor & Sincronização via
       });
     });
 
-    it('contém Monetização & Ganhos apontando para creator-monetization', () => {
-      expect(CREATOR_MENU.find((i) => i.tab === 'creator-monetization')).toMatchObject({
-        label: 'Monetização & Ganhos',
-        tab: 'creator-monetization',
-      });
+    it('oculta Monetização & Ganhos enquanto creatorMonetization === false', () => {
+      expect(CREATOR_MENU.find((i) => i.tab === 'creator-monetization')).toBeUndefined();
     });
   });
 
@@ -330,10 +327,11 @@ describe('TASK-116 — Hub Unificado do Workspace do Autor & Sincronização via
       expect(html).toContain('data-testid="creator-chapters-page"');
     });
 
-    it('?aba=monetizacao renderiza tela dedicada CreatorMonetizationPage', () => {
+    it('?aba=monetizacao exibe aviso de modo Premiação Semestral quando creatorMonetization === false', () => {
       setLocationSearch('?aba=monetizacao');
       const html = renderToString(<CreatorWorkspacePage />);
-      expect(html).toContain('data-testid="creator-monetization-page"');
+      expect(html).toContain('MODO PREMIAÇÃO SEMESTRAL');
+      expect(html).not.toContain('data-testid="creator-monetization-page"');
     });
 
     it('sem parâmetro ?aba= renderiza overview por padrão', () => {

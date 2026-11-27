@@ -10,6 +10,7 @@ import { CreatorKpiHeader, WorkspaceTab } from '../components/creator/workspace/
 import { CreatorOverviewTab } from '../components/creator/workspace/CreatorOverviewTab';
 import { CreatorProfileSettingsTab } from '../components/creator/workspace/CreatorProfileSettingsTab';
 import { OriginalWorkDeclarationModal } from '../components/creator/workspace/OriginalWorkDeclarationModal';
+import { FEATURE_FLAGS } from '../config/featureFlags';
 
 export type CreatorWorkspaceSection =
   | 'dashboard'
@@ -178,7 +179,24 @@ export function CreatorWorkspacePage({
 
   // Seções dedicadas sem a UI de WorkspaceTab interna
   if (currentResolved.dedicated === 'analytics') return <CreatorAnalyticsPage />;
-  if (currentResolved.dedicated === 'monetization') return <CreatorMonetizationPage />;
+  if (currentResolved.dedicated === 'monetization') {
+    if (!FEATURE_FLAGS.creatorMonetization) {
+      return (
+        <div className="mn-container py-12">
+          <div className="bg-[var(--mn-ink-2)] border border-[var(--mn-line)] p-6 space-y-2">
+            <h1 className="font-display text-2xl text-[var(--mn-paper)] uppercase">
+              MODO PREMIAÇÃO SEMESTRAL
+            </h1>
+            <p className="font-body text-sm text-[var(--mn-mute)]">
+              A monetização direta (doações, membros e chave PIX) está temporariamente pausada por segurança.
+              As obras concorrem automaticamente às premiações semestrais da plataforma.
+            </p>
+          </div>
+        </div>
+      );
+    }
+    return <CreatorMonetizationPage />;
+  }
 
   return (
     <div className="mn-container py-8 space-y-8 select-none pb-24">

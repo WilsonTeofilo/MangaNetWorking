@@ -6,6 +6,7 @@ import { Button } from '../ui/Button';
 import { Sticker } from '../ui/Sticker';
 import { FormatBadge } from '../ui/FormatBadge';
 import { useModals } from '../../context/ModalContext';
+import { FEATURE_FLAGS } from '../../config/featureFlags';
 
 export interface WorkDetailHeroProps {
   work: Work;
@@ -182,7 +183,7 @@ export function WorkDetailHero({
               <span className="tabular-nums opacity-80">{Number(favoritesCount).toLocaleString('pt-BR')}</span>
             </button>
 
-            {creator && (
+            {FEATURE_FLAGS.creatorMonetization && creator && (
               <Button
                 variant="secondary"
                 onClick={() => openDonate(creator.id, creator.name, work.title, work.id)}

@@ -3,6 +3,7 @@ import { Work, Chapter } from '../../types';
 import { ProseSettings, ReadingMode } from './readerTypes';
 import { ReaderProseSettingsBar } from './ReaderProseSettingsBar';
 import { Button } from '../ui/Button';
+import { FEATURE_FLAGS } from '../../config/featureFlags';
 
 interface ReaderHeaderProps {
   work: Work;
@@ -107,7 +108,7 @@ export function ReaderHeader({
             : `PÁG. ${currentPage} / ${totalPages}`}
         </span>
 
-        {supportEnabled && (
+        {FEATURE_FLAGS.creatorMonetization && supportEnabled && (
           <Button
             type="button"
             variant="secondary"

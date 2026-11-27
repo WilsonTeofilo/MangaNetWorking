@@ -5,6 +5,7 @@ import { Cover } from '../../ui/Cover';
 import { FormatBadge } from '../../ui/FormatBadge';
 import { workApi, CreatorWorkSummaryDto } from '../../../api/workApi';
 import { WorkspaceTab } from './CreatorKpiHeader';
+import { FEATURE_FLAGS } from '../../../config/featureFlags';
 
 export interface CreatorOverviewTabProps {
   walletBalanceBrl: number;
@@ -61,36 +62,40 @@ export function CreatorOverviewTab({
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {/* Card 1: Saldo Disponível */}
-          <div className="bg-[var(--mn-ink-2)] border-l-2 border-[var(--mn-line)] p-5 space-y-2">
-            <div className="flex items-center justify-between text-[var(--mn-mute)]">
-              <span className="font-pixel text-[12px] uppercase tracking-wider">
-                SALDO DISPONÍVEL
-              </span>
-              <DollarSign size={16} className="text-[var(--mn-yellow)]" />
+        {FEATURE_FLAGS.creatorMonetization && (
+          <>
+            <div className="bg-[var(--mn-ink-2)] border-l-2 border-[var(--mn-line)] p-5 space-y-2">
+              <div className="flex items-center justify-between text-[var(--mn-mute)]">
+                <span className="font-pixel text-[12px] uppercase tracking-wider">
+                  SALDO DISPONÍVEL
+                </span>
+                <DollarSign size={16} className="text-[var(--mn-yellow)]" />
+              </div>
+              <p className="font-body text-2xl sm:text-3xl font-bold text-[var(--mn-paper)] tabular-nums">
+                {formatBrl(walletBalanceBrl)}
+              </p>
+              <p className="font-body text-xs text-[var(--mn-mute)]">
+                Doações totais acumuladas: <strong className="text-[var(--mn-paper)]">{formatBrl(totalDonationsBrl)}</strong>
+              </p>
             </div>
-            <p className="font-body text-2xl sm:text-3xl font-bold text-[var(--mn-paper)] tabular-nums">
-              {formatBrl(walletBalanceBrl)}
-            </p>
-            <p className="font-body text-xs text-[var(--mn-mute)]">
-              Doações totais acumuladas: <strong className="text-[var(--mn-paper)]">{formatBrl(totalDonationsBrl)}</strong>
-            </p>
-          </div>
 
-          {/* Card 2: Membros Mensais */}
-          <div className="bg-[var(--mn-ink-2)] border-l-2 border-[var(--mn-line)] p-5 space-y-2">
-            <div className="flex items-center justify-between text-[var(--mn-mute)]">
-              <span className="font-pixel text-[12px] uppercase tracking-wider">
-                MEMBROS ATIVOS
-              </span>
-              <Award size={16} className="text-[var(--mn-yellow)]" />
+            {/* Card 2: Membros Mensais */}
+            <div className="bg-[var(--mn-ink-2)] border-l-2 border-[var(--mn-line)] p-5 space-y-2">
+              <div className="flex items-center justify-between text-[var(--mn-mute)]">
+                <span className="font-pixel text-[12px] uppercase tracking-wider">
+                  MEMBROS ATIVOS
+                </span>
+                <Award size={16} className="text-[var(--mn-yellow)]" />
+              </div>
+              <p className="font-body text-2xl sm:text-3xl font-bold text-[var(--mn-paper)] tabular-nums">
+                {monthlyMembersCount}
+              </p>
+              <p className="font-body text-xs text-[var(--mn-mute)]">
+                Assinantes com acesso antecipado a capítulos
+              </p>
             </div>
-            <p className="font-body text-2xl sm:text-3xl font-bold text-[var(--mn-paper)] tabular-nums">
-              {monthlyMembersCount}
-            </p>
-            <p className="font-body text-xs text-[var(--mn-mute)]">
-              Assinantes com acesso antecipado a capítulos
-            </p>
-          </div>
+          </>
+        )}
 
           {/* Card 3: Leitores e Alcance */}
           <div className="bg-[var(--mn-ink-2)] border-l-2 border-[var(--mn-line)] p-5 space-y-2 sm:col-span-2 lg:col-span-1">

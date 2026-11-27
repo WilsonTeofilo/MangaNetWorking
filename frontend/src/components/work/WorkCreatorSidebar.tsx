@@ -2,6 +2,7 @@ import { Calendar, Sparkles } from 'lucide-react';
 import { Work, Creator } from '../../types';
 import { Button } from '../ui/Button';
 import { useModals } from '../../context/ModalContext';
+import { FEATURE_FLAGS } from '../../config/featureFlags';
 
 export interface WorkCreatorSidebarProps {
   work: Work;
@@ -60,26 +61,28 @@ export function WorkCreatorSidebar({ work, creator, onOpenPublicProfile }: WorkC
             {creator.bio}
           </p>
 
-          <div className="pt-2 border-t border-[var(--mn-line)] flex flex-col gap-2.5">
-            {creator.membershipPriceBrl > 0 && (
-              <button
-                type="button"
-                onClick={() => openMembership(creator)}
-                className="w-full py-2.5 bg-[var(--mn-yellow)] text-[var(--mn-ink)] border-2 border-[var(--mn-ink)] font-display text-sm sm:text-base tracking-wider uppercase shadow-[3px_3px_0_var(--mn-ink)] hover:bg-[var(--mn-yellow-press)] transition-colors flex items-center justify-center gap-1.5"
-              >
-                <Sparkles size={16} />
-                <span>VIRAR MEMBRO (R$ {creator.membershipPriceBrl.toFixed(2)}/mês)</span>
-              </button>
-            )}
+          {FEATURE_FLAGS.creatorMonetization && (
+            <div className="pt-2 border-t border-[var(--mn-line)] flex flex-col gap-2.5">
+              {creator.membershipPriceBrl > 0 && (
+                <button
+                  type="button"
+                  onClick={() => openMembership(creator)}
+                  className="w-full py-2.5 bg-[var(--mn-yellow)] text-[var(--mn-ink)] border-2 border-[var(--mn-ink)] font-display text-sm sm:text-base tracking-wider uppercase shadow-[3px_3px_0_var(--mn-ink)] hover:bg-[var(--mn-yellow-press)] transition-colors flex items-center justify-center gap-1.5"
+                >
+                  <Sparkles size={16} />
+                  <span>VIRAR MEMBRO (R$ {creator.membershipPriceBrl.toFixed(2)}/mês)</span>
+                </button>
+              )}
 
-            <Button
-              variant="secondary"
-              onClick={() => openDonate(creator.id, creator.name, work.title, work.id)}
-              className="w-full !min-h-[44px] !text-sm !py-2.5 font-display tracking-wider uppercase"
-            >
-              DOAR QUALQUER VALOR
-            </Button>
-          </div>
+              <Button
+                variant="secondary"
+                onClick={() => openDonate(creator.id, creator.name, work.title, work.id)}
+                className="w-full !min-h-[44px] !text-sm !py-2.5 font-display tracking-wider uppercase"
+              >
+                DOAR QUALQUER VALOR
+              </Button>
+            </div>
+          )}
         </div>
       )}
 

@@ -1,5 +1,6 @@
 ﻿import { ChevronRight, Heart } from 'lucide-react';
 import { Button } from '../ui/Button';
+import { FEATURE_FLAGS } from '../../config/featureFlags';
 
 interface ChapterEndPanelProps {
   chapterNumber: number;
@@ -126,7 +127,7 @@ export function ChapterEndPanel({
         </p>
       )}
 
-      {supportEnabled && (
+      {FEATURE_FLAGS.creatorMonetization && supportEnabled && (
         <div className="w-full border border-[var(--mn-line)] bg-[var(--mn-ink-3)] p-5 text-center space-y-3">
           <p className="font-display text-lg text-[var(--mn-paper)] uppercase">
             GOSTOU DESTE CAPÍTULO? APOIE O AUTOR.

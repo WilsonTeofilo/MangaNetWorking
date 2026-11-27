@@ -112,20 +112,15 @@ As missões são baseadas em métricas nativas que o próprio backend já audita
 
 ---
 
-## 5. Regras Financeiras e Divisão da Monetização (Split)
+## 5. Regras Financeiras, Modo Premiação e Estado da Monetização
 
-A plataforma **não vende mangás/capítulos individualmente nem possui loja física, estoque ou logística**. Os fluxos de receita previstos são digitais:
-- **Doações Avulsas ao Criador:** o split projetado é 83% criador / 17% plataforma. O endpoint legado está desativado até existir Checkout Pro com pagamento confirmado; nenhum crédito é criado sem confirmação do gateway.
-- **Clube de Membros (`Membership` do Criador):** faixas entre R$ 7,99 e R$ 45,99, com split projetado de 83% / 17% e acesso antecipado. A ativação está indisponível até receber fluxo de checkout idempotente equivalente ao VIP.
-- **Acesso Antecipado (`Early Access`):** Capítulos liberados primeiro para membros pagantes com base no campo `publicReleaseAt`, controlado com código HTTP 403 no backend.
-- **Anúncios no Leitor:** Exibição discreta a cada 30 páginas lidas, com participação de 58% para o criador e 42% para a plataforma.
-- **Assinatura VIP / Premium da Plataforma (~R$ 23 / 30 dias):**
-  - **Zero Anúncios:** Remove 100% da publicidade no leitor, feed e páginas da plataforma.
-  - **Selo VIP e Cosméticos:** Badge exclusivo nos comentários e borda de perfil de apoiador.
-  - **Leitura Offline no Futuro App Mobile:** Permite download de capítulos para leitura offline encapsulada e criptografada na sandbox do aplicativo (com flag nativa `FLAG_SECURE` para impedir print/gravação de tela e sem permitir extração de arquivos para o PC).
-  - **Sem furar o criador:** O Premium da plataforma **NÃO dá acesso antecipado** aos capítulos exclusivos de membros (o leitor só baixa offline os capítulos que tem direito de ler).
-  - **Zero loja:** Não há venda física, cupons ou descontos de loja.
-  - **Estado de implementação:** o Checkout Pro cria uma preferência vinculada ao usuário e só ativa o VIP após webhook assinado, aprovado, em BRL e com valor conferido. A homologação Sandbox continua pendente de credenciais e URL pública de webhook.
+A plataforma **não vende mangás/capítulos individualmente nem possui loja física, estoque ou logística**.
+Por decisão de segurança e redução de risco operacional enquanto a plataforma amadurece:
+- **Estado Atual (Pausado/Oculto via Feature Flags):** Os fluxos de **Doações Avulsas**, **Clube de Membros**, **Cadastro/Alteração de Chave PIX**, **Extrato Financeiro** e **Assinatura VIP** estão **preservados no código**, mas **desativados na API (`410 Gone`) e ocultos na interface** (`platform.monetization.creator-enabled=false`, `platform.monetization.vip-enabled=false` e `FEATURE_FLAGS` no frontend).
+- **Modelo Vigente (Premiação Semestral):** Premiação direta aos autores destaque do semestre (Top 3 Mangás e Top 3 Light Novels), auditada manualmente pelo proprietário da plataforma sem exposição de chaves PIX ou repasses automáticos no banco.
+- **Arquitetura Futura Preservada:** Caso os módulos financeiros sejam reativados no futuro, seguem as regras originais:
+  - Doações e Membros: split 83% criador / 17% plataforma, com step-up 2FA (`STEP_UP_PIX`) e auditoria append-only.
+  - Assinatura VIP (~R$ 23 / 30 dias): via PIX pré-pago em cofre único (sem armazenamento de cartão de crédito), com avisos de vencimento e retorno automático ao plano base.
 
 ---
 

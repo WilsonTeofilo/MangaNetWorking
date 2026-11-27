@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { useModals } from '../../../context/ModalContext';
+import { FEATURE_FLAGS } from '../../../config/featureFlags';
 import { NotificationBell } from '../NotificationBell';
 import { AppTab } from '../Header';
 
@@ -36,7 +37,9 @@ export const CREATOR_MENU: CreatorMenuItem[] = [
   { label: 'Capítulos & Lançamento', tab: 'creator-chapters', icon: FileText },
   { label: 'Dashboard & Analytics', tab: 'creator-analytics', icon: BarChart3 },
   { label: 'Missões & XP', tab: 'creator-missions', icon: Award },
-  { label: 'Monetização & Ganhos', tab: 'creator-monetization', icon: Coins },
+  ...(FEATURE_FLAGS.creatorMonetization
+    ? [{ label: 'Monetização & Ganhos', tab: 'creator-monetization' as AppTab, icon: Coins }]
+    : []),
 ];
 
 export function HeaderUserMenu({
@@ -149,7 +152,7 @@ export function HeaderUserMenu({
                     </span>
                   )}
 
-                  {user.isVip ? (
+                  {FEATURE_FLAGS.vipMembership && (user.isVip ? (
                     <span
                       className="inline-flex items-center gap-1 px-2 py-0.5 bg-[var(--mn-yellow)] text-[var(--mn-ink)] font-pixel text-[10px] uppercase font-bold tracking-wider"
                       title="Assinante VIP MangaNetWorking — 100% Livre de Anúncios"
@@ -170,7 +173,7 @@ export function HeaderUserMenu({
                       <Crown size={10} />
                       <span>Assinar VIP</span>
                     </button>
-                  )}
+                  ))}
                 </div>
               </div>
 
