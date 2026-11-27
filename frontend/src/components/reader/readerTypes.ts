@@ -37,6 +37,7 @@ export interface ProseMark {
 export type ReadingMode = 'paginated' | 'vertical';
 export type MangaReadingDirection = 'rtl' | 'ltr';
 export type MangaFitMode = 'fit-height' | 'fit-width' | 'original';
+export type MangaSpreadMode = 'single' | 'double';
 
 export const DEFAULT_PROSE_SETTINGS: ProseSettings = {
   fontSize: 18,

@@ -1,34 +1,23 @@
 ﻿import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '../ui/Button';
-import { MangaFitMode, MangaReadingDirection, ReadingMode } from './readerTypes';
+import { MangaFitMode, MangaReadingDirection, MangaSpreadMode, ReadingMode } from './readerTypes';
 import { ChapterEndPanel } from './ChapterEndPanel';
-
-const DIRECTION_STORAGE_KEY = 'mn:manga-direction';
-const FIT_STORAGE_KEY = 'mn:manga-fit';
-
-function loadInitialDirection(): MangaReadingDirection {
-  try {
-    return window.localStorage.getItem(DIRECTION_STORAGE_KEY) === 'ltr' ? 'ltr' : 'rtl';
-  } catch {
-    return 'rtl';
-  }
-}
-
-function loadInitialFitMode(): MangaFitMode {
-  try {
-    const saved = window.localStorage.getItem(FIT_STORAGE_KEY);
-    if (saved === 'fit-width' || saved === 'original') return saved;
-    return 'fit-height';
-  } catch {
-    return 'fit-height';
-  }
-}
+import { MangaReaderControlsBar } from './MangaReaderControlsBar';
+import {
+  loadMangaDirection,
+  loadMangaFitMode,
+  loadMangaSpreadMode,
+  saveMangaDirection,
+  saveMangaFitMode,
+  saveMangaSpreadMode,
+} from './mangaReaderSettingsStorage';
 
 interface MangaReaderViewProps {
   readingMode: ReadingMode;
   direction?: MangaReadingDirection;
   fitMode?: MangaFitMode;
+  spreadMode?: MangaSpreadMode;
   pages: string[];
   currentPage: number;
   totalPages: number;
@@ -50,6 +39,7 @@ interface MangaReaderViewProps {
   onPageChange: (page: number) => void;
   onChangeDirection?: (direction: MangaReadingDirection) => void;
   onChangeFitMode?: (fitMode: MangaFitMode) => void;
+  onChangeSpreadMode?: (spreadMode: MangaSpreadMode) => void;
   onFinishChapter: () => void;
   onNavigateChapter: (nextNumber: number) => void;
   onBack: () => void;
@@ -62,6 +52,7 @@ export function MangaReaderView({
   readingMode,
   direction,
   fitMode,
+  spreadMode,
   pages,
   currentPage,
   totalPages,
@@ -83,6 +74,7 @@ export function MangaReaderView({
   onPageChange,
   onChangeDirection,
   onChangeFitMode,
+  onChangeSpreadMode,
   onFinishChapter,
   onNavigateChapter,
   onBack,
@@ -93,86 +85,91 @@ export function MangaReaderView({
   const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
-  const [localDirection, setLocalDirection] = useState<MangaReadingDirection>(loadInitialDirection);
-  const [localFitMode, setLocalFitMode] = useState<MangaFitMode>(loadInitialFitMode);
+  const [localDirection, setLocalDirection] = useState<MangaReadingDirection>(loadMangaDirection);
+  const [localFitMode, setLocalFitMode] = useState<MangaFitMode>(loadMangaFitMode);
+  const [localSpreadMode, setLocalSpreadMode] = useState<MangaSpreadMode>(loadMangaSpreadMode);
 
   const activeDirection = direction ?? localDirection;
   const activeFitMode = fitMode ?? localFitMode;
+  const activeSpreadMode = spreadMode ?? localSpreadMode;
 
-  const handleDirectionChange = (nextDirection: MangaReadingDirection) => {
-    setLocalDirection(nextDirection);
-    try {
-      window.localStorage.setItem(DIRECTION_STORAGE_KEY, nextDirection);
-    } catch {}
-    onChangeDirection?.(nextDirection);
+  const handleDirectionChange = (next: MangaReadingDirection) => {
+    setLocalDirection(next);
+    saveMangaDirection(next);
+    onChangeDirection?.(next);
   };
 
-  const handleFitChange = (nextFit: MangaFitMode) => {
-    setLocalFitMode(nextFit);
-    try {
-      window.localStorage.setItem(FIT_STORAGE_KEY, nextFit);
-    } catch {}
-    onChangeFitMode?.(nextFit);
+  const handleFitChange = (next: MangaFitMode) => {
+    setLocalFitMode(next);
+    saveMangaFitMode(next);
+    onChangeFitMode?.(next);
+  };
+
+  const handleSpreadChange = (next: MangaSpreadMode) => {
+    setLocalSpreadMode(next);
+    saveMangaSpreadMode(next);
+    onChangeSpreadMode?.(next);
   };
 
   const handleNextPage = useCallback(() => {
+    if (activeSpreadMode === 'double') {
+      if (currentPage + 1 < totalPages) {
+        onPageChange(Math.min(totalPages, currentPage + 2));
+      } else {
+        onFinishChapter();
+      }
+      return;
+    }
     if (currentPage < totalPages) {
       onPageChange(currentPage + 1);
     } else {
       onFinishChapter();
     }
-  }, [currentPage, totalPages, onPageChange, onFinishChapter]);
+  }, [activeSpreadMode, currentPage, totalPages, onPageChange, onFinishChapter]);
 
   const handlePrevPage = useCallback(() => {
     if (currentPage > 1) {
-      onPageChange(currentPage - 1);
+      onPageChange(activeSpreadMode === 'double' ? Math.max(1, currentPage - 2) : currentPage - 1);
     }
-  }, [currentPage, onPageChange]);
+  }, [activeSpreadMode, currentPage, onPageChange]);
 
-  // Preload da próxima página no modo paginado (currentPage é 1-based)
+  // Preload das próximas páginas no modo paginado (single: +1, double: +2)
   useEffect(() => {
-    if (readingMode !== 'paginated') return;
-    if (currentPage >= totalPages) return;
-    const nextUrl = pages[currentPage];
-    if (!nextUrl || typeof Image === 'undefined') return;
-    const img = new Image();
-    img.src = nextUrl;
-  }, [readingMode, currentPage, totalPages, pages]);
+    if (readingMode !== 'paginated' || typeof Image === 'undefined') return;
+    const indices = activeSpreadMode === 'double' ? [currentPage + 1, currentPage + 2] : [currentPage];
+    indices.forEach((idx) => {
+      const url = pages[idx];
+      if (idx < totalPages && url) {
+        const img = new Image();
+        img.src = url;
+      }
+    });
+  }, [readingMode, activeSpreadMode, currentPage, totalPages, pages]);
 
   // Atalhos de teclado no modo paginado respeitando RTL vs LTR
   useEffect(() => {
-    if (readingMode !== 'paginated' || adOpen || chapterFinished) {
-      return;
-    }
+    if (readingMode !== 'paginated' || adOpen || chapterFinished) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === ' ') {
         e.preventDefault();
         handleNextPage();
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        if (activeDirection === 'rtl') {
-          handleNextPage();
-        } else {
-          handlePrevPage();
-        }
+        if (activeDirection === 'rtl') handleNextPage();
+        else handlePrevPage();
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
-        if (activeDirection === 'rtl') {
-          handlePrevPage();
-        } else {
-          handleNextPage();
-        }
+        if (activeDirection === 'rtl') handlePrevPage();
+        else handleNextPage();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [readingMode, adOpen, chapterFinished, activeDirection, handleNextPage, handlePrevPage]);
 
-  // Modo vertical: calcula a página mais visível para atualizar o contador
+  // Modo vertical: calcula a página mais visível
   useEffect(() => {
-    if (readingMode !== 'vertical') {
-      return;
-    }
+    if (readingMode !== 'vertical') return;
     const observer = new IntersectionObserver(
       (entries) => {
         const visible = entries.filter((entry) => entry.isIntersecting);
@@ -181,38 +178,27 @@ export function MangaReaderView({
           entry.intersectionRatio > best.intersectionRatio ? entry : best
         );
         const page = Number((mostVisible.target as HTMLElement).dataset.page);
-        if (page > 0) {
-          onPageChange(page);
-        }
+        if (page > 0) onPageChange(page);
       },
       { threshold: 0, rootMargin: '-12% 0px -82% 0px' }
     );
-    pageRefs.current.forEach((el) => {
-      if (el) observer.observe(el);
-    });
+    pageRefs.current.forEach((el) => el && observer.observe(el));
     return () => observer.disconnect();
   }, [readingMode, pages, onPageChange]);
 
-  // Modo vertical: observador do sentinela de fim (previne disparo prematuro com lazy-load)
+  // Modo vertical: sentinela de fim (previne disparo prematuro com lazy-load)
   useEffect(() => {
-    if (readingMode !== 'vertical' || chapterFinished) {
-      return;
-    }
-    const el = sentinelRef.current;
-    if (!el) return;
+    if (readingMode !== 'vertical' || chapterFinished || !sentinelRef.current) return;
     const observer = new IntersectionObserver(
       (entries) => {
         if (!entries.some((entry) => entry.isIntersecting)) return;
         const reachedEnd =
-          pages.length > 0 &&
-          (pages.length === 1 || currentPage >= Math.max(1, pages.length - 1));
-        if (reachedEnd) {
-          onFinishChapter();
-        }
+          pages.length > 0 && (pages.length === 1 || currentPage >= Math.max(1, pages.length - 1));
+        if (reachedEnd) onFinishChapter();
       },
       { threshold: 0.25 }
     );
-    observer.observe(el);
+    observer.observe(sentinelRef.current);
     return () => observer.disconnect();
   }, [readingMode, chapterFinished, pages, currentPage, onFinishChapter]);
 
@@ -268,195 +254,101 @@ export function MangaReaderView({
             Este capítulo ainda não tem páginas disponíveis.
           </p>
         )}
-
         <div ref={sentinelRef} aria-hidden="true" className="w-full h-12" />
-
         {chapterFinished && endPanel}
       </>
     );
   }
 
-  // Modo Paginado
-  if (chapterFinished) {
-    return endPanel;
-  }
+  if (chapterFinished) return endPanel;
+
+  const hasSecondPage = activeSpreadMode === 'double' && currentPage + 1 <= totalPages && Boolean(pages[currentPage]);
+  const orderedSpreadPages = hasSecondPage
+    ? activeDirection === 'rtl'
+      ? [currentPage + 1, currentPage]
+      : [currentPage, currentPage + 1]
+    : [currentPage];
 
   const containerFitClasses =
     activeFitMode === 'original'
-      ? 'relative w-full overflow-auto max-h-[calc(100vh-220px)] bg-[var(--mn-ink)] flex justify-center'
-      : 'relative w-full overflow-hidden bg-[var(--mn-ink)] flex justify-center';
+      ? 'relative w-full overflow-auto max-h-[calc(100vh-220px)] bg-[var(--mn-ink)] flex justify-center gap-1'
+      : 'relative w-full overflow-hidden bg-[var(--mn-ink)] flex justify-center gap-1';
 
   const imageFitClasses =
     activeFitMode === 'fit-width'
-      ? 'w-full h-auto object-contain select-none'
+      ? hasSecondPage
+        ? 'w-1/2 h-auto object-contain select-none'
+        : 'w-full h-auto object-contain select-none'
       : activeFitMode === 'original'
       ? 'max-w-none w-auto h-auto select-none'
+      : hasSecondPage
+      ? 'max-h-[calc(100vh-220px)] w-auto max-w-[49%] h-auto object-contain select-none'
       : 'max-h-[calc(100vh-220px)] w-auto max-w-full h-auto object-contain select-none mx-auto';
 
-  const leftTapLabel = activeDirection === 'rtl' ? 'Próxima página' : 'Página anterior';
-  const rightTapLabel = activeDirection === 'rtl' ? 'Página anterior' : 'Próxima página';
+  const pageLabel = hasSecondPage ? `${currentPage}–${currentPage + 1} DE ${totalPages}` : `${currentPage} DE ${totalPages}`;
+  const isAtEnd = activeSpreadMode === 'double' ? currentPage + 1 >= totalPages : currentPage === totalPages;
+  const nextLabel = isAtEnd ? 'FINALIZAR' : 'PRÓXIMA';
 
-  const nextLabel = currentPage === totalPages ? 'FINALIZAR' : 'PRÓXIMA';
+  const prevBtn = (
+    <Button
+      type="button"
+      variant="secondary"
+      onClick={handlePrevPage}
+      disabled={currentPage === 1}
+      className="!min-h-[36px] !text-xs !px-3"
+    >
+      {activeDirection === 'ltr' && <ChevronLeft size={14} className="mr-1" />}
+      ANTERIOR
+      {activeDirection === 'rtl' && <ChevronRight size={14} className="ml-1" />}
+    </Button>
+  );
+
+  const nextBtn = (
+    <Button type="button" variant="primary" onClick={handleNextPage} className="!min-h-[36px] !text-xs !px-3">
+      {activeDirection === 'rtl' && <ChevronLeft size={14} className="mr-1" />}
+      {nextLabel}
+      {activeDirection === 'ltr' && <ChevronRight size={14} className="ml-1" />}
+    </Button>
+  );
 
   return (
     <>
-      {/* Barra compacta de controles (Direção RTL/LTR + Ajuste de Tela) */}
-      <div className="flex flex-wrap items-center justify-between gap-2 w-full mb-2 bg-[var(--mn-ink-2)] border border-[var(--mn-line)] px-3 py-1.5">
-        <div
-          className="flex items-center border border-[var(--mn-line)]"
-          role="group"
-          aria-label="Direção de leitura"
-        >
-          <button
-            type="button"
-            onClick={() => handleDirectionChange('rtl')}
-            aria-pressed={activeDirection === 'rtl'}
-            title="Direita para Esquerda (padrão mangá)"
-            className={`px-2 py-1 font-pixel text-[11px] uppercase transition-colors ${
-              activeDirection === 'rtl'
-                ? 'bg-[var(--mn-yellow)] text-[var(--mn-ink)]'
-                : 'bg-[var(--mn-ink)] text-[var(--mn-mute)] hover:text-[var(--mn-paper)]'
-            }`}
-          >
-            RTL
-          </button>
-          <button
-            type="button"
-            onClick={() => handleDirectionChange('ltr')}
-            aria-pressed={activeDirection === 'ltr'}
-            title="Esquerda para Direita"
-            className={`px-2 py-1 font-pixel text-[11px] uppercase transition-colors border-l border-[var(--mn-line)] ${
-              activeDirection === 'ltr'
-                ? 'bg-[var(--mn-yellow)] text-[var(--mn-ink)]'
-                : 'bg-[var(--mn-ink)] text-[var(--mn-mute)] hover:text-[var(--mn-paper)]'
-            }`}
-          >
-            LTR
-          </button>
-        </div>
+      <MangaReaderControlsBar
+        direction={activeDirection}
+        fitMode={activeFitMode}
+        spreadMode={activeSpreadMode}
+        onChangeDirection={handleDirectionChange}
+        onChangeFitMode={handleFitChange}
+        onChangeSpreadMode={handleSpreadChange}
+      />
 
-        <div
-          className="flex items-center border border-[var(--mn-line)]"
-          role="group"
-          aria-label="Ajuste de tela"
-        >
-          <button
-            type="button"
-            onClick={() => handleFitChange('fit-height')}
-            aria-pressed={activeFitMode === 'fit-height'}
-            title="Ajustar à altura da tela"
-            className={`px-2 py-1 font-pixel text-[11px] uppercase transition-colors ${
-              activeFitMode === 'fit-height'
-                ? 'bg-[var(--mn-yellow)] text-[var(--mn-ink)]'
-                : 'bg-[var(--mn-ink)] text-[var(--mn-mute)] hover:text-[var(--mn-paper)]'
-            }`}
-          >
-            ALTURA
-          </button>
-          <button
-            type="button"
-            onClick={() => handleFitChange('fit-width')}
-            aria-pressed={activeFitMode === 'fit-width'}
-            title="Ajustar à largura da tela"
-            className={`px-2 py-1 font-pixel text-[11px] uppercase transition-colors border-l border-[var(--mn-line)] ${
-              activeFitMode === 'fit-width'
-                ? 'bg-[var(--mn-yellow)] text-[var(--mn-ink)]'
-                : 'bg-[var(--mn-ink)] text-[var(--mn-mute)] hover:text-[var(--mn-paper)]'
-            }`}
-          >
-            LARGURA
-          </button>
-          <button
-            type="button"
-            onClick={() => handleFitChange('original')}
-            aria-pressed={activeFitMode === 'original'}
-            title="Tamanho original da imagem"
-            className={`px-2 py-1 font-pixel text-[11px] uppercase transition-colors border-l border-[var(--mn-line)] ${
-              activeFitMode === 'original'
-                ? 'bg-[var(--mn-yellow)] text-[var(--mn-ink)]'
-                : 'bg-[var(--mn-ink)] text-[var(--mn-mute)] hover:text-[var(--mn-paper)]'
-            }`}
-          >
-            ORIGINAL
-          </button>
-        </div>
-      </div>
-
-      {/* Área da página com Tap Zones laterais */}
       <div ref={firstPageRef} className={containerFitClasses}>
         <button
           type="button"
           onClick={activeDirection === 'rtl' ? handleNextPage : handlePrevPage}
-          aria-label={leftTapLabel}
+          aria-label={activeDirection === 'rtl' ? 'Próxima página' : 'Página anterior'}
           className="absolute inset-y-0 left-0 w-1/3 z-10 cursor-pointer focus:outline-none bg-transparent"
         />
-        <img
-          src={pages[currentPage - 1] || pages[0] || ''}
-          alt={`Página ${currentPage} de ${workTitle}`}
-          className={imageFitClasses}
-        />
+        {orderedSpreadPages.map((pageNum) => (
+          <img
+            key={pageNum}
+            src={pages[pageNum - 1] || pages[0] || ''}
+            alt={`Página ${pageNum} de ${workTitle}`}
+            className={imageFitClasses}
+          />
+        ))}
         <button
           type="button"
           onClick={activeDirection === 'rtl' ? handlePrevPage : handleNextPage}
-          aria-label={rightTapLabel}
+          aria-label={activeDirection === 'rtl' ? 'Página anterior' : 'Próxima página'}
           className="absolute inset-y-0 right-0 w-1/3 z-10 cursor-pointer focus:outline-none bg-transparent"
         />
       </div>
 
-      {/* Navegação Entre Páginas (respeita RTL vs LTR) */}
       <div className="flex items-center justify-between w-full mt-3 bg-[var(--mn-ink-2)] border border-[var(--mn-line)] p-3">
-        {activeDirection === 'rtl' ? (
-          <>
-            <Button
-              type="button"
-              variant="primary"
-              onClick={handleNextPage}
-              className="!min-h-[36px] !text-xs !px-3"
-            >
-              <ChevronLeft size={14} className="mr-1" /> {nextLabel}
-            </Button>
-
-            <span className="font-pixel text-[12px] text-[var(--mn-mute)] tabular-nums">
-              {currentPage} DE {totalPages}
-            </span>
-
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={handlePrevPage}
-              disabled={currentPage === 1}
-              className="!min-h-[36px] !text-xs !px-3"
-            >
-              ANTERIOR <ChevronRight size={14} className="ml-1" />
-            </Button>
-          </>
-        ) : (
-          <>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={handlePrevPage}
-              disabled={currentPage === 1}
-              className="!min-h-[36px] !text-xs !px-3"
-            >
-              <ChevronLeft size={14} className="mr-1" /> ANTERIOR
-            </Button>
-
-            <span className="font-pixel text-[12px] text-[var(--mn-mute)] tabular-nums">
-              {currentPage} DE {totalPages}
-            </span>
-
-            <Button
-              type="button"
-              variant="primary"
-              onClick={handleNextPage}
-              className="!min-h-[36px] !text-xs !px-3"
-            >
-              {nextLabel}
-              <ChevronRight size={14} className="ml-1" />
-            </Button>
-          </>
-        )}
+        {activeDirection === 'rtl' ? nextBtn : prevBtn}
+        <span className="font-pixel text-[12px] text-[var(--mn-mute)] tabular-nums">{pageLabel}</span>
+        {activeDirection === 'rtl' ? prevBtn : nextBtn}
       </div>
     </>
   );

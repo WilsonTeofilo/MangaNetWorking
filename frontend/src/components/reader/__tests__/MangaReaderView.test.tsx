@@ -289,4 +289,99 @@ describe('MangaReaderView', () => {
     });
     expect(onFinishChapter).toHaveBeenCalledTimes(1);
   });
+
+  it('7. toggle 1 PÁG / 2 PÁGS alterna e persiste em mn:manga-spread', () => {
+    const props = createBaseProps({ currentPage: 1 });
+    act(() => {
+      root.render(<MangaReaderView {...props} />);
+    });
+
+    const singleBtn = Array.from(container.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === '1 PÁG'
+    );
+    const doubleBtn = Array.from(container.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === '2 PÁGS'
+    );
+    expect(singleBtn?.getAttribute('aria-pressed')).toBe('true');
+    expect(doubleBtn?.getAttribute('aria-pressed')).toBe('false');
+
+    act(() => {
+      doubleBtn?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(window.localStorage.getItem('mn:manga-spread')).toBe('double');
+    expect(doubleBtn?.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('8. em 2 PÁGS + RTL renderiza [página 2 (esq), página 1 (dir)]', () => {
+    window.localStorage.setItem('mn:manga-spread', 'double');
+    const props = createBaseProps({ currentPage: 1 });
+    act(() => {
+      root.render(<MangaReaderView {...props} />);
+    });
+
+    const imgs = Array.from(container.querySelectorAll('img'));
+    expect(imgs).toHaveLength(2);
+    expect(imgs[0]?.getAttribute('src')).toBe(BASE_PAGES[1]);
+    expect(imgs[1]?.getAttribute('src')).toBe(BASE_PAGES[0]);
+    expect(container.textContent).toContain('1–2 DE 3');
+  });
+
+  it('9. em 2 PÁGS + LTR renderiza [página 1 (esq), página 2 (dir)]', () => {
+    window.localStorage.setItem('mn:manga-spread', 'double');
+    window.localStorage.setItem('mn:manga-direction', 'ltr');
+    const props = createBaseProps({ currentPage: 1 });
+    act(() => {
+      root.render(<MangaReaderView {...props} />);
+    });
+
+    const imgs = Array.from(container.querySelectorAll('img'));
+    expect(imgs).toHaveLength(2);
+    expect(imgs[0]?.getAttribute('src')).toBe(BASE_PAGES[0]);
+    expect(imgs[1]?.getAttribute('src')).toBe(BASE_PAGES[1]);
+  });
+
+  it('10. avançar em 2 PÁGS pula de 1 para 3 e finaliza no último par', () => {
+    window.localStorage.setItem('mn:manga-spread', 'double');
+    const onPageChange = vi.fn();
+    const onFinishChapter = vi.fn();
+
+    const props1 = createBaseProps({
+      pages: [...BASE_PAGES, 'https://cdn.example.com/page-4.jpg'],
+      currentPage: 1,
+      totalPages: 4,
+      onPageChange,
+      onFinishChapter,
+    });
+    act(() => {
+      root.render(<MangaReaderView {...props1} />);
+    });
+
+    const nextBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('PRÓXIMA')
+    );
+    act(() => {
+      nextBtn?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(onPageChange).toHaveBeenCalledWith(3);
+
+    const propsLastPair = createBaseProps({
+      pages: [...BASE_PAGES, 'https://cdn.example.com/page-4.jpg'],
+      currentPage: 3,
+      totalPages: 4,
+      onPageChange,
+      onFinishChapter,
+    });
+    act(() => {
+      root.render(<MangaReaderView {...propsLastPair} />);
+    });
+
+    const finishBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('FINALIZAR')
+    );
+    expect(finishBtn).toBeDefined();
+    act(() => {
+      finishBtn?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(onFinishChapter).toHaveBeenCalledTimes(1);
+  });
 });
