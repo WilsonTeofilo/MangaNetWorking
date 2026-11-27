@@ -6,6 +6,7 @@ import com.manganetworking.domain.enums.ChapterVisibility;
 import com.manganetworking.domain.enums.Genre;
 import com.manganetworking.domain.enums.PixKeyType;
 import com.manganetworking.domain.enums.WorkFormat;
+import com.manganetworking.domain.enums.WorkPublicationType;
 import com.manganetworking.domain.enums.WorkStatus;
 import com.manganetworking.domain.relational.CreatorEntity;
 import com.manganetworking.domain.relational.UserEntity;
@@ -321,6 +322,34 @@ class CatalogIntegrationTest {
                 null, null, null, null, token, "relevance", false, 0, 24);
 
         assertThat(result.items()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Filtro tipoPublicacao filtra ONE_SHOT e SERIALIZED no PostgreSQL e ignora valor desconhecido")
+    void search_filtersByPublicationType() {
+        CreatorEntity creator = newCreator();
+        String token = token();
+
+        WorkEntity serialized = newWork(creator.getId(), WorkFormat.MANGA, List.of(Genre.ACAO), "Serie " + token);
+        WorkEntity oneShot = newWork(creator.getId(), WorkFormat.MANGA, List.of(Genre.ACAO), "OneShot " + token);
+        oneShot.setPublicationType(WorkPublicationType.ONE_SHOT);
+        workRepository.save(oneShot);
+
+        CatalogPageResponseDto onlyOneShot = catalogQueryService.search(
+                null, null, null, null, token, "relevance", false, "one-shot", 0, 24);
+        assertThat(onlyOneShot.items()).extracting(CatalogWorkResponseDto::id).containsExactly(oneShot.getId());
+        assertThat(onlyOneShot.totalAll()).isEqualTo(1);
+
+        CatalogPageResponseDto onlySerialized = catalogQueryService.search(
+                null, null, null, null, token, "relevance", false, "serialized", 0, 24);
+        assertThat(onlySerialized.items()).extracting(CatalogWorkResponseDto::id).containsExactly(serialized.getId());
+        assertThat(onlySerialized.totalAll()).isEqualTo(1);
+
+        CatalogPageResponseDto unknownFallback = catalogQueryService.search(
+                null, null, null, null, token, "relevance", false, "desconhecido", 0, 24);
+        assertThat(unknownFallback.items()).extracting(CatalogWorkResponseDto::id)
+                .containsExactlyInAnyOrder(serialized.getId(), oneShot.getId());
+        assertThat(unknownFallback.totalAll()).isEqualTo(2);
     }
 
     private String token() {
