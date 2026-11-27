@@ -24,7 +24,7 @@ class MercadoPagoControllerTest {
     void getVipPriceReturnsConfiguredAmount() {
         PaymentGatewayPort port = mock(PaymentGatewayPort.class);
         when(port.getVipPrice()).thenReturn(new BigDecimal("23.00"));
-        MercadoPagoController controller = new MercadoPagoController(port, mock(AuthApplicationService.class));
+        MercadoPagoController controller = new MercadoPagoController(port, mock(AuthApplicationService.class), true);
 
         var response = controller.getVipPrice();
 
@@ -49,7 +49,7 @@ class MercadoPagoControllerTest {
         when(port.createVipCheckoutPreference(userId)).thenReturn("https://www.mercadopago.com.br/checkout/start?pref_id=123");
         when(port.getVipPrice()).thenReturn(new BigDecimal("23.00"));
 
-        MercadoPagoController controller = new MercadoPagoController(port, authService);
+        MercadoPagoController controller = new MercadoPagoController(port, authService, true);
         var response = controller.createVipCheckout(request);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -63,7 +63,7 @@ class MercadoPagoControllerTest {
     @Test
     void webhookRejectsMissingSignatureWithoutProcessing() {
         PaymentGatewayPort port = mock(PaymentGatewayPort.class);
-        MercadoPagoController controller = new MercadoPagoController(port, mock(AuthApplicationService.class));
+        MercadoPagoController controller = new MercadoPagoController(port, mock(AuthApplicationService.class), true);
 
         var response = controller.handleWebhook(null, null, "123", "payment", Map.of("data", Map.of("id", "123")));
 
@@ -74,7 +74,7 @@ class MercadoPagoControllerTest {
     @Test
     void webhookRejectsPaymentMissingDataId() {
         PaymentGatewayPort port = mock(PaymentGatewayPort.class);
-        MercadoPagoController controller = new MercadoPagoController(port, mock(AuthApplicationService.class));
+        MercadoPagoController controller = new MercadoPagoController(port, mock(AuthApplicationService.class), true);
 
         var response = controller.handleWebhook("signed", "request", null, "payment", Map.of());
 
@@ -85,7 +85,7 @@ class MercadoPagoControllerTest {
     @Test
     void webhookAcknowledgesNonPaymentNotificationsWithoutProcessing() {
         PaymentGatewayPort port = mock(PaymentGatewayPort.class);
-        MercadoPagoController controller = new MercadoPagoController(port, mock(AuthApplicationService.class));
+        MercadoPagoController controller = new MercadoPagoController(port, mock(AuthApplicationService.class), true);
 
         var response = controller.handleWebhook(null, null, "123", "merchant_order", Map.of());
 
@@ -97,7 +97,7 @@ class MercadoPagoControllerTest {
     void webhookProcessesPaymentWhenSignatureIsValid() {
         PaymentGatewayPort port = mock(PaymentGatewayPort.class);
         when(port.verifyWebhookSignature("signed", "req-1", "123")).thenReturn(true);
-        MercadoPagoController controller = new MercadoPagoController(port, mock(AuthApplicationService.class));
+        MercadoPagoController controller = new MercadoPagoController(port, mock(AuthApplicationService.class), true);
 
         var response = controller.handleWebhook("signed", "req-1", "123", "payment", Map.of());
 

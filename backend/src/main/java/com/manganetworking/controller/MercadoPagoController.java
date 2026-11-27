@@ -7,6 +7,7 @@ import com.manganetworking.service.session.SessionService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -20,19 +21,31 @@ public class MercadoPagoController {
     private static final Logger log = LoggerFactory.getLogger(MercadoPagoController.class);
     private final PaymentGatewayPort paymentGatewayPort;
     private final AuthApplicationService authService;
+    private final boolean vipEnabled;
 
-    public MercadoPagoController(PaymentGatewayPort paymentGatewayPort, AuthApplicationService authService) {
+    public MercadoPagoController(
+            PaymentGatewayPort paymentGatewayPort,
+            AuthApplicationService authService,
+            @Value("${platform.monetization.vip-enabled:false}") boolean vipEnabled
+    ) {
         this.paymentGatewayPort = paymentGatewayPort;
         this.authService = authService;
+        this.vipEnabled = vipEnabled;
     }
 
     @GetMapping("/vip/price")
     public ResponseEntity<Map<String, Object>> getVipPrice() {
+        if (!vipEnabled) {
+            return ResponseEntity.status(HttpStatus.GONE).build();
+        }
         return ResponseEntity.ok(Map.of("priceBrl", paymentGatewayPort.getVipPrice()));
     }
 
     @PostMapping("/vip/checkout")
     public ResponseEntity<Map<String, Object>> createVipCheckout(HttpServletRequest request) {
+        if (!vipEnabled) {
+            return ResponseEntity.status(HttpStatus.GONE).build();
+        }
         SessionService.UserSession session = authService.getCurrentSession(request)
                 .orElseThrow(() -> new AccessDeniedException("Autenticação necessária para assinar o plano VIP."));
         String checkoutUrl = paymentGatewayPort.createVipCheckoutPreference(session.userId());

@@ -9,6 +9,8 @@ import com.manganetworking.service.monetization.dto.DonationCheckoutRequestDto;
 import com.manganetworking.service.monetization.dto.MembershipCheckoutRequestDto;
 import com.manganetworking.service.monetization.dto.CheckoutResponseDto;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -22,14 +24,23 @@ public class MonetizationController {
 
     private final MonetizationService monetizationService;
     private final PaymentGatewayPort paymentGatewayPort;
+    private final boolean creatorMonetizationEnabled;
 
-    public MonetizationController(MonetizationService monetizationService, PaymentGatewayPort paymentGatewayPort) {
+    public MonetizationController(
+            MonetizationService monetizationService,
+            PaymentGatewayPort paymentGatewayPort,
+            @Value("${platform.monetization.creator-enabled:false}") boolean creatorMonetizationEnabled
+    ) {
         this.monetizationService = monetizationService;
         this.paymentGatewayPort = paymentGatewayPort;
+        this.creatorMonetizationEnabled = creatorMonetizationEnabled;
     }
 
     @PostMapping("/donations/checkout")
     public ResponseEntity<CheckoutResponseDto> createDonationCheckout(@Valid @RequestBody DonationCheckoutRequestDto dto) {
+        if (!creatorMonetizationEnabled) {
+            return ResponseEntity.status(HttpStatus.GONE).build();
+        }
         UUID payerUserId = SecurityContextUtils.requireCurrentUserId();
         return ResponseEntity.ok(paymentGatewayPort.createDonationCheckoutPreference(payerUserId, dto.creatorId(),
                 dto.workId(), dto.chapterId(), dto.amountBrl(), dto.message(), dto.idempotencyKey()));
@@ -37,6 +48,9 @@ public class MonetizationController {
 
     @PostMapping("/membership/checkout")
     public ResponseEntity<CheckoutResponseDto> createMembershipCheckout(@Valid @RequestBody MembershipCheckoutRequestDto dto) {
+        if (!creatorMonetizationEnabled) {
+            return ResponseEntity.status(HttpStatus.GONE).build();
+        }
         UUID payerUserId = SecurityContextUtils.requireCurrentUserId();
         return ResponseEntity.ok(paymentGatewayPort.createMembershipCheckoutPreference(payerUserId,
                 dto.creatorId(), dto.idempotencyKey()));
@@ -59,6 +73,9 @@ public class MonetizationController {
 
     @GetMapping("/ledger/{creatorId}")
     public ResponseEntity<List<LedgerEntryResponseDto>> getCreatorLedger(@PathVariable UUID creatorId) {
+        if (!creatorMonetizationEnabled) {
+            return ResponseEntity.status(HttpStatus.GONE).build();
+        }
         // Extrato financeiro é dado privado do autor. A identidade do criador vem da SESSÃO (não do
         // path) e precisa coincidir com o criador consultado — antes, qualquer sessão autenticada lia
         // o extrato de qualquer criador, e a entidade serializada expunha CPF/chave PIX decifrados.

@@ -101,6 +101,9 @@ platform:
   fee-percentage: 0.17 # 17% retido pela plataforma sobre doações e membros
   creator-share-percentage: 0.83 # 83% repasse líquido ao criador
   vip-price: 23.00 # R$ 23 / 30 dias para remoção total de anúncios
+  monetization:
+    creator-enabled: ${PLATFORM_CREATOR_MONETIZATION_ENABLED:false}
+    vip-enabled: ${PLATFORM_VIP_ENABLED:false}
   membership:
     min-price: 7.99
     max-price: 45.99
