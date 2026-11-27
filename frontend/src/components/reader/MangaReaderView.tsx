@@ -1,9 +1,9 @@
-﻿import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { Button } from '../ui/Button';
+﻿import React, { useCallback, useEffect, useState } from 'react';
 import { MangaFitMode, MangaReadingDirection, MangaSpreadMode, ReadingMode } from './readerTypes';
 import { ChapterEndPanel } from './ChapterEndPanel';
 import { MangaReaderControlsBar } from './MangaReaderControlsBar';
+import { MangaReaderNavFooter } from './MangaReaderNavFooter';
+import { MangaVerticalPages } from './MangaVerticalPages';
 import {
   loadMangaDirection,
   loadMangaFitMode,
@@ -82,9 +82,6 @@ export function MangaReaderView({
   onToggleLike,
   onOpenDonate,
 }: MangaReaderViewProps) {
-  const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const sentinelRef = useRef<HTMLDivElement | null>(null);
-
   const [localDirection, setLocalDirection] = useState<MangaReadingDirection>(loadMangaDirection);
   const [localFitMode, setLocalFitMode] = useState<MangaFitMode>(loadMangaFitMode);
   const [localSpreadMode, setLocalSpreadMode] = useState<MangaSpreadMode>(loadMangaSpreadMode);
@@ -113,18 +110,12 @@ export function MangaReaderView({
 
   const handleNextPage = useCallback(() => {
     if (activeSpreadMode === 'double') {
-      if (currentPage + 1 < totalPages) {
-        onPageChange(Math.min(totalPages, currentPage + 2));
-      } else {
-        onFinishChapter();
-      }
+      if (currentPage + 1 < totalPages) onPageChange(Math.min(totalPages, currentPage + 2));
+      else onFinishChapter();
       return;
     }
-    if (currentPage < totalPages) {
-      onPageChange(currentPage + 1);
-    } else {
-      onFinishChapter();
-    }
+    if (currentPage < totalPages) onPageChange(currentPage + 1);
+    else onFinishChapter();
   }, [activeSpreadMode, currentPage, totalPages, onPageChange, onFinishChapter]);
 
   const handlePrevPage = useCallback(() => {
@@ -167,41 +158,6 @@ export function MangaReaderView({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [readingMode, adOpen, chapterFinished, activeDirection, handleNextPage, handlePrevPage]);
 
-  // Modo vertical: calcula a página mais visível
-  useEffect(() => {
-    if (readingMode !== 'vertical') return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries.filter((entry) => entry.isIntersecting);
-        if (visible.length === 0) return;
-        const mostVisible = visible.reduce((best, entry) =>
-          entry.intersectionRatio > best.intersectionRatio ? entry : best
-        );
-        const page = Number((mostVisible.target as HTMLElement).dataset.page);
-        if (page > 0) onPageChange(page);
-      },
-      { threshold: 0, rootMargin: '-12% 0px -82% 0px' }
-    );
-    pageRefs.current.forEach((el) => el && observer.observe(el));
-    return () => observer.disconnect();
-  }, [readingMode, pages, onPageChange]);
-
-  // Modo vertical: sentinela de fim (previne disparo prematuro com lazy-load)
-  useEffect(() => {
-    if (readingMode !== 'vertical' || chapterFinished || !sentinelRef.current) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return;
-        const reachedEnd =
-          pages.length > 0 && (pages.length === 1 || currentPage >= Math.max(1, pages.length - 1));
-        if (reachedEnd) onFinishChapter();
-      },
-      { threshold: 0.25 }
-    );
-    observer.observe(sentinelRef.current);
-    return () => observer.disconnect();
-  }, [readingMode, chapterFinished, pages, currentPage, onFinishChapter]);
-
   const endPanel = (
     <ChapterEndPanel
       chapterNumber={chapterNumber}
@@ -227,34 +183,15 @@ export function MangaReaderView({
   if (readingMode === 'vertical') {
     return (
       <>
-        <div className="w-full space-y-1">
-          {pages.map((pageUrl, idx) => (
-            <div
-              key={idx}
-              data-page={idx + 1}
-              ref={(el) => {
-                pageRefs.current[idx] = el;
-                if (idx === 0 && firstPageRef) {
-                  (firstPageRef as React.MutableRefObject<HTMLDivElement | null>).current = el;
-                }
-              }}
-              className="relative w-full bg-[var(--mn-ink)] min-h-[360px] sm:min-h-[520px] flex items-center justify-center"
-            >
-              <img
-                src={pageUrl}
-                alt={`Página ${idx + 1} de ${workTitle}`}
-                className="w-full h-auto object-contain select-none"
-                loading={idx < 2 ? 'eager' : 'lazy'}
-              />
-            </div>
-          ))}
-        </div>
-        {pages.length === 0 && (
-          <p role="status" className="p-8 text-[var(--mn-mute)]">
-            Este capítulo ainda não tem páginas disponíveis.
-          </p>
-        )}
-        <div ref={sentinelRef} aria-hidden="true" className="w-full h-12" />
+        <MangaVerticalPages
+          pages={pages}
+          workTitle={workTitle}
+          currentPage={currentPage}
+          chapterFinished={chapterFinished}
+          firstPageRef={firstPageRef}
+          onPageChange={onPageChange}
+          onFinishChapter={onFinishChapter}
+        />
         {chapterFinished && endPanel}
       </>
     );
@@ -269,47 +206,20 @@ export function MangaReaderView({
       : [currentPage, currentPage + 1]
     : [currentPage];
 
-  const containerFitClasses =
-    activeFitMode === 'original'
-      ? 'relative w-full overflow-auto max-h-[calc(100vh-220px)] bg-[var(--mn-ink)] flex justify-center gap-1'
-      : 'relative w-full overflow-hidden bg-[var(--mn-ink)] flex justify-center gap-1';
+  const containerFitClasses = `relative w-full ${
+    activeFitMode === 'original' ? 'overflow-auto max-h-[calc(100vh-220px)]' : 'overflow-hidden'
+  } bg-[var(--mn-ink)] flex justify-center gap-1`;
 
   const imageFitClasses =
     activeFitMode === 'fit-width'
-      ? hasSecondPage
-        ? 'w-1/2 h-auto object-contain select-none'
-        : 'w-full h-auto object-contain select-none'
+      ? `${hasSecondPage ? 'w-1/2' : 'w-full'} h-auto object-contain select-none`
       : activeFitMode === 'original'
       ? 'max-w-none w-auto h-auto select-none'
-      : hasSecondPage
-      ? 'max-h-[calc(100vh-220px)] w-auto max-w-[49%] h-auto object-contain select-none'
-      : 'max-h-[calc(100vh-220px)] w-auto max-w-full h-auto object-contain select-none mx-auto';
+      : `max-h-[calc(100vh-220px)] w-auto ${hasSecondPage ? 'max-w-[49%]' : 'max-w-full mx-auto'} h-auto object-contain select-none`;
 
   const pageLabel = hasSecondPage ? `${currentPage}–${currentPage + 1} DE ${totalPages}` : `${currentPage} DE ${totalPages}`;
   const isAtEnd = activeSpreadMode === 'double' ? currentPage + 1 >= totalPages : currentPage === totalPages;
   const nextLabel = isAtEnd ? 'FINALIZAR' : 'PRÓXIMA';
-
-  const prevBtn = (
-    <Button
-      type="button"
-      variant="secondary"
-      onClick={handlePrevPage}
-      disabled={currentPage === 1}
-      className="!min-h-[36px] !text-xs !px-3"
-    >
-      {activeDirection === 'ltr' && <ChevronLeft size={14} className="mr-1" />}
-      ANTERIOR
-      {activeDirection === 'rtl' && <ChevronRight size={14} className="ml-1" />}
-    </Button>
-  );
-
-  const nextBtn = (
-    <Button type="button" variant="primary" onClick={handleNextPage} className="!min-h-[36px] !text-xs !px-3">
-      {activeDirection === 'rtl' && <ChevronLeft size={14} className="mr-1" />}
-      {nextLabel}
-      {activeDirection === 'ltr' && <ChevronRight size={14} className="ml-1" />}
-    </Button>
-  );
 
   return (
     <>
@@ -345,11 +255,14 @@ export function MangaReaderView({
         />
       </div>
 
-      <div className="flex items-center justify-between w-full mt-3 bg-[var(--mn-ink-2)] border border-[var(--mn-line)] p-3">
-        {activeDirection === 'rtl' ? nextBtn : prevBtn}
-        <span className="font-pixel text-[12px] text-[var(--mn-mute)] tabular-nums">{pageLabel}</span>
-        {activeDirection === 'rtl' ? prevBtn : nextBtn}
-      </div>
+      <MangaReaderNavFooter
+        direction={activeDirection}
+        currentPage={currentPage}
+        pageLabel={pageLabel}
+        nextLabel={nextLabel}
+        onPrevPage={handlePrevPage}
+        onNextPage={handleNextPage}
+      />
     </>
   );
 }
