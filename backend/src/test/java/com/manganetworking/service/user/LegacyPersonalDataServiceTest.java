@@ -6,6 +6,8 @@ import com.manganetworking.repository.jpa.CreatorRepository;
 import com.manganetworking.service.user.dto.LegacyPersonalDataReport;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.List;
@@ -35,7 +37,7 @@ class LegacyPersonalDataServiceTest {
     @DisplayName("Dry-run detecta CPF sentinela e não altera o cadastro")
     void dryRunDetectsSentinelWithoutPurging() {
         CreatorEntity creator = creator("criador-legacy", 0, SENTINEL_CPF);
-        when(creatorRepository.findAll()).thenReturn(List.of(creator));
+        when(creatorRepository.findAll(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(creator)));
 
         LegacyPersonalDataReport report = service.auditAndSanitize(UUID.randomUUID(), false);
 
@@ -53,7 +55,7 @@ class LegacyPersonalDataServiceTest {
     @DisplayName("Sanitize remove CPF sentinela de criador que ainda não monetiza")
     void sanitizePurgesSentinelForNonMonetizedCreator() {
         CreatorEntity creator = creator("criador-legacy", 0, SENTINEL_CPF);
-        when(creatorRepository.findAll()).thenReturn(List.of(creator));
+        when(creatorRepository.findAll(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(creator)));
 
         LegacyPersonalDataReport report = service.auditAndSanitize(UUID.randomUUID(), true);
 
@@ -69,7 +71,7 @@ class LegacyPersonalDataServiceTest {
     @DisplayName("Criador já monetizado vai para decisão humana e não é alterado")
     void monetizedCreatorRequiresHumanDecision() {
         CreatorEntity creator = creator("criador-pago", 3, SENTINEL_CPF);
-        when(creatorRepository.findAll()).thenReturn(List.of(creator));
+        when(creatorRepository.findAll(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(creator)));
 
         LegacyPersonalDataReport report = service.auditAndSanitize(UUID.randomUUID(), true);
 
@@ -84,7 +86,7 @@ class LegacyPersonalDataServiceTest {
     void validOrAbsentCpfIsIgnored() {
         CreatorEntity valid = creator("criador-ok", 0, "52998224725");
         CreatorEntity absent = creator("criador-sem-cpf", 0, null);
-        when(creatorRepository.findAll()).thenReturn(List.of(valid, absent));
+        when(creatorRepository.findAll(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(valid, absent)));
 
         LegacyPersonalDataReport report = service.auditAndSanitize(UUID.randomUUID(), true);
 

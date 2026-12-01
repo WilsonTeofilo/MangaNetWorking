@@ -3,6 +3,7 @@ package com.manganetworking.controller;
 import com.manganetworking.config.security.SecurityContextUtils;
 import com.manganetworking.service.user.LegacyPersonalDataService;
 import com.manganetworking.service.user.dto.LegacyPersonalDataReport;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -11,7 +12,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -45,11 +45,13 @@ public class OwnerPrivacyController {
      */
     @PostMapping("/legacy-personal-data/sanitize")
     public ResponseEntity<LegacyPersonalDataReport> sanitizeLegacyPersonalData(
-            @RequestBody(required = false) Map<String, Boolean> request
+            @Valid @RequestBody(required = false) SanitizeLegacyDataRequestDto request
     ) {
-        boolean apply = request != null && Boolean.TRUE.equals(request.get("apply"));
+        boolean apply = request != null && Boolean.TRUE.equals(request.apply());
         return ResponseEntity.ok(legacyPersonalDataService.auditAndSanitize(currentActor(), apply));
     }
+
+    public record SanitizeLegacyDataRequestDto(Boolean apply) {}
 
     private UUID currentActor() {
         return SecurityContextUtils.requireCurrentUserId();

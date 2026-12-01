@@ -123,13 +123,6 @@ public class CreatorController {
     }
 
 
-    @PutMapping("/membership-price")
-    public ResponseEntity<Map<String, Object>> updateMembershipPrice(
-            @Valid @RequestBody UpdateMembershipPriceRequestDto dto
-    ) {
-        return ResponseEntity.status(HttpStatus.GONE).build();
-    }
-
     @PostMapping("/workspace/missions/{missionId}/claim")
     public ResponseEntity<Map<String, Object>> claimMissionReward(
             @PathVariable String missionId

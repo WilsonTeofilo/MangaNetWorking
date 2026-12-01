@@ -39,17 +39,10 @@ interface ProseReaderViewProps {
   chapterLikes: number;
   likePending: boolean;
   likeNotice: string | null;
-  supportEnabled: boolean;
-  membershipPriceBrl: number | null;
-  authorId: string;
-  authorName: string;
-  workId: string;
-  workTitle: string;
   onNavigateChapter: (nextNumber: number) => void;
   onBack: () => void;
   onReplay: () => void;
   onToggleLike: () => void;
-  onOpenDonate: (authorId: string, authorName: string, workTitle: string, workId: string) => void;
 }
 
 export function ProseReaderView({
@@ -68,17 +61,10 @@ export function ProseReaderView({
   chapterLikes,
   likePending,
   likeNotice,
-  supportEnabled,
-  membershipPriceBrl,
-  authorId,
-  authorName,
-  workId,
-  workTitle,
   onNavigateChapter,
   onBack,
   onReplay,
   onToggleLike,
-  onOpenDonate,
 }: ProseReaderViewProps) {
   const [lightboxImage, setLightboxImage] = useState<LightboxState | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -381,17 +367,10 @@ export function ProseReaderView({
           chapterLikes={chapterLikes}
           likePending={likePending}
           likeNotice={likeNotice}
-          supportEnabled={supportEnabled}
-          membershipPriceBrl={membershipPriceBrl}
-          authorId={authorId}
-          authorName={authorName}
-          workId={workId}
-          workTitle={workTitle}
           onNavigateChapter={onNavigateChapter}
           onBack={onBack}
           onReplay={onReplay}
           onToggleLike={onToggleLike}
-          onOpenDonate={onOpenDonate}
         />
       )}
 

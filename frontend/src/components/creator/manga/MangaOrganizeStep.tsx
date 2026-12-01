@@ -134,7 +134,7 @@ export function MangaOrganizeStep({
               className="block w-full focus-visible:outline"
               title="Ampliar"
             >
-              <img src={page.previewUrl} alt={`Página ${index + 1}`} className="w-full h-44 object-cover" />
+              <img src={page.previewUrl} alt={`Página ${index + 1}`} loading="lazy" decoding="async" className="w-full h-44 object-cover" />
             </button>
             <div className="flex items-center justify-between">
               <span className="font-pixel text-[11px] uppercase text-[var(--mn-yellow)]">

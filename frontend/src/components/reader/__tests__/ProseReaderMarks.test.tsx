@@ -67,17 +67,10 @@ describe('TASK-LN-08: marcador de parágrafo no leitor de prosa', () => {
           chapterLikes={0}
           likePending={false}
           likeNotice={null}
-          supportEnabled={false}
-          membershipPriceBrl={null}
-          authorId="a1"
-          authorName="Autor"
-          workId="w1"
-          workTitle="Obra"
           onNavigateChapter={noop}
           onBack={noop}
           onReplay={noop}
           onToggleLike={noop}
-          onOpenDonate={noop}
         />
       );
     });

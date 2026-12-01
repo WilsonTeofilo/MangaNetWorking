@@ -5,6 +5,7 @@ import com.manganetworking.domain.enums.WorkFormat;
 import com.manganetworking.domain.enums.WorkPublicationType;
 import com.manganetworking.domain.enums.WorkStatus;
 import jakarta.persistence.*;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
@@ -45,7 +46,8 @@ public class WorkEntity {
     @Column(name = "presentation_json", columnDefinition = "TEXT")
     private String presentationJson;
 
-    @ElementCollection(targetClass = Genre.class, fetch = FetchType.EAGER)
+    @ElementCollection(targetClass = Genre.class, fetch = FetchType.LAZY)
+    @BatchSize(size = 50)
     @CollectionTable(name = "work_genres", joinColumns = @JoinColumn(name = "work_id"))
     @Enumerated(EnumType.STRING)
     @Column(name = "genre")

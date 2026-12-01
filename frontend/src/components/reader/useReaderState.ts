@@ -2,7 +2,6 @@ import { useState, useEffect, useRef } from 'react';
 import { Work, Chapter } from '../../types';
 import { useAuth } from '../../context/AuthContext';
 import { workApi } from '../../api/workApi';
-import { ApiError } from '../../api/client';
 import { parsePagesJson } from '../../utils/apiMappers';
 import { offlineStorage } from '../../services/offlineStorage';
 import {
@@ -70,13 +69,10 @@ export function useReaderState({
   const [orderedChapterNumbers, setOrderedChapterNumbers] = useState<number[]>(() =>
     extractOrderedChapterNumbers(work)
   );
-  const [earlyAccessLocked, setEarlyAccessLocked] = useState(false);
   const [chapterLikes, setChapterLikes] = useState(Number(chapter.likes ?? 0));
   const [chapterLiked, setChapterLiked] = useState(Boolean(chapter.likedByMe));
   const [likePending, setLikePending] = useState(false);
   const [likeNotice, setLikeNotice] = useState<string | null>(null);
-  const [supportEnabled, setSupportEnabled] = useState(false);
-  const [membershipPriceBrl, setMembershipPriceBrl] = useState<number | null>(null);
 
   const [readingMode, setReadingMode] = useState<ReadingMode>(() => {
     try {
@@ -172,7 +168,6 @@ export function useReaderState({
   // Carregamento de páginas reais e metadados
   useEffect(() => {
     let active = true;
-    setEarlyAccessLocked(false);
     setChapterFormat(chapter.format ?? 'IMAGE_PAGES');
     setProseContent(chapter.format === 'PROSE' ? chapter.content ?? null : null);
     setProseBlocks([]);
@@ -184,8 +179,6 @@ export function useReaderState({
     setChapterLikes(Number(chapter.likes ?? 0));
     setChapterLiked(Boolean(chapter.likedByMe));
     setLikeNotice(null);
-    setSupportEnabled(false);
-    setMembershipPriceBrl(null);
     lastCountedPageRef.current = 1;
     endTriggeredRef.current = false;
     initialPageAppliedRef.current = null;
@@ -204,8 +197,6 @@ export function useReaderState({
         if (!active) return;
         setChapterLikes(Number(resp.likes ?? 0));
         setChapterLiked(Boolean(resp.likedByMe));
-        setSupportEnabled(Boolean(resp.supportEnabled));
-        setMembershipPriceBrl(resp.membershipPriceBrl ?? null);
 
         if (resp.format === 'PROSE') {
           setChapterFormat('PROSE');
@@ -232,11 +223,9 @@ export function useReaderState({
           setPages(realPages);
         }
       })
-      .catch((err) => {
+      .catch(() => {
         if (!active) return;
-        if (err instanceof ApiError && err.status === 403) {
-          setEarlyAccessLocked(true);
-        } else if (offlineMeta && offlineMeta.pages.length > 0) {
+        if (offlineMeta && offlineMeta.pages.length > 0) {
           setPages(offlineMeta.pages);
         }
       });
@@ -402,13 +391,10 @@ export function useReaderState({
     nextChapterNumber,
     hasPrevChapter,
     hasNextChapter,
-    earlyAccessLocked,
     chapterLikes,
     chapterLiked,
     likePending,
     likeNotice,
-    supportEnabled,
-    membershipPriceBrl,
     readingMode,
     changeReadingMode,
     mangaDirection,

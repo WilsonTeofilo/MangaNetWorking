@@ -155,17 +155,10 @@ describe('TASK-LN-07: Temas de leitura, Lightbox e Cabeçalho de ritmo', () => {
         chapterLikes={0}
         likePending={false}
         likeNotice={null}
-        supportEnabled={false}
-        membershipPriceBrl={null}
-        authorId="a1"
-        authorName="Autor"
-        workId="w1"
-        workTitle="Obra"
         onNavigateChapter={() => {}}
         onBack={() => {}}
         onReplay={() => {}}
         onToggleLike={() => {}}
-        onOpenDonate={() => {}}
       />
     );
 

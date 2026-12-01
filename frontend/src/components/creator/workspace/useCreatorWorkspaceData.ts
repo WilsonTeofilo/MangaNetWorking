@@ -17,7 +17,6 @@ export function useCreatorWorkspaceData() {
   const [instagramUrl, setInstagramUrl] = useState('');
   const [youtubeUrl, setYoutubeUrl] = useState('');
   const [portfolioUrl, setPortfolioUrl] = useState('');
-  const [membershipPrice, setMembershipPrice] = useState<number | null>(null);
   const [avatarPreview, setAvatarPreview] = useState('');
   const [declaredOriginal, setDeclaredOriginal] = useState(false);
 
@@ -39,7 +38,6 @@ export function useCreatorWorkspaceData() {
       setWorkspace(data);
       if (data.avatarUrl) setAvatarPreview(data.avatarUrl);
       if (data.name) setProfileName(data.name);
-      if (data.membershipPriceBrl != null) setMembershipPrice(Number(data.membershipPriceBrl));
       if (data.bio != null) setBio(data.bio);
       if (data.instagramUrl) setInstagramUrl(data.instagramUrl);
       if (data.youtubeUrl) setYoutubeUrl(data.youtubeUrl);
@@ -102,9 +100,6 @@ export function useCreatorWorkspaceData() {
         youtubeUrl,
         portfolioUrl,
       });
-      if (membershipPrice != null && Number.isFinite(membershipPrice)) {
-        await creatorApi.updateMembershipPrice(membershipPrice);
-      }
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 2500);
     } catch (err: unknown) {
@@ -132,8 +127,6 @@ export function useCreatorWorkspaceData() {
     setYoutubeUrl,
     portfolioUrl,
     setPortfolioUrl,
-    membershipPrice,
-    setMembershipPrice,
     avatarPreview,
     declaredOriginal,
     setDeclaredOriginal,

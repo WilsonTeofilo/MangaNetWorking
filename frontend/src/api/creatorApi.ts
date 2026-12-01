@@ -100,14 +100,6 @@ export const creatorApi = {
     });
   },
 
-  /** Atualiza o preço da assinatura de membros (R$ 7,99 – R$ 45,99). */
-  updateMembershipPrice(priceBrl: number) {
-    return request('/creators/membership-price', {
-      method: 'PUT',
-      body: JSON.stringify({ priceBrl }),
-    });
-  },
-
   /** Resgate da recompensa de uma missão da Season. */
   claimMission(missionId: string) {
     return request(`/creators/workspace/missions/${missionId}/claim`, {

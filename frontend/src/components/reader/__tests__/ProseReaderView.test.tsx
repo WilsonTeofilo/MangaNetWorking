@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { ProseReaderView } from '../ProseReaderView';
 import { ChapterEndPanel } from '../ChapterEndPanel';
@@ -68,17 +68,10 @@ describe('ProseReaderView & Reader Controls (TASK-LN-03)', () => {
         chapterLikes={0}
         likePending={false}
         likeNotice={null}
-        supportEnabled={false}
-        membershipPriceBrl={null}
-        authorId="a1"
-        authorName="Autor Teste"
-        workId="w1"
-        workTitle="Crônicas de Teste"
         onNavigateChapter={noop}
         onBack={noop}
         onReplay={noop}
         onToggleLike={noop}
-        onOpenDonate={vi.fn()}
       />
     );
 
@@ -104,17 +97,10 @@ describe('ProseReaderView & Reader Controls (TASK-LN-03)', () => {
         chapterLikes={5}
         likePending={false}
         likeNotice={null}
-        supportEnabled={false}
-        membershipPriceBrl={null}
-        authorId="a1"
-        authorName="Autor Teste"
-        workId="w1"
-        workTitle="Crônicas de Teste"
         onNavigateChapter={noop}
         onBack={noop}
         onReplay={noop}
         onToggleLike={noop}
-        onOpenDonate={vi.fn()}
       />
     );
 

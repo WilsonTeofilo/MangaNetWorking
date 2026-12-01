@@ -231,8 +231,6 @@ export function CreatorWorkspacePage({
           setYoutubeUrl={data.setYoutubeUrl}
           portfolioUrl={data.portfolioUrl}
           setPortfolioUrl={data.setPortfolioUrl}
-          membershipPrice={data.membershipPrice}
-          setMembershipPrice={data.setMembershipPrice}
           declaredOriginal={data.declaredOriginal}
           setDeclaredOriginal={data.setDeclaredOriginal}
           isSaving={data.isSaving}

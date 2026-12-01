@@ -27,11 +27,6 @@ function createBaseProps(overrides: Partial<React.ComponentProps<typeof MangaRea
     chapterLikes: 10,
     likePending: false,
     likeNotice: null,
-    supportEnabled: false,
-    membershipPriceBrl: null,
-    authorId: 'author-1',
-    authorName: 'Autor Teste',
-    workId: 'work-1',
     adOpen: false,
     firstPageRef: { current: null },
     onPageChange: vi.fn(),
@@ -40,7 +35,6 @@ function createBaseProps(overrides: Partial<React.ComponentProps<typeof MangaRea
     onBack: vi.fn(),
     onReplay: vi.fn(),
     onToggleLike: vi.fn(),
-    onOpenDonate: vi.fn(),
     ...overrides,
   };
 }

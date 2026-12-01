@@ -99,6 +99,8 @@ export function CreatorWorksList({
                 <img
                   src={work.coverUrl || '/avatar-placeholder.png'}
                   alt={work.title}
+                  loading="lazy"
+                  decoding="async"
                   className="w-20 h-28 object-cover border-2 border-[var(--mn-line)]"
                 />
                 <div className="min-w-0">

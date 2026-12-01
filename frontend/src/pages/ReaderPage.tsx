@@ -11,7 +11,6 @@ import { useReaderState } from '../components/reader/useReaderState';
 import { ReaderHeader } from '../components/reader/ReaderHeader';
 import { ReaderProgressBar } from '../components/reader/ReaderProgressBar';
 import { ReaderNavigationFooter } from '../components/reader/ReaderNavigationFooter';
-import { ReaderEarlyAccessLock } from '../components/reader/ReaderEarlyAccessLock';
 import { PROSE_THEME_STYLES } from '../components/reader/readerTypes';
 import { FEATURE_FLAGS } from '../config/featureFlags';
 
@@ -36,7 +35,6 @@ export function ReaderPage({
 }: ReaderPageProps) {
   const { user, toggleFavorite } = useAuth();
   const { openReport } = useModals();
-  const noopDonate = () => {};
 
   const state = useReaderState({
     work,
@@ -122,11 +120,9 @@ export function ReaderPage({
           totalPages={state.totalPages}
           readingMode={state.readingMode}
           proseSettings={state.proseSettings}
-          supportEnabled={state.supportEnabled}
           onBack={onBack}
           onUpdateProseSettings={state.updateProseSettings}
           onChangeReadingMode={state.changeReadingMode}
-          onOpenDonate={noopDonate}
           onOpenReport={openReport}
         />
 
@@ -139,9 +135,7 @@ export function ReaderPage({
 
       {/* 2. Área Principal do Leitor */}
       <main className="flex-1 max-w-[800px] mx-auto w-full py-4 px-2 flex flex-col items-center">
-        {state.earlyAccessLocked ? (
-          <ReaderEarlyAccessLock authorName={work.authorName} onBack={onBack} />
-        ) : state.chapterFormat === 'PROSE' ? (
+        {state.chapterFormat === 'PROSE' ? (
           <ProseReaderView
             chapterId={chapter.id}
             chapterNumber={chapter.number}
@@ -158,17 +152,10 @@ export function ReaderPage({
             chapterLikes={state.chapterLikes}
             likePending={state.likePending}
             likeNotice={state.likeNotice}
-            supportEnabled={state.supportEnabled}
-            membershipPriceBrl={state.membershipPriceBrl}
-            authorId={work.authorId}
-            authorName={work.authorName}
-            workId={work.id}
-            workTitle={work.title}
             onNavigateChapter={onNavigateChapter}
             onBack={onBack}
             onReplay={state.replayChapter}
             onToggleLike={state.handleToggleChapterLike}
-            onOpenDonate={noopDonate}
           />
         ) : (
           <MangaReaderView
@@ -186,11 +173,6 @@ export function ReaderPage({
             chapterLikes={state.chapterLikes}
             likePending={state.likePending}
             likeNotice={state.likeNotice}
-            supportEnabled={state.supportEnabled}
-            membershipPriceBrl={state.membershipPriceBrl}
-            authorId={work.authorId}
-            authorName={work.authorName}
-            workId={work.id}
             adOpen={state.adSlot !== null}
             firstPageRef={state.firstPageRef}
             onPageChange={state.setCurrentPage}
@@ -201,7 +183,6 @@ export function ReaderPage({
             onBack={onBack}
             onReplay={state.replayChapter}
             onToggleLike={state.handleToggleChapterLike}
-            onOpenDonate={noopDonate}
           />
         )}
 

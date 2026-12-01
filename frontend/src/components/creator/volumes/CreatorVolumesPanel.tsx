@@ -238,6 +238,8 @@ export function CreatorVolumesPanel({
                           <img
                             src={editCoverUrl}
                             alt={vol.title}
+                            loading="lazy"
+                            decoding="async"
                             className="w-full h-full object-cover"
                           />
                           <button
@@ -317,6 +319,8 @@ export function CreatorVolumesPanel({
                         <img
                           src={vol.coverUrl}
                           alt={vol.title}
+                          loading="lazy"
+                          decoding="async"
                           className="w-12 h-16 object-cover border border-[var(--mn-line)] shrink-0"
                         />
                       ) : (

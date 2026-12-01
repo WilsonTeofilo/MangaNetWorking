@@ -29,11 +29,6 @@ interface MangaReaderViewProps {
   chapterLikes: number;
   likePending: boolean;
   likeNotice: string | null;
-  supportEnabled: boolean;
-  membershipPriceBrl: number | null;
-  authorId: string;
-  authorName: string;
-  workId: string;
   adOpen: boolean;
   firstPageRef: React.RefObject<HTMLDivElement | null>;
   onPageChange: (page: number) => void;
@@ -45,7 +40,6 @@ interface MangaReaderViewProps {
   onBack: () => void;
   onReplay: () => void;
   onToggleLike: () => void;
-  onOpenDonate: (authorId: string, authorName: string, workTitle: string, workId: string) => void;
 }
 
 export function MangaReaderView({
@@ -64,11 +58,6 @@ export function MangaReaderView({
   chapterLikes,
   likePending,
   likeNotice,
-  supportEnabled,
-  membershipPriceBrl,
-  authorId,
-  authorName,
-  workId,
   adOpen,
   firstPageRef,
   onPageChange,
@@ -80,7 +69,6 @@ export function MangaReaderView({
   onBack,
   onReplay,
   onToggleLike,
-  onOpenDonate,
 }: MangaReaderViewProps) {
   const [localDirection, setLocalDirection] = useState<MangaReadingDirection>(loadMangaDirection);
   const [localFitMode, setLocalFitMode] = useState<MangaFitMode>(loadMangaFitMode);
@@ -166,17 +154,10 @@ export function MangaReaderView({
       chapterLikes={chapterLikes}
       likePending={likePending}
       likeNotice={likeNotice}
-      supportEnabled={supportEnabled}
-      membershipPriceBrl={membershipPriceBrl}
-      authorId={authorId}
-      authorName={authorName}
-      workId={workId}
-      workTitle={workTitle}
       onNavigateChapter={onNavigateChapter}
       onBack={onBack}
       onReplay={onReplay}
       onToggleLike={onToggleLike}
-      onOpenDonate={onOpenDonate}
     />
   );
 

@@ -196,17 +196,10 @@ export function BetaReaderPage({ token, onBackToHome }: BetaReaderPageProps) {
               chapterLikes={0}
               likePending={false}
               likeNotice={null}
-              supportEnabled={false}
-              membershipPriceBrl={null}
-              authorId={chapter.authorId ?? ''}
-              authorName={chapter.authorHandle ?? ''}
-              workId=""
-              workTitle={chapter.workTitle}
               onNavigateChapter={noop}
               onBack={onBackToHome}
               onReplay={noop}
               onToggleLike={noop}
-              onOpenDonate={noop}
             />
           ) : (
             <div className="w-full space-y-2">

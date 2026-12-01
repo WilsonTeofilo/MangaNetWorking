@@ -4,7 +4,6 @@ import { useAuth } from '../../context/AuthContext';
 import { workApi } from '../../api/workApi';
 import { userApi, ReadingProgressDto } from '../../api/authApi';
 import { mapWorkDetailsToWork, ReleaseRow } from '../../utils/apiMappers';
-import { isChapterEarlyAccess } from '../../utils/discoveryAlgorithm';
 import {
   FormatFilter,
   formatFromParam,
@@ -27,7 +26,7 @@ export interface UseHomeNavigationProps {
 }
 
 export function useHomeNavigation({ onSelectWork, onOpenChapter }: UseHomeNavigationProps) {
-  const { isAuthenticated, isMemberOf } = useAuth();
+  const { isAuthenticated } = useAuth();
 
   const [formato, setFormato] = useState<FormatFilter>(() => readHomeFormat(window.location.search));
   const [heroIndex, setHeroIndex] = useState(0);
@@ -88,10 +87,6 @@ export function useHomeNavigation({ onSelectWork, onOpenChapter }: UseHomeNaviga
       const detailed = mapWorkDetailsToWork(dto);
       const first = detailed.chapters?.[0];
       if (!first) {
-        onSelectWork(detailed);
-        return;
-      }
-      if (isChapterEarlyAccess(first) && !isMemberOf(detailed.authorId)) {
         onSelectWork(detailed);
         return;
       }
