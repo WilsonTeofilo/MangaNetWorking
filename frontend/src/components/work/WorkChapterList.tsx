@@ -34,7 +34,7 @@ export function WorkChapterList({
   downloadingChapterId,
   onDownloadOffline,
 }: WorkChapterListProps) {
-  const { user, isMemberOf } = useAuth();
+  const { user } = useAuth();
   const { openReport } = useModals();
 
   const resolvedVolumes = useMemo<VolumeSummary[]>(() => {
@@ -96,7 +96,6 @@ export function WorkChapterList({
     });
   };
 
-  const isMember = isMemberOf(work.authorId);
   const isUserVip = Boolean(user?.isVip);
 
   return (
@@ -133,7 +132,6 @@ export function WorkChapterList({
             onToggle={toggleVolume}
             resumeChapter={resumeChapter}
             chapterFinished={chapterFinished}
-            isMember={isMember}
             isUserVip={isUserVip}
             onChapterClick={onChapterClick}
             offlineChapterIds={offlineChapterIds}

@@ -10,8 +10,6 @@ import {
   Loader2,
 } from 'lucide-react';
 import { Chapter, ChapterType, VolumeSummary, Work } from '../../types';
-import { Sticker } from '../ui/Sticker';
-import { isChapterEarlyAccess } from '../../utils/discoveryAlgorithm';
 
 const CHAPTER_TYPE_BADGE: Partial<Record<ChapterType, string>> = {
   FRONTISPIECE: 'Abertura Ilustrada',
@@ -49,7 +47,6 @@ export interface VolumeAccordionItemProps {
   onToggle: (volumeId: string) => void;
   resumeChapter?: Chapter;
   chapterFinished: boolean;
-  isMember: boolean;
   isUserVip: boolean;
   onChapterClick: (chapter: Chapter) => void;
   offlineChapterIds: Set<string>;
@@ -65,7 +62,6 @@ export function VolumeAccordionItem({
   onToggle,
   resumeChapter,
   chapterFinished,
-  isMember,
   isUserVip,
   onChapterClick,
   offlineChapterIds,
@@ -165,7 +161,6 @@ export function VolumeAccordionItem({
             </p>
           ) : (
             volume.chapters.map((chap) => {
-              const isLocked = isChapterEarlyAccess(chap) && !isMember;
               const isResumeTarget = resumeChapter?.id === chap.id && !chapterFinished;
               const isRead =
                 (resumeChapter?.id === chap.id && chapterFinished) ||
@@ -173,7 +168,6 @@ export function VolumeAccordionItem({
               const isNew =
                 !isResumeTarget &&
                 !isRead &&
-                !isLocked &&
                 isRecentRelease(chap.publicReleaseAt);
               const typeLabel = chap.chapterType
                 ? CHAPTER_TYPE_BADGE[chap.chapterType]
@@ -247,9 +241,7 @@ export function VolumeAccordionItem({
 
                       {chap.isEarlyAccess && (
                         <p className="font-pixel text-[12px] uppercase text-[var(--mn-ok)]">
-                          {isLocked
-                            ? `LANÇAMENTO EM ${new Date(chap.publicReleaseAt).toLocaleDateString('pt-BR')} · ANTECIPADO PARA MEMBROS`
-                            : `LANÇAMENTO EM ${new Date(chap.publicReleaseAt).toLocaleDateString('pt-BR')}`}
+                          {`LANÇAMENTO EM ${new Date(chap.publicReleaseAt).toLocaleDateString('pt-BR')}`}
                         </p>
                       )}
                     </div>
@@ -289,13 +281,9 @@ export function VolumeAccordionItem({
                       </button>
                     )}
 
-                    {isLocked ? (
-                      <Sticker kind="members" />
-                    ) : (
-                      <span className="font-pixel text-[12px] text-[var(--mn-mute)] group-hover:text-[var(--mn-yellow)]">
-                        LER →
-                      </span>
-                    )}
+                    <span className="font-pixel text-[12px] text-[var(--mn-mute)] group-hover:text-[var(--mn-yellow)]">
+                      LER →
+                    </span>
                   </div>
                 </div>
               );

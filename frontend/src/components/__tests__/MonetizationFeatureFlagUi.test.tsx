@@ -23,7 +23,6 @@ vi.mock('../../context/AuthContext', () => ({
     toggleFavorite: vi.fn(),
     toggleFollowCreator: vi.fn(),
     isFollowingCreator: () => false,
-    isMemberOf: () => false,
   }),
 }));
 

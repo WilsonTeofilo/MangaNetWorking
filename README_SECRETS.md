@@ -83,28 +83,7 @@ Use Secrets do Kubernetes ou Docker Swarm.
 **Servidor tradicional**:
 Defina as variáveis no sistema operacional ou no systemd service file.
 
-#### 3. Credenciais do Mercado Pago (Assinatura VIP e Doações)
-
-Para receber pagamentos reais na sua conta Mercado Pago:
-
-1. Acesse o **[Mercado Pago Developers](https://www.mercadopago.com.br/developers)**.
-2. Faça login com a sua conta do Mercado Pago (onde o dinheiro deve cair).
-3. Vá em **"Suas integrações"** -> Selecione ou crie sua aplicação (ex: `MangaNetWorking`).
-4. No menu lateral, clique em **"Credenciais de Produção"**.
-5. Copie o **Access Token** de produção (começa com `APP_USR-...`).
-6. No menu lateral, clique em **"Webhooks"**:
-   - Defina a URL de notificação: `https://seu-dominio.com/api/monetization/mercadopago/webhook`
-   - Marque os eventos: **Pagamentos (payment)**.
-   - Copie a **Chave Secreta de Assinatura** (Webhook Secret).
-7. Configure as variáveis no seu `.env` ou servidor:
-   ```env
-   MERCADOPAGO_ACCESS_TOKEN=APP_USR-xxxx-xxxx-xxxx-xxxx
-   MERCADOPAGO_WEBHOOK_SECRET=sua_chave_secreta_webhook_aqui
-   MERCADOPAGO_NOTIFICATION_URL=https://seu-dominio.com/api/monetization/mercadopago/webhook
-   MERCADOPAGO_BACK_URL_BASE=https://seu-dominio.com
-   ```
-
-#### 4. Credenciais de E-mail (SMTP Real vs Mailpit Local)
+#### 3. Credenciais de E-mail (SMTP Real vs Mailpit Local)
 
 **Opção 1: Gmail pessoal com senha de app (apenas teste manual; NÃO usar em produção)**:
 > O Gmail gratuito envia como a conta pessoal e não entrega branding/SPF/DKIM/DMARC do domínio. Use somente para um teste local controlado; produção exige provedor transacional e domínio autenticado (`docs/orquestracao/EMAIL-E-2FA.md`).
@@ -130,14 +109,13 @@ Para receber pagamentos reais na sua conta Mercado Pago:
 - Resend (`smtp.resend.com`, porta 587, user: `resend`, pass: chave de API).
 - Brevo (`smtp-relay.brevo.com`, porta 587, user: email de login, pass: chave SMTP).
 
-#### 5. Valores Mínimos para Produção
+#### 4. Valores Mínimos para Produção
 
 | Variável | Descrição | Valor Recomendado |
 |----------|-----------|-------------------|
 | `POSTGRES_PASSWORD` | Senha do PostgreSQL | Senha complexa > 16 caracteres |
 | `AES_SECRET_KEY` | Criptografia de CPF/PIX | String Base64 de 32+ bytes |
 | `SPRING_PROFILES_ACTIVE` | Perfil Spring Boot | `prod` (desativa dev outbox e h2) |
-| `MERCADOPAGO_ACCESS_TOKEN` | Token de cobrança real | `APP_USR-...` |
 | `PLATFORM_MAIL_ENABLED` | Ativação do SMTP real | `true` |
 
 ## Rotação de Chaves

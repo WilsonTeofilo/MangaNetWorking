@@ -8,7 +8,6 @@ import { Work, VolumeSummary, Chapter } from '../../../types';
 vi.mock('../../../context/AuthContext', () => ({
   useAuth: () => ({
     user: { uid: 'u1', isVip: false, favorites: [] },
-    isMemberOf: () => false,
   }),
 }));
 

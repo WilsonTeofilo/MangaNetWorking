@@ -34,7 +34,6 @@ vi.mock('../../../../context/AuthContext', () => ({
       favorites: [],
     },
     isAuthenticated: true,
-    isMemberOf: () => false,
     logout: async () => {},
     favoriteNotice: null,
     dismissFavoriteNotice: () => {},
