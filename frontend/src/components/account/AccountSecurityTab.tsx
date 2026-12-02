@@ -1,5 +1,5 @@
 ﻿import { useEffect, useState } from 'react';
-import { Eye, EyeOff, ShieldCheck, UserPlus, LogOut, Download, AlertTriangle } from 'lucide-react';
+import { Eye, EyeOff, ShieldCheck, LogOut, Download, AlertTriangle } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { userApi, authApi } from '../../api/authApi';
 import { Button } from '../ui/Button';
@@ -8,16 +8,10 @@ import { Modal } from '../common/Modal';
 import { sanitizeUsernameInput, validateUsername } from '../../utils/usernameRules';
 
 export interface AccountSecurityTabProps {
-  onOpenPublicProfile: (username: string) => void;
-  onBecomeWriter?: () => void;
   onSaved?: () => void;
 }
 
-export function AccountSecurityTab({
-  onOpenPublicProfile,
-  onBecomeWriter,
-  onSaved,
-}: AccountSecurityTabProps) {
+export function AccountSecurityTab({ onSaved }: AccountSecurityTabProps) {
   const { user, saveProfile, logout, refreshSession } = useAuth();
   const [isPublic, setIsPublic] = useState(user.profilePublic ?? true);
   const [saving, setSaving] = useState(false);
@@ -198,19 +192,6 @@ export function AccountSecurityTab({
             </div>
           </>
         )}
-
-        <div className="flex flex-wrap gap-3 pt-2">
-          {user.username && (
-            <Button variant="ghost" onClick={() => onOpenPublicProfile(user.username!)}>
-              <Eye size={14} /> VER MINHA PÁGINA PÚBLICA
-            </Button>
-          )}
-          {onBecomeWriter && !user.isCreator && (
-            <Button variant="ghost" onClick={onBecomeWriter}>
-              <UserPlus size={14} /> QUERO PUBLICAR COMO ESCRITOR
-            </Button>
-          )}
-        </div>
       </div>
 
       {message && <p role="status" className="font-pixel text-xs text-[var(--mn-ok)] uppercase">{message}</p>}

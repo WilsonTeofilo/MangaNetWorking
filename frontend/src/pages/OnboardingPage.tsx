@@ -25,7 +25,11 @@ export function OnboardingPage({
           </p>
         </div>
       </section>
-      <AccountProfilePage onOpenPublicProfile={onOpenPublicProfile} onSaved={onProfileSaved} />
+      <AccountProfilePage
+        onOpenPublicProfile={onOpenPublicProfile}
+        onSaved={onProfileSaved}
+        initialTab="profile"
+      />
     </>
   );
 }

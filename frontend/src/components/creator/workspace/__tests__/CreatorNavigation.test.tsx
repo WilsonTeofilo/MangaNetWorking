@@ -136,7 +136,6 @@ vi.mock('../../../../pages/ModerationBackofficePage', () => ({ ModerationBackoff
 vi.mock('../../../common/ImageCropper', () => ({ ImageCropper: () => null }));
 vi.mock('../../../creator/CreatorMissionsPanel', () => ({ CreatorMissionsPanel: () => <div data-testid="creator-missions-panel">Missions Panel</div> }));
 vi.mock('../OriginalWorkDeclarationModal', () => ({ OriginalWorkDeclarationModal: () => null }));
-vi.mock('../CreatorProfileSettingsTab', () => ({ CreatorProfileSettingsTab: () => <div data-testid="creator-settings-panel">Settings Panel</div> }));
 vi.mock('../../../layout/NotificationBell', () => ({ NotificationBell: () => null }));
 
 // ---------------------------------------------------------------------------
@@ -295,10 +294,10 @@ describe('TASK-116 — Hub Unificado do Workspace do Autor & Sincronização via
       expect(html).toContain('data-testid="creator-missions-panel"');
     });
 
-    it('?aba=configuracoes renderiza tela com aba de configurações', () => {
+    it('?aba=configuracoes orienta que perfil e redes sociais mudaram para Minha Conta', () => {
       setLocationSearch('?aba=configuracoes');
       const html = renderToString(<CreatorWorkspacePage />);
-      expect(html).toContain('data-testid="creator-settings-panel"');
+      expect(html).toContain('data-testid="creator-settings-redirect"');
     });
 
     it('?aba=analytics renderiza tela dedicada CreatorAnalyticsPage', () => {

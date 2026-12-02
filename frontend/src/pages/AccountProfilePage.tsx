@@ -5,6 +5,7 @@ import { Work, Chapter } from '../types';
 import { ImageCropper } from '../components/common/ImageCropper';
 import { AccountProfileHeader, AccountTab } from '../components/account/AccountProfileHeader';
 import { AccountCollectionTab } from '../components/account/AccountCollectionTab';
+import { AccountEditProfileTab } from '../components/account/AccountEditProfileTab';
 import { AccountSecurityTab } from '../components/account/AccountSecurityTab';
 
 export interface AccountProfilePageProps {
@@ -14,6 +15,8 @@ export interface AccountProfilePageProps {
   onSelectWork?: (work: Work) => void;
   onOpenChapter?: (work: Work, chapter: Chapter, page?: number) => void;
   onExploreCatalog?: () => void;
+  /** Aba inicial (o onboarding abre direto em "Editar perfil"). */
+  initialTab?: AccountTab;
 }
 
 /**
@@ -21,6 +24,7 @@ export interface AccountProfilePageProps {
  * Orquestrador limpo decomposto em:
  * - AccountProfileHeader: identidade, avatar, tags e abas
  * - AccountCollectionTab: obras salvas, progresso e status VIP
+ * - AccountEditProfileTab: nome, bio e vínculos sociais (identidade pública)
  * - AccountSecurityTab: username, visibilidade e governança LGPD
  */
 export function AccountProfilePage({
@@ -30,10 +34,11 @@ export function AccountProfilePage({
   onSelectWork,
   onOpenChapter,
   onExploreCatalog,
+  initialTab = 'collection',
 }: AccountProfilePageProps) {
   const { user, saveProfile } = useAuth();
   const fileRef = useRef<HTMLInputElement | null>(null);
-  const [activeTab, setActiveTab] = useState<AccountTab>('collection');
+  const [activeTab, setActiveTab] = useState<AccountTab>(initialTab);
   const [avatarUrl, setAvatarUrl] = useState(user.avatarUrl);
   const [uploading, setUploading] = useState(false);
   const [cropError, setCropError] = useState<string | null>(null);
@@ -83,6 +88,7 @@ export function AccountProfilePage({
         onTabChange={setActiveTab}
         onPickAvatar={() => fileRef.current?.click()}
         onRecropAvatar={avatarUrl ? () => setCropSource({ url: avatarUrl }) : undefined}
+        onOpenPublicProfile={onOpenPublicProfile}
         uploading={uploading}
       />
 
@@ -95,18 +101,23 @@ export function AccountProfilePage({
       />
 
       {/* Roteamento Interno de Abas */}
-      {activeTab === 'collection' ? (
+      {activeTab === 'collection' && (
         <AccountCollectionTab
           onSelectWork={onSelectWork}
           onOpenChapter={onOpenChapter}
           onExploreCatalog={onExploreCatalog}
         />
-      ) : (
-        <AccountSecurityTab
-          onOpenPublicProfile={onOpenPublicProfile}
+      )}
+
+      {activeTab === 'profile' && (
+        <AccountEditProfileTab
           onBecomeWriter={onBecomeWriter}
           onSaved={onSaved}
         />
+      )}
+
+      {activeTab === 'security' && (
+        <AccountSecurityTab onSaved={onSaved} />
       )}
 
       {/* Modal de Recorte de Avatar */}

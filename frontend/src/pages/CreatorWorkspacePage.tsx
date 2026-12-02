@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ImageCropper } from '../components/common/ImageCropper';
+import { ShieldCheck, UserCog } from 'lucide-react';
 import { CreatorMissionsPanel } from '../components/creator/CreatorMissionsPanel';
 import { CreatorWorksPage } from './CreatorWorksPage';
 import { CreatorChaptersPage } from './CreatorChaptersPage';
@@ -7,8 +7,8 @@ import { CreatorAnalyticsPage } from './CreatorAnalyticsPage';
 import { useCreatorWorkspaceData } from '../components/creator/workspace/useCreatorWorkspaceData';
 import { CreatorKpiHeader, WorkspaceTab } from '../components/creator/workspace/CreatorKpiHeader';
 import { CreatorOverviewTab } from '../components/creator/workspace/CreatorOverviewTab';
-import { CreatorProfileSettingsTab } from '../components/creator/workspace/CreatorProfileSettingsTab';
 import { OriginalWorkDeclarationModal } from '../components/creator/workspace/OriginalWorkDeclarationModal';
+import { Button } from '../components/ui/Button';
 
 export type CreatorWorkspaceSection =
   | 'dashboard'
@@ -21,7 +21,7 @@ export type CreatorWorkspaceSection =
 
 export interface CreatorWorkspacePageProps {
   section?: CreatorWorkspaceSection;
-  onOpenPublicProfile?: (username: string) => void;
+  onOpenAccountProfile?: () => void;
 }
 
 const TAB_TO_QUERY: Record<WorkspaceTab, string> = {
@@ -82,7 +82,7 @@ function resolveWorkspaceState(section?: CreatorWorkspaceSection): {
  */
 export function CreatorWorkspacePage({
   section = 'dashboard',
-  onOpenPublicProfile,
+  onOpenAccountProfile,
 }: CreatorWorkspacePageProps = {}) {
   const initial = resolveWorkspaceState(section);
   const [activeTab, setActiveTab] = useState<WorkspaceTab>(initial.tab);
@@ -184,10 +184,6 @@ export function CreatorWorkspacePage({
         activeTab={activeTab}
         onTabChange={handleTabChange}
         onPrimaryCtaClick={() => handleTabChange('works')}
-        onOpenPublicProfile={onOpenPublicProfile}
-        isUploadingAvatar={data.isUploadingAvatar}
-        onAvatarFileChange={data.handleAvatarUpload}
-        onAdjustPhoto={data.avatarPreview ? () => data.setAvatarCropSource({ url: data.avatarPreview }) : undefined}
       />
 
       {activeTab === 'overview' && (
@@ -198,6 +194,7 @@ export function CreatorWorkspacePage({
             if (workId) syncUrlParam('obra', workId);
           }}
           onOpenDeclarationModal={() => setDeclarationModalOpen(true)}
+          onOpenAccountProfile={onOpenAccountProfile}
         />
       )}
 
@@ -220,41 +217,41 @@ export function CreatorWorkspacePage({
       )}
 
       {activeTab === 'settings' && (
-        <CreatorProfileSettingsTab
-          profileName={data.profileName}
-          setProfileName={data.setProfileName}
-          bio={data.bio}
-          setBio={data.setBio}
-          instagramUrl={data.instagramUrl}
-          setInstagramUrl={data.setInstagramUrl}
-          youtubeUrl={data.youtubeUrl}
-          setYoutubeUrl={data.setYoutubeUrl}
-          portfolioUrl={data.portfolioUrl}
-          setPortfolioUrl={data.setPortfolioUrl}
-          declaredOriginal={data.declaredOriginal}
-          setDeclaredOriginal={data.setDeclaredOriginal}
-          isSaving={data.isSaving}
-          saveSuccess={data.saveSuccess}
-          saveError={data.saveError}
-          displayHandle={workspace.handle}
-          username={workspace.username}
-          onSave={data.saveProfile}
-          onOpenPublicProfile={onOpenPublicProfile}
-          onOpenDeclarationModal={() => setDeclarationModalOpen(true)}
-        />
-      )}
-
-      {data.avatarCropSource && (
-        <ImageCropper
-          file={data.avatarCropSource.file ?? null}
-          sourceUrl={data.avatarCropSource.url ?? null}
-          outputWidth={512}
-          outputHeight={512}
-          busy={data.isUploadingAvatar}
-          error={data.saveError}
-          onCancel={() => data.setAvatarCropSource(null)}
-          onConfirm={data.saveCroppedAvatar}
-        />
+        <section
+          data-testid="creator-settings-redirect"
+          className="border-2 border-[var(--mn-line)] bg-[var(--mn-ink-2)] p-6 sm:p-8 space-y-4"
+        >
+          <h2 className="font-display text-xl text-[var(--mn-paper)] uppercase tracking-wide">
+            PERFIL &amp; REDES SOCIAIS CENTRALIZADOS EM MINHA CONTA
+          </h2>
+          <p className="font-body text-sm text-[var(--mn-mute)] max-w-2xl leading-relaxed">
+            Para evitar cadastros duplicados, seu nome artístico, avatar, biografia e links sociais
+            (YouTube, Instagram e portfólio) agora são editados diretamente em{' '}
+            <strong className="text-[var(--mn-paper)]">Minha Conta &rarr; Editar Perfil</strong>.
+          </p>
+          <div className="flex flex-wrap gap-3 pt-1">
+            {onOpenAccountProfile && (
+              <Button
+                type="button"
+                variant="primary"
+                onClick={onOpenAccountProfile}
+                className="inline-flex items-center gap-2"
+              >
+                <UserCog size={15} aria-hidden="true" />
+                <span>ABRIR MINHA CONTA</span>
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setDeclarationModalOpen(true)}
+              className="inline-flex items-center gap-2"
+            >
+              <ShieldCheck size={15} aria-hidden="true" />
+              <span>TERMOS DE AUTORIA (ART. 184 CP)</span>
+            </Button>
+          </div>
+        </section>
       )}
 
       <OriginalWorkDeclarationModal

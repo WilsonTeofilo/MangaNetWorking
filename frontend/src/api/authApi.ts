@@ -228,7 +228,12 @@ export const userApi = {
   },
 
   /** Atualiza apenas os campos permitidos do perfil da sessão corrente. */
-  updateProfile(payload: { avatarUrl?: string; isProfilePublic?: boolean; username?: string }) {
+  updateProfile(payload: {
+    name?: string;
+    avatarUrl?: string;
+    isProfilePublic?: boolean;
+    username?: string;
+  }) {
     return request('/users/profile', {
       method: 'PUT',
       body: JSON.stringify(payload),

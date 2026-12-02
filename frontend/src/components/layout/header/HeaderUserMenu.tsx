@@ -39,10 +39,8 @@ export const CREATOR_MENU: CreatorMenuItem[] = [
 
 export function HeaderUserMenu({
   currentTab,
-  publicProfileUsername,
   onNavigate,
   onOpenLogin,
-  onOpenPublicProfile,
 }: HeaderUserMenuProps) {
   const { user, isAuthenticated, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -158,7 +156,7 @@ export function HeaderUserMenu({
                 </div>
               </div>
 
-              {/* "Minha conta" disponível para todos (leitores e criadores têm perfil e segurança) */}
+              {/* "Minha conta" centraliza coleção, edição de perfil, segurança e perfil público */}
               <button
                 type="button"
                 role="menuitem"
@@ -174,30 +172,6 @@ export function HeaderUserMenu({
               >
                 Minha conta
               </button>
-
-              {/* Acesso direto ao perfil público do próprio usuário */}
-              {(user.username || publicProfileUsername) && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    const targetUsername = user.username || publicProfileUsername || '';
-                    if (targetUsername && onOpenPublicProfile) {
-                      onOpenPublicProfile(targetUsername);
-                    } else {
-                      onNavigate('public-profile');
-                    }
-                  }}
-                  className={`w-full text-left px-4 py-2.5 font-body text-sm transition-colors ${
-                    currentTab === 'public-profile'
-                      ? 'bg-[var(--mn-yellow)] text-[var(--mn-ink)] font-semibold'
-                      : 'text-[var(--mn-paper)] hover:bg-[var(--mn-ink-2)] hover:text-[var(--mn-yellow)]'
-                  }`}
-                >
-                  Ver meu perfil público
-                </button>
-              )}
 
               {canModerate && (
                 <button

@@ -1,8 +1,8 @@
-import { Camera, Crop, Crown } from 'lucide-react';
+import { Camera, Crop, Crown, ExternalLink } from 'lucide-react';
 import { UserProfile } from '../../types';
 import { Button } from '../ui/Button';
 
-export type AccountTab = 'collection' | 'security';
+export type AccountTab = 'collection' | 'profile' | 'security';
 
 export interface AccountProfileHeaderProps {
   user: UserProfile;
@@ -11,8 +11,15 @@ export interface AccountProfileHeaderProps {
   onTabChange: (tab: AccountTab) => void;
   onPickAvatar: () => void;
   onRecropAvatar?: () => void;
+  onOpenPublicProfile?: (username: string) => void;
   uploading: boolean;
 }
+
+const TABS: { key: AccountTab; label: string }[] = [
+  { key: 'collection', label: 'MINHA COLEÇÃO' },
+  { key: 'profile', label: 'EDITAR PERFIL' },
+  { key: 'security', label: 'SEGURANÇA & DADOS' },
+];
 
 export function AccountProfileHeader({
   user,
@@ -21,6 +28,7 @@ export function AccountProfileHeader({
   onTabChange,
   onPickAvatar,
   onRecropAvatar,
+  onOpenPublicProfile,
   uploading,
 }: AccountProfileHeaderProps) {
   return (
@@ -95,30 +103,35 @@ export function AccountProfileHeader({
         </div>
       </div>
 
-      {/* Barra de Abas Limpa e Unificada */}
-      <div className="flex border-b-2 border-[var(--mn-line)] gap-2 pt-2">
-        <button
-          type="button"
-          onClick={() => onTabChange('collection')}
-          className={`px-4 py-2 font-display text-sm tracking-wider uppercase transition-all cursor-pointer ${
-            activeTab === 'collection'
-              ? 'bg-[var(--mn-yellow)] text-[var(--mn-ink)] border-2 border-[var(--mn-ink)] shadow-[3px_3px_0_var(--mn-ink)]'
-              : 'text-[var(--mn-paper)] hover:text-[var(--mn-yellow)] border-2 border-transparent'
-          }`}
-        >
-          MINHA COLEÇÃO
-        </button>
-        <button
-          type="button"
-          onClick={() => onTabChange('security')}
-          className={`px-4 py-2 font-display text-sm tracking-wider uppercase transition-all cursor-pointer ${
-            activeTab === 'security'
-              ? 'bg-[var(--mn-yellow)] text-[var(--mn-ink)] border-2 border-[var(--mn-ink)] shadow-[3px_3px_0_var(--mn-ink)]'
-              : 'text-[var(--mn-paper)] hover:text-[var(--mn-yellow)] border-2 border-transparent'
-          }`}
-        >
-          SEGURANÇA &amp; DADOS
-        </button>
+      {/* Barra de Abas Limpa e Unificada (4 destinos dentro de Minha Conta) */}
+      <div className="flex flex-wrap items-center border-b-2 border-[var(--mn-line)] gap-2 pt-2">
+        {TABS.map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            onClick={() => onTabChange(tab.key)}
+            aria-pressed={activeTab === tab.key}
+            className={`px-4 py-2 font-display text-sm tracking-wider uppercase transition-all cursor-pointer ${
+              activeTab === tab.key
+                ? 'bg-[var(--mn-yellow)] text-[var(--mn-ink)] border-2 border-[var(--mn-ink)] shadow-[3px_3px_0_var(--mn-ink)]'
+                : 'text-[var(--mn-paper)] hover:text-[var(--mn-yellow)] border-2 border-transparent'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+
+        {user.username && onOpenPublicProfile && (
+          <button
+            type="button"
+            onClick={() => onOpenPublicProfile(user.username!)}
+            className="sm:ml-auto mb-1 inline-flex items-center gap-1.5 px-4 py-1.5 border-2 border-[var(--mn-yellow)] text-[var(--mn-yellow)] font-display text-sm tracking-wider uppercase hover:bg-[var(--mn-yellow)] hover:text-[var(--mn-ink)] transition-colors cursor-pointer"
+            title="Visualizar sua página pública como os leitores a veem"
+          >
+            <ExternalLink size={14} aria-hidden="true" />
+            <span>VER MEU PERFIL PÚBLICO</span>
+          </button>
+        )}
       </div>
     </header>
   );

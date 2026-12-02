@@ -5,9 +5,9 @@ import { CreatorWorkspacePage } from './CreatorWorkspacePage';
  * Cada painel tem a própria tela: obras, capítulos, missões, analytics e monetização.
  */
 export function CreatorDashboardPage({
-  onOpenPublicProfile,
+  onOpenAccountProfile,
 }: {
-  onOpenPublicProfile?: (username: string) => void;
+  onOpenAccountProfile?: () => void;
 }) {
-  return <CreatorWorkspacePage section="dashboard" onOpenPublicProfile={onOpenPublicProfile} />;
+  return <CreatorWorkspacePage section="dashboard" onOpenAccountProfile={onOpenAccountProfile} />;
 }

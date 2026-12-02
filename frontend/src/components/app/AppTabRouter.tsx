@@ -1,4 +1,4 @@
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { AppTab } from '../layout/Header';
 import { Work, Chapter } from '../../types';
 import { HomePage } from '../../pages/HomePage';
@@ -52,6 +52,14 @@ export function AppTabRouter({
   onOpenPublicProfile,
   onProfileSaved,
 }: AppTabRouterProps) {
+  const [accountInitialTab, setAccountInitialTab] = useState<'collection' | 'profile'>('collection');
+
+  useEffect(() => {
+    if (currentTab !== 'account' && accountInitialTab !== 'collection') {
+      setAccountInitialTab('collection');
+    }
+  }, [currentTab, accountInitialTab]);
+
   return (
     <Suspense fallback={<RouteLoadingFallback />}>
       {(() => {
@@ -105,6 +113,7 @@ export function AppTabRouter({
           case 'account':
             return (
               <AccountProfilePage
+                initialTab={accountInitialTab}
                 onOpenPublicProfile={onOpenPublicProfile}
                 onBecomeWriter={() => onSwitchTab('become-writer')}
                 onSelectWork={onSelectWork}
@@ -134,7 +143,14 @@ export function AppTabRouter({
             );
 
           case 'creator-dashboard':
-            return <CreatorDashboardPage onOpenPublicProfile={onOpenPublicProfile} />;
+            return (
+              <CreatorDashboardPage
+                onOpenAccountProfile={() => {
+                  setAccountInitialTab('profile');
+                  onSwitchTab('account');
+                }}
+              />
+            );
 
           case 'creator-works':
             return (

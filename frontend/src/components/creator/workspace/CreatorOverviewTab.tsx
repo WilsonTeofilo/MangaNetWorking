@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BookOpen, Users, ArrowRight, ShieldCheck } from 'lucide-react';
+import { BookOpen, Users, ArrowRight, ShieldCheck, UserCog } from 'lucide-react';
 import { Button } from '../../ui/Button';
 import { Cover } from '../../ui/Cover';
 import { FormatBadge } from '../../ui/FormatBadge';
@@ -10,12 +10,14 @@ export interface CreatorOverviewTabProps {
   onNavigateTab: (tab: WorkspaceTab) => void;
   onOpenDeclarationModal: () => void;
   onManageWorkChapters?: (workId: string) => void;
+  onOpenAccountProfile?: () => void;
 }
 
 export function CreatorOverviewTab({
   onNavigateTab,
   onOpenDeclarationModal,
   onManageWorkChapters,
+  onOpenAccountProfile,
 }: CreatorOverviewTabProps) {
   const [works, setWorks] = useState<CreatorWorkSummaryDto[]>([]);
   const [loadingWorks, setLoadingWorks] = useState(true);
@@ -166,6 +168,17 @@ export function CreatorOverviewTab({
           AÇÕES RÁPIDAS DA BANCADA
         </h2>
         <div className="flex flex-wrap items-center gap-3">
+          {onOpenAccountProfile && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={onOpenAccountProfile}
+              className="inline-flex items-center gap-1.5 text-[var(--mn-yellow)] hover:text-[var(--mn-paper)]"
+            >
+              <UserCog size={14} />
+              <span>EDITAR PERFIL &amp; REDES SOCIAIS</span>
+            </Button>
+          )}
           <Button
             type="button"
             variant="ghost"
