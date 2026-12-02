@@ -18,21 +18,21 @@ export function StatCard({
   badge,
 }: StatCardProps) {
   return (
-    <div className="min-w-0 border-2 border-[var(--mn-line)] bg-[var(--mn-ink-2)] p-3 sm:p-4">
-      <p className="flex items-center gap-1.5 font-pixel text-[10px] uppercase text-[var(--mn-mute)]">
+    <div className="min-w-0 border-2 border-[var(--mn-line)] bg-[var(--mn-ink-2)] p-3.5 sm:p-4 hover:border-white/50 transition-colors">
+      <p className="flex items-center gap-1.5 font-body text-xs font-bold uppercase tracking-wide text-[var(--mn-paper)]/90">
         {icon} <span className="min-w-0 break-words">{label}</span>
       </p>
-      <p className="mt-2 break-words font-display text-xl sm:text-2xl text-[var(--mn-paper)] tabular-nums">
+      <p className="mt-2 break-words font-display text-2xl sm:text-3xl text-[var(--mn-paper)] tabular-nums">
         {value}
       </p>
       {badge && (
-        <span className="mt-1 inline-block border border-[var(--mn-yellow)] px-1.5 font-pixel text-[8px] uppercase text-[var(--mn-yellow)]">
+        <span className="mt-1.5 inline-block border border-[var(--mn-yellow)] px-2 py-0.5 font-body text-[11px] font-bold uppercase text-[var(--mn-yellow)]">
           {badge}
         </span>
       )}
       {delta && (
         <p
-          className={`mt-1 font-body text-[10px] ${
+          className={`mt-1.5 font-body text-xs font-semibold ${
             delta.tone === 'up'
               ? 'text-[var(--mn-ok)]'
               : delta.tone === 'down'
@@ -43,7 +43,7 @@ export function StatCard({
           {delta.text}
         </p>
       )}
-      {hint && <p className="mt-1 font-body text-[10px] leading-snug text-[var(--mn-mute)]">{hint}</p>}
+      {hint && <p className="mt-1.5 font-body text-xs leading-snug text-[var(--mn-mute)]">{hint}</p>}
     </div>
   );
 }
@@ -51,7 +51,7 @@ export function StatCard({
 export function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <p className="font-pixel text-[10px] uppercase text-[var(--mn-mute)]">{label}</p>
+      <p className="font-body text-xs font-bold uppercase tracking-wide text-[var(--mn-mute)]">{label}</p>
       <p className="font-display text-xl text-[var(--mn-paper)] tabular-nums">{value}</p>
     </div>
   );

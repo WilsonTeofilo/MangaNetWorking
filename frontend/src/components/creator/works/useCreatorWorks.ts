@@ -33,6 +33,8 @@ export function useCreatorWorks() {
   const [status, setStatus] = useState<'ongoing' | 'draft' | 'completed'>('ongoing');
   const [declared, setDeclared] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [pendingRemoval, setPendingRemoval] = useState<CreatorWorkSummaryDto | null>(null);
+  const [removing, setRemoving] = useState(false);
 
   /** Busca por título (filtragem local, normalizada e sem acento). */
   const [query, setQuery] = useState('');
@@ -252,19 +254,33 @@ export function useCreatorWorks() {
     [title, synopsis, cover, declared, editingId, banner, genres, format, publicationType, status, works.length, resetForm, loadWorks]
   );
 
-  const remove = useCallback(
-    async (work: CreatorWorkSummaryDto) => {
-      if (!window.confirm(`Remover a obra "${work.title}"? Os capítulos publicados saem do catálogo.`)) return;
-      try {
-        await workApi.deleteWork(work.id);
-        setMessage('Obra removida.');
-        await loadWorks();
-      } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : 'Não foi possível remover a obra.');
-      }
-    },
-    [loadWorks]
-  );
+  const requestRemove = useCallback((work: CreatorWorkSummaryDto) => {
+    setError(null);
+    setPendingRemoval(work);
+  }, []);
+
+  const cancelRemove = useCallback(() => {
+    if (!removing) {
+      setPendingRemoval(null);
+    }
+  }, [removing]);
+
+  const confirmRemove = useCallback(async () => {
+    if (!pendingRemoval) return;
+    setRemoving(true);
+    setError(null);
+    try {
+      await workApi.deleteWork(pendingRemoval.id);
+      setMessage(`Obra "${pendingRemoval.title}" removida.`);
+      setPendingRemoval(null);
+      await loadWorks();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Não foi possível remover a obra.');
+      setPendingRemoval(null);
+    } finally {
+      setRemoving(false);
+    }
+  }, [pendingRemoval, loadWorks]);
 
   const changePublicationType = useCallback(
     async (work: CreatorWorkSummaryDto, targetType: WorkPublicationType) => {
@@ -353,7 +369,11 @@ export function useCreatorWorks() {
     startEditing,
     resetForm,
     save,
-    remove,
+    remove: requestRemove,
+    pendingRemoval,
+    removing,
+    cancelRemove,
+    confirmRemove,
     changePublicationType,
     uploadCover,
     uploadBanner,

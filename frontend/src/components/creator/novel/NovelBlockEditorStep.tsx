@@ -359,7 +359,7 @@ export function NovelBlockEditorStep({
           setAuthorNoteBottom(value);
           markDirty();
         }}
-        placeholder="Recado após a leitura (ex: teaser do próximo capítulo, agradecimento aos apoiadores)..."
+        placeholder="Recado após a leitura (ex: teaser do próximo capítulo, agradecimento aos leitores)..."
         helperText="Não entra na contagem de palavras ou caracteres da política editorial."
       />
     </div>

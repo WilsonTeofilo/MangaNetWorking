@@ -106,37 +106,50 @@ export function CreatorWorkForm({
           <div className="space-y-2">
             <p className="font-body text-sm font-semibold text-[var(--mn-paper)]">CATEGORIAS</p>
             <div className="flex flex-wrap gap-2">
-              {GENRES.map((genre) => (
-                <button
-                  key={genre}
-                  type="button"
-                  onClick={() => onToggleGenre(genre)}
-                  aria-pressed={genres.includes(genre)}
-                  className={`px-3 py-1 border-2 font-pixel text-[11px] uppercase transition-colors ${
-                    genres.includes(genre)
-                      ? 'bg-[var(--mn-yellow)] text-[var(--mn-ink)] border-[var(--mn-ink)]'
-                      : 'border-[var(--mn-line)] text-[var(--mn-paper)] hover:border-[var(--mn-yellow)]'
-                  }`}
-                >
-                  {genre}
-                </button>
-              ))}
+              {GENRES.map((genre) => {
+                const labelMap: Record<string, string> = {
+                  ACAO: 'Ação',
+                  AVENTURA: 'Aventura',
+                  ROMANCE: 'Romance',
+                  FANTASIA: 'Fantasia',
+                  SCI_FI: 'Ficção Científica',
+                  SHONEN: 'Shonen',
+                  DRAMA: 'Drama',
+                  TERROR: 'Terror',
+                };
+                const selected = genres.includes(genre);
+                return (
+                  <button
+                    key={genre}
+                    type="button"
+                    onClick={() => onToggleGenre(genre)}
+                    aria-pressed={selected}
+                    className={`px-3.5 py-1.5 border-2 font-body text-xs sm:text-sm font-bold uppercase tracking-wide transition-colors cursor-pointer ${
+                      selected
+                        ? 'bg-[var(--mn-yellow)] text-black border-white shadow-[2px_2px_0_var(--mn-ink)]'
+                        : 'border-[var(--mn-line)] text-[var(--mn-paper)] hover:border-white'
+                    }`}
+                  >
+                    {labelMap[genre] ?? genre}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
           <div className="space-y-2">
             <p className="font-body text-sm font-semibold text-[var(--mn-paper)]">FORMATO</p>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {(['MANGA', 'LIGHT_NOVEL'] as const).map((option) => (
                 <button
                   key={option}
                   type="button"
                   onClick={() => onFormatChange(option)}
                   aria-pressed={format === option}
-                  className={`px-3 py-1 border-2 font-pixel text-[11px] uppercase transition-colors ${
+                  className={`px-3.5 py-1.5 border-2 font-body text-xs sm:text-sm font-bold uppercase tracking-wide transition-colors cursor-pointer ${
                     format === option
-                      ? 'bg-[var(--mn-yellow)] text-[var(--mn-ink)] border-[var(--mn-ink)]'
-                      : 'border-[var(--mn-line)] text-[var(--mn-paper)] hover:border-[var(--mn-yellow)]'
+                      ? 'bg-[var(--mn-yellow)] text-black border-white shadow-[2px_2px_0_var(--mn-ink)]'
+                      : 'border-[var(--mn-line)] text-[var(--mn-paper)] hover:border-white'
                   }`}
                 >
                   {option === 'MANGA' ? 'MANGÁ (PÁGINAS)' : 'LIGHT NOVEL (PROSA)'}
@@ -144,7 +157,7 @@ export function CreatorWorkForm({
               ))}
             </div>
             {!editingId && (
-              <p className="text-[10px] font-body text-[var(--mn-mute)] mt-1">
+              <p className="text-xs font-body text-[var(--mn-mute)] mt-1">
                 {format === 'MANGA'
                   ? 'Mangá: capítulos publicados como páginas de imagem (JPG/PNG/WebP).'
                   : 'Light Novel: capítulos escritos em blocos de texto com editor visual.'}
@@ -155,7 +168,7 @@ export function CreatorWorkForm({
           {format === 'MANGA' && (
             <div className="space-y-2">
               <p className="font-body text-sm font-semibold text-[var(--mn-paper)]">TIPO DE PUBLICAÇÃO</p>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 {(['SERIALIZED', 'ONE_SHOT'] as const).map((opt) => (
                   <button
                     key={opt}
@@ -164,17 +177,17 @@ export function CreatorWorkForm({
                     title={editingId ? 'Altere via painel da obra após salvar' : undefined}
                     onClick={() => onPublicationTypeChange(opt)}
                     aria-pressed={publicationType === opt}
-                    className={`px-3 py-1 border-2 font-pixel text-[11px] uppercase transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+                    className={`px-3.5 py-1.5 border-2 font-body text-xs sm:text-sm font-bold uppercase tracking-wide transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                       publicationType === opt
-                        ? 'bg-[var(--mn-yellow)] text-[var(--mn-ink)] border-[var(--mn-ink)]'
-                        : 'border-[var(--mn-line)] text-[var(--mn-paper)] hover:border-[var(--mn-yellow)]'
+                        ? 'bg-[var(--mn-yellow)] text-black border-white shadow-[2px_2px_0_var(--mn-ink)]'
+                        : 'border-[var(--mn-line)] text-[var(--mn-paper)] hover:border-white'
                     }`}
                   >
                     {opt === 'SERIALIZED' ? 'SERIADO' : 'ONE-SHOT'}
                   </button>
                 ))}
               </div>
-              <p className="text-[10px] font-body text-[var(--mn-mute)] mt-1">
+              <p className="text-xs font-body text-[var(--mn-mute)] mt-1">
                 {publicationType === 'ONE_SHOT'
                   ? 'One-Shot: obra completa em um único capítulo. Sem volumes.'
                   : 'Seriado: publicação contínua em múltiplos capítulos e volumes.'}
@@ -185,7 +198,7 @@ export function CreatorWorkForm({
           {editingId && (
             <div className="space-y-2">
               <p className="font-body text-sm font-semibold text-[var(--mn-paper)]">ESTADO</p>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 {(
                   [
                     { value: 'ongoing', label: 'EM LANÇAMENTO' },
@@ -198,10 +211,10 @@ export function CreatorWorkForm({
                     type="button"
                     onClick={() => onStatusChange(option.value)}
                     aria-pressed={status === option.value}
-                    className={`px-3 py-1 border-2 font-pixel text-[11px] uppercase transition-colors ${
+                    className={`px-3.5 py-1.5 border-2 font-body text-xs sm:text-sm font-bold uppercase tracking-wide transition-colors cursor-pointer ${
                       status === option.value
-                        ? 'bg-[var(--mn-yellow)] text-[var(--mn-ink)] border-[var(--mn-ink)]'
-                        : 'border-[var(--mn-line)] text-[var(--mn-paper)] hover:border-[var(--mn-yellow)]'
+                        ? 'bg-[var(--mn-yellow)] text-black border-white shadow-[2px_2px_0_var(--mn-ink)]'
+                        : 'border-[var(--mn-line)] text-[var(--mn-paper)] hover:border-white'
                     }`}
                   >
                     {option.label}
@@ -215,9 +228,9 @@ export function CreatorWorkForm({
         {/* Capa e banner (a obra, não o capítulo) */}
         <div className="space-y-4">
           <div className="border-2 border-[var(--mn-line)] p-4 space-y-2">
-            <label className="font-display text-xs uppercase text-[var(--mn-mute)] tracking-wider block">
+            <label className="font-body text-xs sm:text-sm font-bold uppercase text-[var(--mn-paper)] tracking-wide block">
               CAPA DA OBRA <span className="text-[var(--mn-red)]">*</span>
-              <span className="ml-1 font-body normal-case text-[10px]">Retrato 2:3 — obrigatória</span>
+              <span className="ml-1.5 font-body font-normal normal-case text-xs text-[var(--mn-mute)]">Retrato 2:3 — obrigatória</span>
             </label>
             {cover ? (
               <img
@@ -226,11 +239,11 @@ export function CreatorWorkForm({
                 className="w-32 h-48 object-cover border-2 border-[var(--mn-line)]"
               />
             ) : (
-              <p className="font-pixel text-[11px] uppercase text-[var(--mn-mute)]">Nenhum arquivo selecionado</p>
+              <p className="font-body text-xs font-semibold uppercase text-[var(--mn-mute)]">Nenhum arquivo selecionado</p>
             )}
             <div className="flex flex-wrap gap-2">
-              <label className="inline-flex items-center gap-2 border-2 border-[var(--mn-line)] px-3 py-2 font-pixel text-[11px] uppercase text-[var(--mn-paper)] hover:border-[var(--mn-yellow)] cursor-pointer">
-                <Upload size={13} /> {cover ? 'TROCAR CAPA' : 'ENVIAR CAPA'}
+              <label className="inline-flex items-center gap-2 border-2 border-[var(--mn-line)] px-3.5 py-2 font-body text-xs font-bold uppercase text-[var(--mn-paper)] hover:border-white cursor-pointer">
+                <Upload size={14} /> {cover ? 'TROCAR CAPA' : 'ENVIAR CAPA'}
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp"

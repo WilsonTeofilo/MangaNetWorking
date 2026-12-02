@@ -317,7 +317,9 @@ public class ChapterContentSupport {
         Set<String> registered = new HashSet<>(pages.size());
         for (int i = 0; i < pages.size(); i++) {
             String filename = StorageFileNames.fromPageToken(pages.get(i));
-            if (filename != null && registered.add(filename)) {
+            if (filename != null
+                    && registered.add(filename)
+                    && !chapterFileRepository.existsByFilename(filename)) {
                 files.add(new ChapterFileEntity(chapterId, filename, i));
             }
         }
