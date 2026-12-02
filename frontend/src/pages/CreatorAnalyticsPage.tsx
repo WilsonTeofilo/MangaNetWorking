@@ -84,36 +84,36 @@ export function CreatorAnalyticsPage() {
           </div>
 
           <div className="flex flex-wrap items-stretch gap-2 self-start">
-            <label className="flex items-center gap-2 border-2 border-[var(--mn-line)] bg-[var(--mn-ink)] px-3 py-2">
-              <span className="font-pixel text-[10px] uppercase text-[var(--mn-mute)]">Período</span>
+            <label className="flex items-center gap-2 border-2 border-white/70 bg-[var(--mn-ink)] px-3 py-2">
+              <span className="font-body text-xs font-bold uppercase text-[var(--mn-mute)]">Período</span>
               <select
                 value={days}
                 onChange={(event) => setDays(Number(event.target.value))}
-                className="max-w-[170px] bg-transparent font-display text-sm uppercase text-[var(--mn-paper)] outline-none"
+                className="max-w-[180px] bg-transparent font-body text-xs sm:text-sm font-bold uppercase text-[var(--mn-paper)] outline-none cursor-pointer"
               >
                 {PERIODS.map((option) => (
-                  <option key={option.days} value={option.days} className="bg-[var(--mn-ink)]">
+                  <option key={option.days} value={option.days} className="bg-[var(--mn-ink)] text-[var(--mn-paper)]">
                     {option.label}
                   </option>
                 ))}
               </select>
-              <ChevronDown size={14} className="text-[var(--mn-yellow)]" aria-hidden="true" />
+              <ChevronDown size={15} className="text-[var(--mn-yellow)]" aria-hidden="true" />
             </label>
 
             <button
               type="button"
               onClick={() => setRefreshKey((key) => key + 1)}
-              className="inline-flex items-center gap-1.5 border-2 border-[var(--mn-line)] bg-[var(--mn-ink)] px-3 font-pixel text-[10px] uppercase text-[var(--mn-paper)] hover:border-[var(--mn-yellow)]"
+              className="inline-flex items-center gap-1.5 border-2 border-[var(--mn-line)] bg-[var(--mn-ink)] px-3.5 font-body text-xs font-bold uppercase text-[var(--mn-paper)] hover:border-white transition-colors"
               aria-label="Atualizar analytics"
             >
-              <RefreshCw size={13} aria-hidden="true" /> Atualizar
+              <RefreshCw size={14} aria-hidden="true" /> Atualizar
             </button>
 
             <Button
               type="button"
               onClick={handleExport}
               disabled={exporting || !data}
-              className="!min-h-[42px] !px-3 !text-[10px]"
+              className="!min-h-[42px] !px-3.5 !text-xs !font-body !font-extrabold"
             >
               <Download size={14} className="mr-1.5" aria-hidden="true" />
               {exporting ? 'EXPORTANDO...' : 'EXPORTAR CSV'}
@@ -123,30 +123,30 @@ export function CreatorAnalyticsPage() {
 
         {/* Período, comparação e atualização separados — sem ambiguidade */}
         {data && (
-          <dl className="mt-4 grid gap-x-6 gap-y-1 border-t border-[var(--mn-line)] pt-3 font-body text-[11px] text-[var(--mn-mute)] sm:grid-cols-3">
+          <dl className="mt-4 grid gap-x-6 gap-y-2 border-t border-[var(--mn-line)] pt-3.5 font-body text-xs sm:text-sm text-[var(--mn-mute)] sm:grid-cols-3">
             <div>
-              <dt className="font-pixel text-[9px] uppercase">Período selecionado</dt>
-              <dd className="tabular-nums text-[var(--mn-paper)]">
+              <dt className="font-body text-xs font-bold uppercase text-[var(--mn-mute)]">Período selecionado</dt>
+              <dd className="tabular-nums font-semibold text-white">
                 {dateLabel(data.from)} — {dateLabel(data.to)}
               </dd>
             </div>
             <div>
-              <dt className="font-pixel text-[9px] uppercase">Comparação</dt>
-              <dd className="tabular-nums text-[var(--mn-paper)]">
+              <dt className="font-body text-xs font-bold uppercase text-[var(--mn-mute)]">Comparação</dt>
+              <dd className="tabular-nums font-semibold text-white">
                 {comparison ? `${dateLabel(comparison.from)} — ${dateLabel(comparison.to)}` : '—'}
               </dd>
             </div>
             <div>
-              <dt className="font-pixel text-[9px] uppercase">Última atualização</dt>
-              <dd className="tabular-nums text-[var(--mn-paper)]">
+              <dt className="font-body text-xs font-bold uppercase text-[var(--mn-mute)]">Última atualização</dt>
+              <dd className="tabular-nums font-semibold text-white">
                 {loadedAt ? dateTimeLabel(loadedAt) : '—'}
               </dd>
             </div>
           </dl>
         )}
 
-        {/* Abas no estilo Studio: sublinhado amarelo no ativo */}
-        <nav className="mt-5 flex gap-6 border-b-2 border-[var(--mn-line)]" aria-label="Seções de analytics">
+        {/* Abas no estilo Studio: sublinhado amarelo e borda branca nítida no ativo */}
+        <nav className="mt-5 flex gap-3 border-b-2 border-[var(--mn-line)] pb-0" aria-label="Seções de analytics">
           {[
             { id: 'overview' as const, label: 'VISÃO GERAL' },
             { id: 'content' as const, label: 'CONTEÚDO' },
@@ -156,10 +156,10 @@ export function CreatorAnalyticsPage() {
               type="button"
               onClick={() => setTab(item.id)}
               aria-pressed={tab === item.id}
-              className={`-mb-[2px] border-b-4 px-1 pb-2 font-display text-sm uppercase tracking-wide transition-colors ${
+              className={`px-4 py-2 font-body text-xs sm:text-sm font-extrabold uppercase tracking-wide border-2 border-b-4 transition-colors ${
                 tab === item.id
-                  ? 'border-[var(--mn-yellow)] text-[var(--mn-paper)]'
-                  : 'border-transparent text-[var(--mn-mute)] hover:text-[var(--mn-paper)]'
+                  ? 'border-white border-b-[var(--mn-yellow)] bg-[var(--mn-ink)] text-white'
+                  : 'border-transparent text-[var(--mn-mute)] hover:text-white hover:border-[var(--mn-line)]'
               }`}
             >
               {item.label}

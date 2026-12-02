@@ -20,6 +20,7 @@ import com.manganetworking.repository.jpa.ChapterRepository;
 import com.manganetworking.repository.jpa.MembershipSubscriptionRepository;
 import com.manganetworking.repository.jpa.VolumeRepository;
 import com.manganetworking.repository.jpa.WorkRepository;
+import com.manganetworking.repository.mongo.EngagementEventMongoRepository;
 import com.manganetworking.service.feed.event.WorkFeedSyncEvent;
 import com.manganetworking.service.notification.NotificationService;
 import com.manganetworking.service.work.dto.ChapterReadResponseDto;
@@ -27,9 +28,12 @@ import com.manganetworking.service.work.dto.ChapterSummaryDto;
 import com.manganetworking.service.work.dto.CreateChapterRequestDto;
 import com.manganetworking.service.work.dto.UpdateChapterRequestDto;
 import com.manganetworking.util.SanitizationUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -48,6 +52,12 @@ public class ChapterApplicationService {
     private final NotificationService notificationService;
     private final WorkAccessGuard workAccessGuard;
     private final ChapterContentSupport chapterContentSupport;
+    private EngagementEventMongoRepository engagementEventRepository;
+
+    @Autowired(required = false)
+    void setEngagementEventRepository(EngagementEventMongoRepository engagementEventRepository) {
+        this.engagementEventRepository = engagementEventRepository;
+    }
 
     public ChapterApplicationService(
             WorkRepository workRepository,
@@ -279,7 +289,25 @@ public class ChapterApplicationService {
             workRepository.decrementTotalViewsBy(work.getId(), removedViews);
         }
 
+        purgeChapterAnalyticsAfterCommit(chapter.getId());
         publishFeedSync(work.getId(), "exclusão de capítulo");
+    }
+
+    private void purgeChapterAnalyticsAfterCommit(UUID chapterId) {
+        if (engagementEventRepository == null || chapterId == null) {
+            return;
+        }
+        String chapterIdStr = chapterId.toString();
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    engagementEventRepository.deleteByChapterId(chapterIdStr);
+                }
+            });
+        } else {
+            engagementEventRepository.deleteByChapterId(chapterIdStr);
+        }
     }
 
     @Transactional

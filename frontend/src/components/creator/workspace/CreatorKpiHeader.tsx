@@ -156,10 +156,10 @@ export function CreatorKpiHeader({
               key={tab.key}
               type="button"
               onClick={() => onTabChange(tab.key)}
-              className={`px-4 py-2 font-display text-xs sm:text-sm tracking-wider uppercase transition-colors border-2 ${
+              className={`px-4 py-2 font-body text-xs sm:text-sm tracking-wide uppercase transition-colors border-2 font-extrabold ${
                 isActive
-                  ? 'border-[var(--mn-yellow)] bg-[var(--mn-yellow)] text-[var(--mn-ink)] shadow-[2px_2px_0_var(--mn-ink)] font-bold'
-                  : 'border-transparent text-[var(--mn-mute)] hover:text-[var(--mn-paper)] hover:border-[var(--mn-line)] bg-transparent'
+                  ? 'border-white bg-[var(--mn-yellow)] text-black shadow-[2px_2px_0_var(--mn-ink)]'
+                  : 'border-[var(--mn-line)] text-[var(--mn-paper)]/80 hover:text-[var(--mn-paper)] hover:border-white/70 bg-transparent'
               }`}
             >
               {tab.label}

@@ -665,6 +665,24 @@ class WorkApplicationServiceTest {
         verify(eventPublisher).publishEvent(new WorkFeedSyncEvent(workId, "alteracao de tipo de publicacao"));
     }
 
+    @Test
+    @DisplayName("getWorkBySlug copia a coleção genres dentro da transação para evitar LazyInitializationException")
+    void shouldCopyGenresCollectionInsideTransactionOnGetWorkBySlug() {
+        List<Genre> mutableGenres = new java.util.ArrayList<>(List.of(Genre.ACAO, Genre.FANTASIA));
+        work.setGenres(mutableGenres);
+        work.setStatus(WorkStatus.ONGOING);
+
+        when(workRepository.findBySlug(work.getSlug())).thenReturn(Optional.of(work));
+        when(chapterRepository.findAllByWorkIdOrderByChapterNumberDesc(workId)).thenReturn(List.of());
+        when(volumeRepository.findAllByWorkIdOrderByVolumeNumberAsc(workId)).thenReturn(List.of());
+
+        WorkDetailsResponseDto response = workService.getWorkBySlug(work.getSlug(), null);
+
+        assertEquals(List.of(Genre.ACAO, Genre.FANTASIA), response.genres());
+        assertNotSame(mutableGenres, response.genres());
+        assertThrows(UnsupportedOperationException.class, () -> response.genres().add(Genre.DRAMA));
+    }
+
     private ChapterEntity chapter(int number, LocalDateTime releaseAt) {
         ChapterEntity chapter = new ChapterEntity();
         chapter.setId(UUID.randomUUID());

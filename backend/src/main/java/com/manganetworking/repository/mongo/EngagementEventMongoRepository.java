@@ -13,6 +13,10 @@ public interface EngagementEventMongoRepository extends MongoRepository<Engageme
 
     void deleteAllByUserId(String userId);
 
+    void deleteByWorkId(String workId);
+
+    void deleteByChapterId(String chapterId);
+
     /** Deduplicação de descoberta/visualização: chave de idempotência única. */
     boolean existsByIdempotencyKey(String idempotencyKey);
 

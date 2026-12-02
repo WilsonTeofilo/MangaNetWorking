@@ -1,5 +1,6 @@
 import { BookMarked } from 'lucide-react';
 import { ImageCropper } from '../components/common/ImageCropper';
+import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { useCreatorWorks } from '../components/creator/works/useCreatorWorks';
 import { CreatorWorksList } from '../components/creator/works/CreatorWorksList';
 import { CreatorWorkForm } from '../components/creator/works/CreatorWorkForm';
@@ -20,7 +21,7 @@ export function CreatorWorksPage({ onNavigateToChapters }: CreatorWorksPageProps
     editingId, title, setTitle, synopsis, setSynopsis, genres, toggleGenre, format, setFormat,
     publicationType, setPublicationType,
     status, setStatus, cover, banner, declared, setDeclared, saving, startEditing, resetForm,
-    save, remove, cropTarget, cropFile, cropUrl, startCropFromFile, startCropFromUrl, cancelCrop, confirmCrop,
+    save, remove, pendingRemoval, removing, cancelRemove, confirmRemove, cropTarget, cropFile, cropUrl, startCropFromFile, startCropFromUrl, cancelCrop, confirmCrop,
     createdWorkId, updatingPublicationTypeId, changePublicationType,
   } = useCreatorWorks();
 
@@ -119,6 +120,22 @@ export function CreatorWorksPage({ onNavigateToChapters }: CreatorWorksPageProps
           onConfirm={confirmCrop}
         />
       )}
+
+      <ConfirmModal
+        open={Boolean(pendingRemoval)}
+        title="REMOVER OBRA"
+        description={
+          pendingRemoval
+            ? `Tem certeza que deseja excluir "${pendingRemoval.title}"? Todos os volumes, capítulos publicados e mídias desta obra serão removidos permanentemente.`
+            : ''
+        }
+        confirmLabel="SIM, REMOVER OBRA"
+        cancelLabel="CANCELAR"
+        tone="danger"
+        busy={removing}
+        onConfirm={() => void confirmRemove()}
+        onCancel={cancelRemove}
+      />
     </section>
   );
 }
