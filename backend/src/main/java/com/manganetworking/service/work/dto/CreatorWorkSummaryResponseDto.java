@@ -25,9 +25,28 @@ public record CreatorWorkSummaryResponseDto(
         String status,
         /** Formato da obra: MANGA (paginas) ou LIGHT_NOVEL (prosa). */
         String format,
+        /** Tipo de publicação da obra: SERIALIZED ou ONE_SHOT. */
+        String publicationType,
         int totalChapters,
         long totalViews,
         long totalLikes,
         long totalFavorites
 ) {
+    public CreatorWorkSummaryResponseDto(
+            UUID id,
+            String title,
+            String slug,
+            String synopsis,
+            String coverUrl,
+            String bannerUrl,
+            String status,
+            String format,
+            int totalChapters,
+            long totalViews,
+            long totalLikes,
+            long totalFavorites
+    ) {
+        this(id, title, slug, synopsis, coverUrl, bannerUrl, status, format, "SERIALIZED",
+                totalChapters, totalViews, totalLikes, totalFavorites);
+    }
 }

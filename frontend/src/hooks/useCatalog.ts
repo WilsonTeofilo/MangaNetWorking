@@ -48,6 +48,12 @@ export function useCatalog(filters: CatalogFilters): UseCatalogResult {
     workApi
       .getCatalog({
         formato: filters.formato === 'all' ? undefined : filters.formato === 'MANGA' ? 'manga' : 'light-novel',
+        tipoPublicacao:
+          filters.tipoPublicacao === 'ONE_SHOT'
+            ? 'one-shot'
+            : filters.tipoPublicacao === 'SERIALIZED'
+            ? 'serialized'
+            : undefined,
         genero: filters.generos,
         status: filters.status === 'all' ? undefined : filters.status,
         publico: filters.publico === 'all' ? undefined : filters.publico,
@@ -70,6 +76,7 @@ export function useCatalog(filters: CatalogFilters): UseCatalogResult {
       });
   }, [
     filters.formato,
+    filters.tipoPublicacao,
     genreKey,
     filters.status,
     filters.publico,

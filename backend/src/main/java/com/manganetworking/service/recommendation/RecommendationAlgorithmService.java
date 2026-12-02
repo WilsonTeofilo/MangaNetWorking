@@ -3,6 +3,7 @@ package com.manganetworking.service.recommendation;
 import com.manganetworking.domain.nosql.WorkFeedDocument;
 import com.manganetworking.domain.relational.ChapterEntity;
 import com.manganetworking.domain.relational.CreatorEntity;
+import com.manganetworking.domain.enums.WorkPublicationType;
 import com.manganetworking.domain.enums.WorkStatus;
 import com.manganetworking.domain.relational.WorkEntity;
 import com.manganetworking.repository.jpa.ChapterRepository;
@@ -10,6 +11,8 @@ import com.manganetworking.repository.jpa.WorkRepository;
 import com.manganetworking.repository.mongo.WorkFeedMongoRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -132,7 +135,10 @@ public class RecommendationAlgorithmService {
 
         CreatorEntity creator = work.getAuthor();
         List<ChapterEntity> chapters = chapterRepository.findAllByWorkIdOrderByChapterNumberDesc(work.getId());
-        ChapterEntity latestChapter = chapters.isEmpty() ? null : chapters.get(0);
+        ChapterEntity latestChapter = chapters.stream()
+                .filter(ChapterEntity::isPubliclyVisible)
+                .findFirst()
+                .orElse(null);
 
         LocalDateTime lastUpdate = latestChapter != null ? latestChapter.getCreatedAt() : work.getUpdatedAt();
 
@@ -173,8 +179,12 @@ public class RecommendationAlgorithmService {
         doc.setSynopsis(work.getSynopsis());
         doc.setCoverUrl(work.getCoverUrl());
         doc.setBannerUrl(work.getBannerUrl());
+        WorkPublicationType publicationType = work.getPublicationType() != null
+                ? work.getPublicationType()
+                : WorkPublicationType.SERIALIZED;
         doc.setStatus(work.getStatus() != null ? work.getStatus().name() : null);
         doc.setFormat(work.getFormat() != null ? work.getFormat().name() : "MANGA");
+        doc.setPublicationType(publicationType.name());
         doc.setGenres(work.getGenres().stream().map(Enum::name).toList());
         doc.setTotalChapters(work.getTotalChapters());
         doc.setTotalViews(work.getTotalViews());
@@ -198,7 +208,7 @@ public class RecommendationAlgorithmService {
 
         doc.setDiscoveryScore(Math.round(discoveryScore * 100.0) / 100.0);
         doc.setTrendingScore(Math.round(trendingScore * 100.0) / 100.0);
-        doc.setFreshRelease(recency.isFresh());
+        doc.setFreshRelease(publicationType != WorkPublicationType.ONE_SHOT && recency.isFresh());
         doc.setCreatorBoostMul(creatorBoost);
         doc.setUpdatedAt(Instant.now());
 
@@ -235,21 +245,35 @@ public class RecommendationAlgorithmService {
     }
 
     /**
-     * Reindexa o catálogo inteiro (job agendado ou reindexação manual).
+     * Reindexa o catálogo inteiro em lotes paginados (evita carregar todas as obras em RAM e N+1).
      * Uma falha em uma obra não interrompe as demais; obras suspensas/arquivadas por LGPD são removidas do feed
      * (ver {@link #syncWorkToFeed(WorkEntity)}).
      */
     @Transactional(readOnly = true)
     public int syncAllWorksToFeed() {
-        List<WorkEntity> works = workRepository.findAll();
-        for (WorkEntity work : works) {
-            try {
-                syncWorkToFeed(work);
-            } catch (Exception e) {
-                log.error("[ALGORITMO] Falha ao sincronizar obra {}: {}", work.getId(), e.getMessage(), e);
+        final int batchSize = 100;
+        int pageNumber = 0;
+        int processed = 0;
+
+        Page<UUID> idPage;
+        do {
+            idPage = workRepository.findAllIds(PageRequest.of(pageNumber, batchSize));
+            List<UUID> ids = idPage.getContent();
+            if (!ids.isEmpty()) {
+                List<WorkEntity> batch = workRepository.findAllWithAuthorByIdIn(ids);
+                for (WorkEntity work : batch) {
+                    try {
+                        syncWorkToFeed(work);
+                    } catch (Exception e) {
+                        log.error("[ALGORITMO] Falha ao sincronizar obra {}: {}", work.getId(), e.getMessage(), e);
+                    }
+                    processed++;
+                }
             }
-        }
-        return works.size();
+            pageNumber++;
+        } while (idPage.hasNext());
+
+        return processed;
     }
 
     /**

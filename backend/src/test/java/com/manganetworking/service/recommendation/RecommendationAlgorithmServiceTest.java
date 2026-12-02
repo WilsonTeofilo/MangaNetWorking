@@ -194,7 +194,10 @@ class RecommendationAlgorithmServiceTest {
 
         WorkEntity active = boostedWork(1.0);
         WorkEntity suspended = suspendedWork();
-        when(workRepo.findAll()).thenReturn(List.of(active, suspended));
+        when(workRepo.findAllIds(any(org.springframework.data.domain.Pageable.class)))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(active.getId(), suspended.getId())));
+        when(workRepo.findAllWithAuthorByIdIn(any()))
+                .thenReturn(List.of(active, suspended));
         when(chapterRepo.findAllByWorkIdOrderByChapterNumberDesc(any())).thenReturn(List.of());
         when(feedRepo.findByWorkId(active.getId().toString())).thenReturn(Optional.empty());
         when(feedRepo.save(any(WorkFeedDocument.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -228,6 +231,25 @@ class RecommendationAlgorithmServiceTest {
         assertNull(algorithm.syncWorkById(missing));
 
         verifyNoInteractions(feedRepo);
+    }
+
+    @Test
+    @DisplayName("syncWorkToFeed mantém freshRelease=false e propaga publicationType=ONE_SHOT")
+    void syncWorkToFeedDisablesFreshReleaseForOneShot() {
+        RecommendationAlgorithmService algorithm = newService();
+        WorkEntity oneShot = boostedWork(1.0);
+        oneShot.setPublicationType(com.manganetworking.domain.enums.WorkPublicationType.ONE_SHOT);
+        oneShot.setUpdatedAt(LocalDateTime.now());
+
+        when(chapterRepo.findAllByWorkIdOrderByChapterNumberDesc(oneShot.getId())).thenReturn(List.of());
+        when(feedRepo.findByWorkId(oneShot.getId().toString())).thenReturn(Optional.empty());
+        when(feedRepo.save(any(WorkFeedDocument.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        WorkFeedDocument doc = algorithm.syncWorkToFeed(oneShot);
+
+        assertNotNull(doc);
+        assertEquals("ONE_SHOT", doc.getPublicationType());
+        assertFalse(doc.isFreshRelease());
     }
 
     private RecommendationAlgorithmService newService() {

@@ -97,6 +97,8 @@ export function MangaChapterWizard(props: UseMangaChapterEditorProps) {
           setDragging={editor.setDragging}
           pagesInputRef={editor.pagesInputRef}
           addPages={editor.addPages}
+          chapterType={editor.chapterType}
+          pageCount={editor.pages.length}
         />
       )}
 
@@ -141,6 +143,7 @@ export function MangaChapterWizard(props: UseMangaChapterEditorProps) {
           setChapterTitle={editor.setChapterTitle}
           chapterType={editor.chapterType}
           setChapterType={editor.setChapterType}
+          publicationType={props.publicationType}
           prologueTaken={editor.prologueTaken}
           releaseDate={editor.releaseDate}
           setReleaseDate={editor.setReleaseDate}
@@ -154,6 +157,9 @@ export function MangaChapterWizard(props: UseMangaChapterEditorProps) {
         <MangaPublishStep
           workTitle={props.workTitle}
           releaseDate={editor.releaseDate}
+          isEditing={editor.isEditing}
+          visibility={editor.visibility}
+          onChangeVisibility={editor.setVisibility}
           busy={editor.busy}
           publish={editor.publish}
         />

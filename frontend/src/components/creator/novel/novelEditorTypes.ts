@@ -1,4 +1,5 @@
 import { ChapterBlocksDto, ChapterType, ProseBlock } from '../../../utils/proseEditorialPolicy';
+import type { ChapterVisibility } from '../../../types';
 
 export const STEPS = [
   { id: 1, label: 'Detalhes' },
@@ -7,13 +8,46 @@ export const STEPS = [
   { id: 4, label: 'Publicar' },
 ] as const;
 
+export const ALL_CHAPTER_TYPES: readonly ChapterType[] = [
+  'REGULAR',
+  'PROLOGUE',
+  'FRONTISPIECE',
+  'INTERLUDE',
+  'EPILOGUE',
+  'AFTERWORD',
+  'SPECIAL',
+] as const;
+
+export function isValidChapterType(value: unknown): value is ChapterType {
+  return typeof value === 'string' && (ALL_CHAPTER_TYPES as readonly string[]).includes(value);
+}
+
 export const CHAPTER_TYPE_LABEL: Record<ChapterType, string> = {
   REGULAR: 'Capítulo regular',
+  DEBUT: 'Estreia (Debut)',
   PROLOGUE: 'Prólogo (capítulo 0)',
+  FRONTISPIECE: 'Abertura ilustrada',
+  INTERLUDE: 'Interlúdio',
+  EPILOGUE: 'Epílogo',
+  AFTERWORD: 'Posfácio',
   SPECIAL: 'Conteúdo especial',
+  ONESHOT_CHAPTER: 'One-Shot',
+};
+
+export const CHAPTER_TYPE_HINT: Record<ChapterType, string> = {
+  REGULAR: '1.000–30.000 chars (6k–18k rec.)',
+  DEBUT: 'Capítulo inicial de estreia',
+  PROLOGUE: 'Mín. 300 chars · Cap. 0',
+  FRONTISPIECE: '1+ ilustração · 0 chars mín.',
+  INTERLUDE: 'Mín. 300 chars · cena paralela',
+  EPILOGUE: 'Mín. 300 chars · encerramento',
+  AFTERWORD: 'Mín. 300 chars · notas finais',
+  SPECIAL: 'Mín. 300 chars · extra',
+  ONESHOT_CHAPTER: 'Capítulo único da obra',
 };
 
 export interface ChapterDraft {
+  id?: string;
   chapterNumber?: number;
   title?: string;
   pages?: string[];
@@ -22,6 +56,10 @@ export interface ChapterDraft {
   content?: string | null;
   blocksJson?: string | null;
   chapterType?: ChapterType | null;
+  authorNoteTop?: string | null;
+  authorNoteBottom?: string | null;
+  volumeId?: string | null;
+  visibility?: ChapterVisibility | null;
 }
 
 let blockSeq = 0;
@@ -53,7 +91,18 @@ export interface SeparatorEditorBlock {
   style: 'scene' | 'time' | 'pov' | 'line';
 }
 
-export type EditorBlock = TextEditorBlock | IllustrationEditorBlock | SeparatorEditorBlock;
+export interface SystemBoxEditorBlock {
+  key: string;
+  type: 'system_box';
+  title: string;
+  text: string;
+}
+
+export type EditorBlock =
+  | TextEditorBlock
+  | IllustrationEditorBlock
+  | SeparatorEditorBlock
+  | SystemBoxEditorBlock;
 
 export function newTextBlock(initialText: string = ''): TextEditorBlock {
   return { key: nextKey(), type: 'text', text: initialText };
@@ -75,8 +124,17 @@ export function newIllustrationBlock(
   };
 }
 
-export function newSeparatorBlock(style: 'scene' | 'time' | 'pov' | 'line' = 'scene'): SeparatorEditorBlock {
+export function newSeparatorBlock(
+  style: 'scene' | 'time' | 'pov' | 'line' = 'scene'
+): SeparatorEditorBlock {
   return { key: nextKey(), type: 'separator', style };
+}
+
+export function newSystemBoxBlock(
+  title: string = '',
+  text: string = ''
+): SystemBoxEditorBlock {
+  return { key: nextKey(), type: 'system_box', title, text };
 }
 
 export function illustrationSrc(fileId: string): string {
@@ -88,6 +146,12 @@ export function illustrationSrc(fileId: string): string {
 export function toProseBlock(block: EditorBlock): ProseBlock {
   if (block.type === 'text') {
     return { type: 'text', content: { text: block.text } };
+  }
+  if (block.type === 'system_box') {
+    return {
+      type: 'system_box',
+      content: { title: block.title, text: block.text },
+    };
   }
   if (block.type === 'illustration') {
     return {
@@ -105,6 +169,14 @@ export function toProseBlock(block: EditorBlock): ProseBlock {
 export function fromProseBlock(block: ProseBlock): EditorBlock {
   if (block.type === 'text') {
     return { key: nextKey(), type: 'text', text: block.content?.text ?? '' };
+  }
+  if (block.type === 'system_box') {
+    return {
+      key: nextKey(),
+      type: 'system_box',
+      title: block.content?.title ?? '',
+      text: block.content?.text ?? '',
+    };
   }
   if (block.type === 'illustration') {
     const fileId = block.content?.fileId ?? '';

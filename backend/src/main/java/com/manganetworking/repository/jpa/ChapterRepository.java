@@ -1,5 +1,6 @@
 package com.manganetworking.repository.jpa;
 
+import com.manganetworking.domain.enums.ChapterVisibility;
 import com.manganetworking.domain.relational.ChapterEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -14,6 +15,10 @@ import java.util.UUID;
 @Repository
 public interface ChapterRepository extends JpaRepository<ChapterEntity, UUID> {
     List<ChapterEntity> findAllByWorkIdOrderByChapterNumberDesc(UUID workId);
+    List<ChapterEntity> findAllByVolumeIdOrderByChapterNumberAsc(UUID volumeId);
+    long countByVolumeId(UUID volumeId);
+    long countByWorkId(UUID workId);
+    long countByWorkIdAndVisibility(UUID workId, ChapterVisibility visibility);
     Optional<ChapterEntity> findByWorkIdAndChapterNumber(UUID workId, Integer chapterNumber);
 
     /** Visualização válida (uma por leitor/capítulo/dia) incrementada sem lost update. */
@@ -43,7 +48,8 @@ public interface ChapterRepository extends JpaRepository<ChapterEntity, UUID> {
     /** Capítulos que ficaram públicos recentemente, para o job de notificação. */
     @Query("""
             select c from ChapterEntity c
-            where c.publicReleaseAt is not null
+            where c.visibility = com.manganetworking.domain.enums.ChapterVisibility.PUBLISHED
+              and c.publicReleaseAt is not null
               and c.publicReleaseAt <= :now
               and c.publicReleaseAt > :since
             """)
@@ -54,8 +60,9 @@ public interface ChapterRepository extends JpaRepository<ChapterEntity, UUID> {
     /**
      * Lançamentos já públicos para a timeline do catálogo/home.
      *
-     * <p>Só entra capítulo com {@code public_release_at <= agora} (agendado ou em acesso
-     * antecipado não vaza) e de obra não suspensa, não arquivada por LGPD e não em rascunho.
+     * <p>Só entra capítulo com {@code visibility = PUBLISHED} e {@code public_release_at <= agora}
+     * (rascunho privado, agendado ou em acesso antecipado não vaza) e de obra não suspensa,
+     * não arquivada por LGPD e não em rascunho.
      * Os status ocultos chegam como enum: a coluna pode estar em maiúsculo (V25) e comparação
      * com literal minúsculo deixaria obra oculta vazar na timeline.</p>
      */
@@ -63,7 +70,8 @@ public interface ChapterRepository extends JpaRepository<ChapterEntity, UUID> {
             select c from ChapterEntity c
             join fetch c.work w
             join fetch w.author a
-            where c.publicReleaseAt is not null
+            where c.visibility = com.manganetworking.domain.enums.ChapterVisibility.PUBLISHED
+              and c.publicReleaseAt is not null
               and c.publicReleaseAt <= :now
               and (:format is null or w.format = :format)
               and w.status not in :hidden

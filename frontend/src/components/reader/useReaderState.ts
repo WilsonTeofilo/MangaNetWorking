@@ -2,18 +2,40 @@ import { useState, useEffect, useRef } from 'react';
 import { Work, Chapter } from '../../types';
 import { useAuth } from '../../context/AuthContext';
 import { workApi } from '../../api/workApi';
-import { ApiError } from '../../api/client';
 import { parsePagesJson } from '../../utils/apiMappers';
 import { offlineStorage } from '../../services/offlineStorage';
 import {
-  DEFAULT_PROSE_SETTINGS,
+  MangaFitMode,
+  MangaReadingDirection,
   ProseBlock,
   ProseSettings,
   ReadingMode,
 } from './readerTypes';
+import { loadProseSettings, saveProseSettings } from './proseSettingsStorage';
+import {
+  loadMangaDirection,
+  loadMangaFitMode,
+  saveMangaDirection,
+  saveMangaFitMode,
+} from './mangaReaderSettingsStorage';
 import { AdSlot } from '../ads/AdOverlay';
+import { FEATURE_FLAGS } from '../../config/featureFlags';
 
 const AD_EVERY_PAGES = 30;
+
+function extractOrderedChapterNumbers(work: Work): number[] {
+  if (work.volumes && work.volumes.length > 0) {
+    const sortedVols = [...work.volumes].sort((a, b) => a.volumeNumber - b.volumeNumber);
+    const fromVols = sortedVols.flatMap((v) =>
+      [...(v.chapters ?? [])].sort((a, b) => a.number - b.number).map((c) => c.number)
+    );
+    if (fromVols.length > 0) return fromVols;
+  }
+  if (work.chapters && work.chapters.length > 0) {
+    return [...work.chapters].sort((a, b) => a.number - b.number).map((c) => c.number);
+  }
+  return [];
+}
 
 interface UseReaderStateProps {
   work: Work;
@@ -42,13 +64,15 @@ export function useReaderState({
     chapter.format === 'PROSE' ? chapter.content ?? null : null
   );
   const [proseBlocks, setProseBlocks] = useState<ProseBlock[]>([]);
-  const [earlyAccessLocked, setEarlyAccessLocked] = useState(false);
+  const [authorNoteTop, setAuthorNoteTop] = useState<string | null>(chapter.authorNoteTop ?? null);
+  const [authorNoteBottom, setAuthorNoteBottom] = useState<string | null>(chapter.authorNoteBottom ?? null);
+  const [orderedChapterNumbers, setOrderedChapterNumbers] = useState<number[]>(() =>
+    extractOrderedChapterNumbers(work)
+  );
   const [chapterLikes, setChapterLikes] = useState(Number(chapter.likes ?? 0));
   const [chapterLiked, setChapterLiked] = useState(Boolean(chapter.likedByMe));
   const [likePending, setLikePending] = useState(false);
   const [likeNotice, setLikeNotice] = useState<string | null>(null);
-  const [supportEnabled, setSupportEnabled] = useState(false);
-  const [membershipPriceBrl, setMembershipPriceBrl] = useState<number | null>(null);
 
   const [readingMode, setReadingMode] = useState<ReadingMode>(() => {
     try {
@@ -58,28 +82,16 @@ export function useReaderState({
     }
   });
 
-  const [proseSettings, setProseSettings] = useState<ProseSettings>(() => {
-    try {
-      const raw = window.localStorage.getItem('mn-prose-settings');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        return {
-          fontSize: Number(parsed.fontSize) || DEFAULT_PROSE_SETTINGS.fontSize,
-          lineHeight: Number(parsed.lineHeight) || DEFAULT_PROSE_SETTINGS.lineHeight,
-          maxWidth: Number(parsed.maxWidth) || DEFAULT_PROSE_SETTINGS.maxWidth,
-          serif: parsed.serif !== false,
-        };
-      }
-    } catch {}
-    return DEFAULT_PROSE_SETTINGS;
-  });
+  const [mangaDirection, setMangaDirection] = useState<MangaReadingDirection>(loadMangaDirection);
+
+  const [mangaFitMode, setMangaFitMode] = useState<MangaFitMode>(loadMangaFitMode);
+
+  const [proseSettings, setProseSettings] = useState<ProseSettings>(loadProseSettings);
 
   const updateProseSettings = (patch: Partial<ProseSettings>) => {
     setProseSettings((cur) => {
       const next = { ...cur, ...patch };
-      try {
-        window.localStorage.setItem('mn-prose-settings', JSON.stringify(next));
-      } catch {}
+      saveProseSettings(next);
       return next;
     });
   };
@@ -92,6 +104,16 @@ export function useReaderState({
     window.scrollTo({ top: 0 });
   };
 
+  const changeMangaDirection = (direction: MangaReadingDirection) => {
+    setMangaDirection(direction);
+    saveMangaDirection(direction);
+  };
+
+  const changeMangaFitMode = (fit: MangaFitMode) => {
+    setMangaFitMode(fit);
+    saveMangaFitMode(fit);
+  };
+
   const firstPageRef = useRef<HTMLDivElement | null>(null);
   const lastCountedPageRef = useRef(1);
   const endTriggeredRef = useRef(false);
@@ -101,7 +123,9 @@ export function useReaderState({
     if (endTriggeredRef.current) return;
     endTriggeredRef.current = true;
     setChapterFinished(true);
-    setAdSlot('end');
+    if (FEATURE_FLAGS.adsEnabled) {
+      setAdSlot('end');
+    }
   };
 
   const replayChapter = () => {
@@ -144,22 +168,21 @@ export function useReaderState({
   // Carregamento de páginas reais e metadados
   useEffect(() => {
     let active = true;
-    setEarlyAccessLocked(false);
     setChapterFormat(chapter.format ?? 'IMAGE_PAGES');
     setProseContent(chapter.format === 'PROSE' ? chapter.content ?? null : null);
     setProseBlocks([]);
+    setAuthorNoteTop(chapter.authorNoteTop ?? null);
+    setAuthorNoteBottom(chapter.authorNoteBottom ?? null);
     setCurrentPage(initialPage && initialPage > 1 ? initialPage : 1);
     setChapterFinished(false);
     setCumulativePages(0);
     setChapterLikes(Number(chapter.likes ?? 0));
     setChapterLiked(Boolean(chapter.likedByMe));
     setLikeNotice(null);
-    setSupportEnabled(false);
-    setMembershipPriceBrl(null);
     lastCountedPageRef.current = 1;
     endTriggeredRef.current = false;
     initialPageAppliedRef.current = null;
-    setAdSlot('start');
+    setAdSlot(FEATURE_FLAGS.adsEnabled ? 'start' : null);
 
     const offlineMeta = offlineStorage.getOfflineChapters().find((c) => c.chapterId === chapter.id);
     if (offlineMeta && offlineMeta.pages.length > 0) {
@@ -174,12 +197,12 @@ export function useReaderState({
         if (!active) return;
         setChapterLikes(Number(resp.likes ?? 0));
         setChapterLiked(Boolean(resp.likedByMe));
-        setSupportEnabled(Boolean(resp.supportEnabled));
-        setMembershipPriceBrl(resp.membershipPriceBrl ?? null);
 
         if (resp.format === 'PROSE') {
           setChapterFormat('PROSE');
           setProseContent(resp.content ?? '');
+          setAuthorNoteTop(resp.authorNoteTop ?? null);
+          setAuthorNoteBottom(resp.authorNoteBottom ?? null);
           if (resp.blocksJson) {
             try {
               const blocksDto = JSON.parse(resp.blocksJson);
@@ -200,11 +223,9 @@ export function useReaderState({
           setPages(realPages);
         }
       })
-      .catch((err) => {
+      .catch(() => {
         if (!active) return;
-        if (err instanceof ApiError && err.status === 403) {
-          setEarlyAccessLocked(true);
-        } else if (offlineMeta && offlineMeta.pages.length > 0) {
+        if (offlineMeta && offlineMeta.pages.length > 0) {
           setPages(offlineMeta.pages);
         }
       });
@@ -254,9 +275,9 @@ export function useReaderState({
     }
   }, [work.slug, chapter.number, initialPage]);
 
-  // Anúncio a cada 30 páginas lidas (apenas imagem)
+  // Anúncio a cada 30 páginas lidas (apenas imagem, quando anúncios reais estiverem habilitados)
   useEffect(() => {
-    if (chapterFormat === 'PROSE') return;
+    if (!FEATURE_FLAGS.adsEnabled || chapterFormat === 'PROSE') return;
     if (currentPage <= lastCountedPageRef.current) return;
     const adv = currentPage - lastCountedPageRef.current;
     lastCountedPageRef.current = currentPage;
@@ -268,6 +289,88 @@ export function useReaderState({
       setCumulativePages(next);
     }
   }, [currentPage, cumulativePages, chapterFormat]);
+
+  const workVolumesLen = work.volumes?.length ?? 0;
+  const workChaptersLen = work.chapters?.length ?? 0;
+
+  // Carrega ordem de capítulos entre volumes via listVolumes caso work.volumes e work.chapters estejam vazios
+  useEffect(() => {
+    const direct = extractOrderedChapterNumbers(work);
+    if (direct.length > 0) {
+      setOrderedChapterNumbers(direct);
+      return;
+    }
+
+    if (workVolumesLen > 0 || workChaptersLen > 0) return;
+
+    let active = true;
+
+    const loadFallbackFromWork = () => {
+      if (typeof workApi.getWorkBySlug !== 'function') return Promise.resolve();
+      return workApi
+        .getWorkBySlug(work.slug)
+        .then((dto) => {
+          if (!active) return;
+          if (Array.isArray(dto.volumes) && dto.volumes.length > 0) {
+            const sortedVols = [...dto.volumes].sort((a, b) => a.volumeNumber - b.volumeNumber);
+            const nums = sortedVols.flatMap((v) =>
+              [...(v.chapters ?? [])]
+                .sort((a, b) => a.chapterNumber - b.chapterNumber)
+                .map((c) => c.chapterNumber)
+            );
+            if (nums.length > 0) setOrderedChapterNumbers(nums);
+          } else if (Array.isArray(dto.chapters) && dto.chapters.length > 0) {
+            setOrderedChapterNumbers(
+              [...dto.chapters]
+                .sort((a, b) => a.chapterNumber - b.chapterNumber)
+                .map((c) => c.chapterNumber)
+            );
+          }
+        })
+        .catch(() => {});
+    };
+
+    workApi
+      .listVolumes(work.id)
+      .then((volumes) => {
+        if (!active) return;
+        if (Array.isArray(volumes) && volumes.length > 0) {
+          const sortedVols = [...volumes].sort((a, b) => a.volumeNumber - b.volumeNumber);
+          const nums = sortedVols.flatMap((v) =>
+            [...(v.chapters ?? [])]
+              .sort((a, b) => a.chapterNumber - b.chapterNumber)
+              .map((c) => c.chapterNumber)
+          );
+          if (nums.length > 0) {
+            setOrderedChapterNumbers(nums);
+            return;
+          }
+        }
+        return loadFallbackFromWork();
+      })
+      .catch(() => loadFallbackFromWork());
+
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [work.id, work.slug, workVolumesLen, workChaptersLen]);
+
+  const currentIdxInOrder = orderedChapterNumbers.indexOf(chapter.number);
+  const prevChapterNumber =
+    currentIdxInOrder > 0
+      ? orderedChapterNumbers[currentIdxInOrder - 1]
+      : orderedChapterNumbers.length === 0 && chapter.number > 1
+      ? chapter.number - 1
+      : null;
+  const nextChapterNumber =
+    currentIdxInOrder >= 0 && currentIdxInOrder < orderedChapterNumbers.length - 1
+      ? orderedChapterNumbers[currentIdxInOrder + 1]
+      : orderedChapterNumbers.length === 0 && chapter.number < (work.totalChapters || 10)
+      ? chapter.number + 1
+      : null;
+  const hasPrevChapter = prevChapterNumber !== null;
+  const hasNextChapter = nextChapterNumber !== null;
 
   const totalPages = pages.length || chapter.pages?.length || 24;
 
@@ -282,15 +385,22 @@ export function useReaderState({
     chapterFormat,
     proseContent,
     proseBlocks,
-    earlyAccessLocked,
+    authorNoteTop,
+    authorNoteBottom,
+    prevChapterNumber,
+    nextChapterNumber,
+    hasPrevChapter,
+    hasNextChapter,
     chapterLikes,
     chapterLiked,
     likePending,
     likeNotice,
-    supportEnabled,
-    membershipPriceBrl,
     readingMode,
     changeReadingMode,
+    mangaDirection,
+    changeMangaDirection,
+    mangaFitMode,
+    changeMangaFitMode,
     proseSettings,
     updateProseSettings,
     firstPageRef,

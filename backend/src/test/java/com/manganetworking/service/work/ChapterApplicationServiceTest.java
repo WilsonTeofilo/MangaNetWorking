@@ -5,6 +5,7 @@ import com.manganetworking.config.exception.AccessDeniedException;
 import com.manganetworking.config.exception.ResourceNotFoundException;
 import com.manganetworking.config.properties.PlatformProperties;
 import com.manganetworking.domain.enums.ChapterFormat;
+import com.manganetworking.domain.enums.ChapterVisibility;
 import com.manganetworking.domain.enums.MembershipStatus;
 import com.manganetworking.domain.enums.ChapterType;
 import com.manganetworking.domain.enums.WorkFormat;
@@ -18,9 +19,11 @@ import com.manganetworking.repository.jpa.ChapterFileRepository;
 import com.manganetworking.repository.jpa.ChapterLikeRepository;
 import com.manganetworking.repository.jpa.ChapterRepository;
 import com.manganetworking.repository.jpa.MembershipSubscriptionRepository;
+import com.manganetworking.repository.jpa.VolumeRepository;
 import com.manganetworking.repository.jpa.WorkRepository;
 import com.manganetworking.service.feed.event.WorkFeedSyncEvent;
 import com.manganetworking.service.notification.NotificationService;
+import com.manganetworking.service.work.dto.ChapterReadResponseDto;
 import com.manganetworking.service.work.dto.ChapterSummaryDto;
 import com.manganetworking.service.work.dto.CreateChapterRequestDto;
 import com.manganetworking.service.work.dto.UpdateChapterRequestDto;
@@ -29,7 +32,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -63,6 +65,9 @@ class ChapterApplicationServiceTest {
     private ChapterLikeRepository chapterLikeRepository;
 
     @Mock
+    private VolumeRepository volumeRepository;
+
+    @Mock
     private PlatformProperties properties;
 
     @Mock
@@ -74,7 +79,6 @@ class ChapterApplicationServiceTest {
     @Spy
     private ObjectMapper objectMapper = new ObjectMapper();
 
-    @InjectMocks
     private ChapterApplicationService chapterService;
 
     private CreatorEntity author;
@@ -97,6 +101,57 @@ class ChapterApplicationServiceTest {
         work.setTitle("Crônicas de Cyberpunk");
         work.setSlug("cronicas-de-cyberpunk");
         work.setFormat(WorkFormat.MANGA);
+
+        chapterService = new ChapterApplicationService(
+                workRepository,
+                chapterRepository,
+                membershipRepository,
+                chapterLikeRepository,
+                volumeRepository,
+                eventPublisher,
+                properties,
+                notificationService,
+                new WorkAccessGuard(workRepository),
+                new ChapterContentSupport(
+                        chapterFileRepository,
+                        mock(com.manganetworking.service.storage.FileStorageService.class),
+                        objectMapper
+                )
+        );
+    }
+
+    @Test
+    @DisplayName("Leitor anônimo recebe 404 em capítulo PUBLISHED de obra DRAFT (anti-vazamento)")
+    void shouldHidePublishedChapterOfDraftWorkFromAnonymousReader() {
+        work.setStatus(WorkStatus.DRAFT);
+        when(workRepository.findBySlug(work.getSlug())).thenReturn(Optional.of(work));
+
+        assertThrows(ResourceNotFoundException.class,
+                () -> chapterService.readChapter(work.getSlug(), 1, null));
+
+        verifyNoInteractions(chapterRepository);
+    }
+
+    @Test
+    @DisplayName("Autor da obra DRAFT continua lendo o próprio capítulo")
+    void shouldAllowAuthorToReadChapterOfDraftWork() {
+        UserEntity user = new UserEntity();
+        user.setId(creatorId);
+        author.setUser(user);
+        work.setStatus(WorkStatus.DRAFT);
+
+        ChapterEntity published = chapter(1, LocalDateTime.now().minusDays(1));
+        published.setVisibility(ChapterVisibility.PUBLISHED);
+
+        when(workRepository.findBySlug(work.getSlug())).thenReturn(Optional.of(work));
+        when(chapterRepository.findByWorkIdAndChapterNumber(workId, 1)).thenReturn(Optional.of(published));
+        when(chapterLikeRepository.existsByUser_IdAndChapter_Id(creatorId, published.getId())).thenReturn(false);
+
+        ChapterReadResponseDto response = chapterService.readChapter(work.getSlug(), 1, creatorId);
+
+        assertNotNull(response);
+        assertEquals(1, response.chapterNumber());
+        assertEquals(published.getId(), response.chapterId());
     }
 
     private ChapterEntity chapter(int number, LocalDateTime releaseAt) {
@@ -119,7 +174,7 @@ class ChapterApplicationServiceTest {
         when(workRepository.save(any(WorkEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         CreateChapterRequestDto dto = new CreateChapterRequestDto(
-                1, "Capítulo 1", null, List.of("p1.png"), LocalDateTime.now().plusDays(2));
+                1, "Capítulo 1", null, java.util.Collections.nCopies(14, "p1.png"), LocalDateTime.now().plusDays(2));
 
         chapterService.createChapter(creatorId, workId, dto);
 
@@ -133,10 +188,11 @@ class ChapterApplicationServiceTest {
         when(workRepository.findById(workId)).thenReturn(Optional.of(work));
         when(chapterRepository.findByWorkIdAndChapterNumber(workId, 1)).thenReturn(Optional.empty());
         when(chapterRepository.save(any(ChapterEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(chapterRepository.countByWorkIdAndVisibility(workId, ChapterVisibility.PUBLISHED)).thenReturn(1L);
         when(workRepository.save(any(WorkEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         CreateChapterRequestDto dto = new CreateChapterRequestDto(
-                1, "Capítulo 1", null, List.of("p1.png"), LocalDateTime.now());
+                1, "Capítulo 1", null, java.util.Collections.nCopies(14, "p1.png"), LocalDateTime.now());
 
         chapterService.createChapter(creatorId, workId, dto);
 
@@ -154,10 +210,11 @@ class ChapterApplicationServiceTest {
         when(workRepository.findById(workId)).thenReturn(Optional.of(work));
         when(chapterRepository.findByWorkIdAndChapterNumber(workId, 1)).thenReturn(Optional.empty());
         when(chapterRepository.save(any(ChapterEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(chapterRepository.countByWorkIdAndVisibility(workId, ChapterVisibility.PUBLISHED)).thenReturn(1L);
         when(workRepository.save(any(WorkEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         CreateChapterRequestDto dto = new CreateChapterRequestDto(
-                1, "Epílogo Extra", null, List.of("p1.png"), LocalDateTime.now());
+                1, "Epílogo Extra", null, java.util.Collections.nCopies(14, "p1.png"), LocalDateTime.now());
 
         chapterService.createChapter(creatorId, workId, dto);
 
@@ -191,9 +248,13 @@ class ChapterApplicationServiceTest {
         });
         when(workRepository.save(any(WorkEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
+        List<String> pages = new java.util.ArrayList<>(List.of("/api/storage/aaa.png", "/api/uploads/bbb.png", "ccc.png"));
+        for (int i = 4; i <= 14; i++) {
+            pages.add("p" + i + ".png");
+        }
         CreateChapterRequestDto dto = new CreateChapterRequestDto(
                 1, "Capítulo 1", null,
-                List.of("/api/storage/aaa.png", "/api/uploads/bbb.png", "ccc.png"),
+                pages,
                 LocalDateTime.now().plusDays(2));
 
         chapterService.createChapter(creatorId, workId, dto);
@@ -201,9 +262,10 @@ class ChapterApplicationServiceTest {
         ArgumentCaptor<List<ChapterFileEntity>> captor = ArgumentCaptor.forClass(List.class);
         verify(chapterFileRepository).saveAll(captor.capture());
         List<ChapterFileEntity> files = captor.getValue();
+        assertEquals(14, files.size());
         assertEquals(List.of("aaa.png", "bbb.png", "ccc.png"),
-                files.stream().map(ChapterFileEntity::getFilename).toList());
-        assertEquals(List.of(0, 1, 2), files.stream().map(ChapterFileEntity::getPosition).toList());
+                files.subList(0, 3).stream().map(ChapterFileEntity::getFilename).toList());
+        assertEquals(List.of(0, 1, 2), files.subList(0, 3).stream().map(ChapterFileEntity::getPosition).toList());
         assertTrue(files.stream().allMatch(file -> chapterId.equals(file.getChapterId())));
     }
 
@@ -221,9 +283,14 @@ class ChapterApplicationServiceTest {
         });
         when(workRepository.save(any(WorkEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
+        List<String> pages = new java.util.ArrayList<>();
+        pages.add("/api/storage/dup.png");
+        for (int i = 2; i <= 14; i++) {
+            pages.add("dup.png");
+        }
         CreateChapterRequestDto dto = new CreateChapterRequestDto(
                 1, "Capítulo 1", null,
-                List.of("/api/storage/dup.png", "dup.png"),
+                pages,
                 LocalDateTime.now().plusDays(2));
 
         chapterService.createChapter(creatorId, workId, dto);
@@ -336,7 +403,7 @@ class ChapterApplicationServiceTest {
         when(chapterRepository.save(any(ChapterEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         UpdateChapterRequestDto dto = new UpdateChapterRequestDto(
-                "Especial", null, List.of("pagina.png"), null, ChapterFormat.IMAGE_PAGES,
+                "Especial", null, List.of("p1.png", "p2.png", "p3.png", "p4.png"), null, ChapterFormat.IMAGE_PAGES,
                 ChapterType.SPECIAL, LocalDateTime.now(), null);
 
         chapterService.updateChapter(creatorId, workId, 1, dto);
@@ -435,6 +502,7 @@ class ChapterApplicationServiceTest {
         work.setTotalChapters(4);
         when(workRepository.findById(workId)).thenReturn(Optional.of(work));
         when(chapterRepository.findByWorkIdAndChapterNumber(workId, 3)).thenReturn(Optional.of(scheduled));
+        when(chapterRepository.countByWorkIdAndVisibility(workId, ChapterVisibility.PUBLISHED)).thenReturn(3L);
 
         chapterService.deleteChapter(creatorId, workId, 3);
 
@@ -454,5 +522,431 @@ class ChapterApplicationServiceTest {
                 chapterService.deleteChapter(UUID.randomUUID(), workId, 1)
         );
         verify(chapterRepository, never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("Notas do autor são sanitizadas, blank vira null, retornadas na leitura e isoladas da contagem editorial")
+    void shouldSanitizeAndIsolateAuthorNotes() {
+        work.setFormat(com.manganetworking.domain.enums.WorkFormat.LIGHT_NOVEL);
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+        when(workRepository.save(any(WorkEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(chapterRepository.findByWorkIdAndChapterNumber(workId, 1)).thenReturn(Optional.empty());
+        when(chapterRepository.save(any(ChapterEntity.class))).thenAnswer(invocation -> {
+            ChapterEntity saved = invocation.getArgument(0);
+            saved.setId(UUID.randomUUID());
+            return saved;
+        });
+
+        // 900 chars no corpo + 500 chars em cada nota => ainda deve falhar o mínimo de 1000 do capítulo regular!
+        CreateChapterRequestDto tooShortWithNotes = new CreateChapterRequestDto(
+                1, "Cap 1", null, List.of(), LocalDateTime.now(),
+                ChapterFormat.PROSE, ChapterType.REGULAR,
+                "a".repeat(900), null,
+                "n".repeat(500), "n".repeat(500)
+        );
+        assertThrows(IllegalArgumentException.class,
+                () -> chapterService.createChapter(creatorId, workId, tooShortWithNotes));
+
+        // 30.000 chars no corpo + notas => deve passar pois notas não somam no teto de 30.000!
+        CreateChapterRequestDto validWithNotes = new CreateChapterRequestDto(
+                1, "Cap 1", null, List.of(), LocalDateTime.now(),
+                ChapterFormat.PROSE, ChapterType.REGULAR,
+                "a".repeat(30_000), null,
+                "<script>alert(1)</script><b>Obrigado por ler!</b>",
+                "   <script>x</script>   "
+        );
+
+        chapterService.createChapter(creatorId, workId, validWithNotes);
+
+        var captor = org.mockito.ArgumentCaptor.forClass(ChapterEntity.class);
+        verify(chapterRepository).save(captor.capture());
+        ChapterEntity saved = captor.getValue();
+        assertEquals("Obrigado por ler!", saved.getAuthorNoteTop());
+        assertNull(saved.getAuthorNoteBottom());
+
+        when(workRepository.findBySlug("cronicas-de-cyberpunk")).thenReturn(Optional.of(work));
+        when(chapterRepository.findByWorkIdAndChapterNumber(workId, 1)).thenReturn(Optional.of(saved));
+        saved.setAuthorNoteBottom("Até o próximo capítulo!");
+
+        var readDto = chapterService.readChapter("cronicas-de-cyberpunk", 1, null);
+        assertEquals("Obrigado por ler!", readDto.authorNoteTop());
+        assertEquals("Até o próximo capítulo!", readDto.authorNoteBottom());
+    }
+
+    @Test
+    @DisplayName("FRONTISPIECE aceita blocksJson com ilustração e 0 texto, e rejeita texto legado")
+    void shouldValidateFrontispieceInService() {
+        work.setFormat(com.manganetworking.domain.enums.WorkFormat.LIGHT_NOVEL);
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+        when(workRepository.save(any(WorkEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(chapterRepository.findByWorkIdAndChapterNumber(workId, 1)).thenReturn(Optional.empty());
+        when(chapterRepository.save(any(ChapterEntity.class))).thenAnswer(invocation -> {
+            ChapterEntity saved = invocation.getArgument(0);
+            saved.setId(UUID.randomUUID());
+            return saved;
+        });
+
+        CreateChapterRequestDto legacyFrontispiece = new CreateChapterRequestDto(
+                1, "Abertura", null, List.of(), LocalDateTime.now(),
+                ChapterFormat.PROSE, ChapterType.FRONTISPIECE,
+                "Texto legado", null, null, null
+        );
+        assertThrows(IllegalArgumentException.class,
+                () -> chapterService.createChapter(creatorId, workId, legacyFrontispiece));
+
+        String validBlocks = "{\"version\":2,\"blocks\":[{\"type\":\"illustration\",\"content\":{\"fileId\":\"front-1.png\",\"altText\":\"<b>Capa</b>\",\"width\":100,\"height\":100}}]}";
+        CreateChapterRequestDto validFrontispiece = new CreateChapterRequestDto(
+                1, "Abertura", null, List.of(), LocalDateTime.now(),
+                ChapterFormat.PROSE, ChapterType.FRONTISPIECE,
+                null, validBlocks, null, null
+        );
+
+        assertDoesNotThrow(() -> chapterService.createChapter(creatorId, workId, validFrontispiece));
+        var captor = org.mockito.ArgumentCaptor.forClass(ChapterEntity.class);
+        verify(chapterRepository).save(captor.capture());
+        assertEquals(ChapterType.FRONTISPIECE, captor.getValue().getChapterType());
+        assertFalse(captor.getValue().getBlocksJson().contains("<b>"));
+    }
+
+    @Test
+    @DisplayName("Deve bloquear criação de capítulo quando volume de Light Novel ultrapassar 18 ilustrações")
+    void shouldBlockChapterCreationOn19thIllustrationInVolume() {
+        work.setFormat(WorkFormat.LIGHT_NOVEL);
+
+        var volume1 = new com.manganetworking.domain.relational.VolumeEntity();
+        volume1.setId(UUID.randomUUID());
+        volume1.setWork(work);
+        volume1.setVolumeNumber(1);
+        volume1.setStatus(com.manganetworking.domain.enums.VolumeStatus.IN_PROGRESS);
+
+        ChapterEntity c1 = new ChapterEntity();
+        c1.setId(UUID.randomUUID());
+        c1.setBlocksJson(blocksWithIllustrations(6));
+        ChapterEntity c2 = new ChapterEntity();
+        c2.setId(UUID.randomUUID());
+        c2.setBlocksJson(blocksWithIllustrations(6));
+        ChapterEntity c3 = new ChapterEntity();
+        c3.setId(UUID.randomUUID());
+        c3.setBlocksJson(blocksWithIllustrations(6));
+
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+        when(chapterRepository.findByWorkIdAndChapterNumber(workId, 4)).thenReturn(Optional.empty());
+        when(volumeRepository.findFirstByWorkIdAndStatusOrderByVolumeNumberDesc(workId, com.manganetworking.domain.enums.VolumeStatus.IN_PROGRESS))
+                .thenReturn(Optional.of(volume1));
+        when(chapterRepository.findAllByVolumeIdOrderByChapterNumberAsc(volume1.getId()))
+                .thenReturn(List.of(c1, c2, c3)); // 18 ilustrações no volume
+
+        String nineteenthBlocks = blocksWithIllustrations(1);
+        CreateChapterRequestDto dto = new CreateChapterRequestDto(
+                4, "Abertura Extra", null, List.of(), LocalDateTime.now(),
+                ChapterFormat.PROSE, ChapterType.FRONTISPIECE,
+                null, nineteenthBlocks, null, null
+        );
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> chapterService.createChapter(creatorId, workId, dto));
+        assertTrue(ex.getMessage().contains("18"));
+        verify(chapterRepository, never()).save(any());
+    }
+
+    private String blocksWithIllustrations(int count) {
+        StringBuilder blocks = new StringBuilder();
+        for (int i = 0; i < count; i++) {
+            if (i > 0) blocks.append(",");
+            blocks.append("{\"type\":\"illustration\",\"content\":{\"fileId\":\"/api/storage/")
+                  .append(UUID.randomUUID())
+                  .append(".png\",\"altText\":\"Ilustração\",\"width\":100,\"height\":100}}");
+        }
+        return "{\"version\":2,\"blocks\":[" + blocks + "]}";
+    }
+
+    @Test
+    @DisplayName("Capítulo PRIVATE em prosa permite rascunho curto com XSS sanitizado, sem inflar totalChapters nem notificar")
+    void shouldCreatePrivateShortProseDraftWithoutUpdatingCountersOrNotifying() {
+        work.setFormat(WorkFormat.LIGHT_NOVEL);
+        work.setStatus(WorkStatus.DRAFT);
+        work.setTotalChapters(0);
+
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+        when(chapterRepository.findByWorkIdAndChapterNumber(workId, 1)).thenReturn(Optional.empty());
+        when(chapterRepository.save(any(ChapterEntity.class))).thenAnswer(inv -> {
+            ChapterEntity saved = inv.getArgument(0);
+            saved.setId(UUID.randomUUID());
+            return saved;
+        });
+        when(chapterRepository.countByWorkIdAndVisibility(workId, ChapterVisibility.PUBLISHED)).thenReturn(0L);
+        when(workRepository.save(any(WorkEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        String shortBlocks = "{\"version\":2,\"blocks\":[{\"type\":\"text\",\"content\":{\"text\":\"<script>alert(1)</script>Rascunho curto para beta\"}}]}";
+        CreateChapterRequestDto dto = new CreateChapterRequestDto(
+                1, "Rascunho Beta", null, List.of(), LocalDateTime.now().minusMinutes(5),
+                ChapterFormat.PROSE, ChapterType.REGULAR, null, shortBlocks,
+                null, null, null, ChapterVisibility.PRIVATE
+        );
+
+        ChapterSummaryDto summary = chapterService.createChapter(creatorId, workId, dto);
+
+        assertEquals(ChapterVisibility.PRIVATE, summary.visibility());
+        assertEquals(0, work.getTotalChapters());
+        assertEquals(WorkStatus.DRAFT, work.getStatus());
+        verify(eventPublisher, never()).publishEvent(any());
+        verify(notificationService, never()).notifyNewChapter(any());
+
+        ArgumentCaptor<ChapterEntity> captor = ArgumentCaptor.forClass(ChapterEntity.class);
+        verify(chapterRepository).save(captor.capture());
+        assertFalse(captor.getValue().getBlocksJson().contains("<script>"));
+        assertEquals(ChapterVisibility.PRIVATE, captor.getValue().getVisibility());
+    }
+
+    @Test
+    @DisplayName("Capítulo PRIVATE rejeita bloco vazio após sanitização")
+    void shouldRejectPrivateDraftWithEmptyBlockAfterSanitization() {
+        String emptyAfterSanitization = "{\"version\":2,\"blocks\":[{\"type\":\"text\",\"content\":{\"text\":\"<script>alert(1)</script>   \"}}]}";
+        CreateChapterRequestDto dto = new CreateChapterRequestDto(
+                1, "Vazio", null, List.of(), LocalDateTime.now(),
+                ChapterFormat.PROSE, ChapterType.REGULAR, null, emptyAfterSanitization,
+                null, null, null, ChapterVisibility.PRIVATE
+        );
+
+        assertThrows(IllegalArgumentException.class, () -> chapterService.createChapter(creatorId, workId, dto));
+        verify(chapterRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Promover PRIVATE -> PUBLISHED falha se não atingir política editorial completa (ProseEditorialPolicy/ChapterBlocksPolicy)")
+    void shouldRejectPromotionToPublishedWhenEditorialPolicyFails() {
+        work.setFormat(WorkFormat.LIGHT_NOVEL);
+        work.setStatus(WorkStatus.DRAFT);
+
+        ChapterEntity draft = chapter(1, LocalDateTime.now());
+        draft.setFormat(ChapterFormat.PROSE);
+        draft.setChapterType(ChapterType.REGULAR);
+        draft.setVisibility(ChapterVisibility.PRIVATE);
+        draft.setBlocksJson("{\"version\":2,\"blocks\":[{\"type\":\"text\",\"content\":{\"text\":\"Texto curto demais\"}}]}");
+        draft.setContentText("Texto curto demais");
+
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+        when(chapterRepository.findByWorkIdAndChapterNumber(workId, 1)).thenReturn(Optional.of(draft));
+
+        assertThrows(IllegalArgumentException.class, () ->
+                chapterService.updateChapterVisibility(creatorId, workId, 1, ChapterVisibility.PUBLISHED));
+
+        assertEquals(ChapterVisibility.PRIVATE, draft.getVisibility());
+        verify(chapterRepository, never()).save(any());
+        verify(notificationService, never()).notifyNewChapter(any());
+
+        // Também deve rejeitar via PUT updateChapter ao tentar promover sem cumprir mínimo
+        UpdateChapterRequestDto updateDto = new UpdateChapterRequestDto(
+                "Capítulo 1", null, List.of(), null, ChapterFormat.PROSE, ChapterType.REGULAR,
+                LocalDateTime.now(), null, null, null, ChapterVisibility.PUBLISHED
+        );
+        assertThrows(IllegalArgumentException.class, () ->
+                chapterService.updateChapter(creatorId, workId, 1, updateDto));
+        verify(chapterRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Promover PRIVATE -> PUBLISHED válido atualiza totalChapters, promove obra DRAFT->ONGOING, sincroniza feed e notifica")
+    void shouldPromotePrivateToPublishedWhenValid() {
+        work.setFormat(WorkFormat.LIGHT_NOVEL);
+        work.setStatus(WorkStatus.DRAFT);
+        work.setTotalChapters(0);
+
+        String validText = "Narrativa completa ".repeat(80);
+        ChapterEntity draft = chapter(1, LocalDateTime.now());
+        draft.setFormat(ChapterFormat.PROSE);
+        draft.setChapterType(ChapterType.REGULAR);
+        draft.setVisibility(ChapterVisibility.PRIVATE);
+        draft.setBlocksJson("{\"version\":2,\"blocks\":[{\"type\":\"text\",\"content\":{\"text\":\"" + validText + "\"}}]}");
+        draft.setContentText(validText);
+
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+        when(chapterRepository.findByWorkIdAndChapterNumber(workId, 1)).thenReturn(Optional.of(draft));
+        when(chapterRepository.save(any(ChapterEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(chapterRepository.countByWorkIdAndVisibility(workId, ChapterVisibility.PUBLISHED)).thenReturn(1L);
+        when(workRepository.save(any(WorkEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ChapterSummaryDto result = chapterService.updateChapterVisibility(creatorId, workId, 1, ChapterVisibility.PUBLISHED);
+
+        assertEquals(ChapterVisibility.PUBLISHED, result.visibility());
+        assertEquals(ChapterVisibility.PUBLISHED, draft.getVisibility());
+        assertEquals(1, work.getTotalChapters());
+        assertEquals(WorkStatus.ONGOING, work.getStatus());
+        verify(eventPublisher).publishEvent(new WorkFeedSyncEvent(workId, "publicação de capítulo"));
+        verify(notificationService).notifyNewChapter(draft);
+    }
+
+    @Test
+    @DisplayName("readChapter retorna 404 para leitor comum em capítulo PRIVATE (mesmo com publicReleaseAt futuro), mas autor lê normalmente")
+    void shouldHidePrivateChapterFromReadersWith404WhileAllowingAuthor() {
+        UserEntity owner = new UserEntity();
+        owner.setId(UUID.randomUUID());
+        author.setUser(owner);
+
+        ChapterEntity privateCap = chapter(2, LocalDateTime.now().plusDays(5));
+        privateCap.setVisibility(ChapterVisibility.PRIVATE);
+
+        when(workRepository.findBySlug("cronicas-de-cyberpunk")).thenReturn(Optional.of(work));
+        when(chapterRepository.findByWorkIdAndChapterNumber(workId, 2)).thenReturn(Optional.of(privateCap));
+
+        // Visitante anônimo e outro usuário recebem 404 (nunca 403 Early Access!)
+        assertThrows(ResourceNotFoundException.class, () ->
+                chapterService.readChapter("cronicas-de-cyberpunk", 2, null));
+        assertThrows(ResourceNotFoundException.class, () ->
+                chapterService.readChapter("cronicas-de-cyberpunk", 2, UUID.randomUUID()));
+
+        // Autor lê normalmente
+        var authorResponse = chapterService.readChapter("cronicas-de-cyberpunk", 2, owner.getId());
+        assertEquals(2, authorResponse.chapterNumber());
+        assertEquals(ChapterVisibility.PRIVATE, authorResponse.visibility());
+    }
+
+    @Test
+    @DisplayName("ONE_SHOT: aceita capítulo único ONESHOT_CHAPTER (15 páginas), bloqueia 2º capítulo e bloqueia outros tipos")
+    void shouldEnforceOneShotChapterRules() {
+        work.setPublicationType(com.manganetworking.domain.enums.WorkPublicationType.ONE_SHOT);
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+        when(chapterRepository.countByWorkId(workId)).thenReturn(0L);
+        when(chapterRepository.findByWorkIdAndChapterNumber(workId, 1)).thenReturn(Optional.empty());
+        when(chapterRepository.save(any(ChapterEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(workRepository.save(any(WorkEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        List<String> fifteenPages = java.util.Collections.nCopies(15, "p.png");
+
+        // Tipo REGULAR em obra ONE_SHOT é rejeitado
+        assertThrows(IllegalArgumentException.class, () -> chapterService.createChapter(creatorId, workId,
+                new CreateChapterRequestDto(1, "Cap 1", null, fifteenPages, LocalDateTime.now(),
+                        ChapterFormat.IMAGE_PAGES, ChapterType.REGULAR, null, null)));
+
+        // Tipo ONESHOT_CHAPTER com 15 páginas funciona
+        ChapterSummaryDto created = chapterService.createChapter(creatorId, workId,
+                new CreateChapterRequestDto(1, "One-Shot", null, fifteenPages, LocalDateTime.now(),
+                        ChapterFormat.IMAGE_PAGES, ChapterType.ONESHOT_CHAPTER, null, null));
+        assertEquals(ChapterType.ONESHOT_CHAPTER, created.chapterType());
+
+        // 2º capítulo em obra ONE_SHOT é bloqueado
+        when(chapterRepository.countByWorkId(workId)).thenReturn(1L);
+        IllegalArgumentException secondEx = assertThrows(IllegalArgumentException.class, () ->
+                chapterService.createChapter(creatorId, workId,
+                        new CreateChapterRequestDto(2, "Segundo", null, fifteenPages, LocalDateTime.now(),
+                                ChapterFormat.IMAGE_PAGES, ChapterType.ONESHOT_CHAPTER, null, null)));
+        assertTrue(secondEx.getMessage().contains("One-Shot"));
+    }
+
+    @Test
+    @DisplayName("SERIALIZED: bloqueia tipo ONESHOT_CHAPTER em obra seriada")
+    void shouldBlockOneshotChapterInSerializedWork() {
+        work.setPublicationType(com.manganetworking.domain.enums.WorkPublicationType.SERIALIZED);
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+
+        List<String> fifteenPages = java.util.Collections.nCopies(15, "p.png");
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
+                chapterService.createChapter(creatorId, workId,
+                        new CreateChapterRequestDto(1, "One-Shot indevido", null, fifteenPages, LocalDateTime.now(),
+                                ChapterFormat.IMAGE_PAGES, ChapterType.ONESHOT_CHAPTER, null, null)));
+        assertTrue(ex.getMessage().contains("ONESHOT_CHAPTER"));
+        verify(chapterRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Mangá PRIVATE permite 2 páginas, mas promoção PRIVATE -> PUBLISHED exige mínimo do tipo (14 para REGULAR)")
+    void shouldEnforceMangaMinimumPagesOnPromotionFromPrivateToPublished() throws Exception {
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+        when(chapterRepository.findByWorkIdAndChapterNumber(workId, 1)).thenReturn(Optional.empty());
+        when(chapterRepository.save(any(ChapterEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(workRepository.save(any(WorkEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        // Criação PRIVATE com 2 páginas é permitida
+        ChapterSummaryDto privateDraft = chapterService.createChapter(creatorId, workId,
+                new CreateChapterRequestDto(1, "Rascunho Mangá", null, List.of("p1.png", "p2.png"), LocalDateTime.now(),
+                        ChapterFormat.IMAGE_PAGES, ChapterType.REGULAR, null, null,
+                        null, null, null, ChapterVisibility.PRIVATE));
+        assertEquals(ChapterVisibility.PRIVATE, privateDraft.visibility());
+
+        // Promoção PRIVATE -> PUBLISHED com apenas 2 páginas falha
+        ChapterEntity storedShort = chapter(1, LocalDateTime.now());
+        storedShort.setFormat(ChapterFormat.IMAGE_PAGES);
+        storedShort.setChapterType(ChapterType.REGULAR);
+        storedShort.setVisibility(ChapterVisibility.PRIVATE);
+        storedShort.setPagesJson("[\"p1.png\",\"p2.png\"]");
+        when(chapterRepository.findByWorkIdAndChapterNumber(workId, 1)).thenReturn(Optional.of(storedShort));
+
+        assertThrows(IllegalArgumentException.class, () ->
+                chapterService.updateChapterVisibility(creatorId, workId, 1, ChapterVisibility.PUBLISHED));
+
+        // Promoção PRIVATE -> PUBLISHED com 14 páginas passa
+        String fourteenJson = "[\"" + String.join("\",\"", java.util.Collections.nCopies(14, "p.png")) + "\"]";
+        storedShort.setPagesJson(fourteenJson);
+        when(chapterRepository.countByWorkIdAndVisibility(workId, ChapterVisibility.PUBLISHED)).thenReturn(1L);
+
+        ChapterSummaryDto promoted = chapterService.updateChapterVisibility(creatorId, workId, 1, ChapterVisibility.PUBLISHED);
+        assertEquals(ChapterVisibility.PUBLISHED, promoted.visibility());
+    }
+
+    @Test
+    @DisplayName("ONE_SHOT: publicar capítulo mantém volume == null e nunca cria Volume 1 automático")
+    void shouldKeepVolumeNullAndNeverCreateAutoVolumeForOneShotWork() {
+        work.setPublicationType(com.manganetworking.domain.enums.WorkPublicationType.ONE_SHOT);
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+        when(chapterRepository.countByWorkId(workId)).thenReturn(0L);
+        when(chapterRepository.findByWorkIdAndChapterNumber(workId, 1)).thenReturn(Optional.empty());
+        when(chapterRepository.save(any(ChapterEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(workRepository.save(any(WorkEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        List<String> fifteenPages = java.util.Collections.nCopies(15, "p.png");
+        ChapterSummaryDto created = chapterService.createChapter(creatorId, workId,
+                new CreateChapterRequestDto(1, "One-Shot", null, fifteenPages, LocalDateTime.now(),
+                        ChapterFormat.IMAGE_PAGES, ChapterType.ONESHOT_CHAPTER, null, null));
+
+        assertNull(created.volumeId());
+        verify(volumeRepository, never()).save(any());
+        verify(volumeRepository, never()).findFirstByWorkIdAndStatusOrderByVolumeNumberDesc(any(), any());
+    }
+
+    @Test
+    @DisplayName("ONE_SHOT: enviar volumeId ao criar capítulo lança IllegalArgumentException")
+    void shouldRejectVolumeIdWhenCreatingChapterInOneShotWork() {
+        work.setPublicationType(com.manganetworking.domain.enums.WorkPublicationType.ONE_SHOT);
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+        when(chapterRepository.countByWorkId(workId)).thenReturn(0L);
+        when(chapterRepository.findByWorkIdAndChapterNumber(workId, 1)).thenReturn(Optional.empty());
+
+        List<String> fifteenPages = java.util.Collections.nCopies(15, "p.png");
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
+                chapterService.createChapter(creatorId, workId,
+                        new CreateChapterRequestDto(1, "One-Shot", null, fifteenPages, LocalDateTime.now(),
+                                ChapterFormat.IMAGE_PAGES, ChapterType.ONESHOT_CHAPTER, null, null,
+                                null, null, UUID.randomUUID(), ChapterVisibility.PUBLISHED)));
+
+        assertTrue(ex.getMessage().contains("One-Shot"));
+        verify(chapterRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Mangá: bloqueia criação de capítulo quando volume excede 250 páginas")
+    void shouldRejectMangaChapterWhenVolumeExceeds250Pages() {
+        com.manganetworking.domain.relational.VolumeEntity vol = new com.manganetworking.domain.relational.VolumeEntity();
+        vol.setId(UUID.randomUUID());
+        vol.setWork(work);
+        vol.setVolumeNumber(1);
+
+        ChapterEntity existing = chapter(1, LocalDateTime.now());
+        String pages235 = "[\"" + String.join("\",\"", java.util.Collections.nCopies(235, "p.png")) + "\"]";
+        existing.setPagesJson(pages235);
+
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+        when(chapterRepository.findByWorkIdAndChapterNumber(workId, 2)).thenReturn(Optional.empty());
+        when(volumeRepository.findByIdAndWorkId(vol.getId(), workId)).thenReturn(Optional.of(vol));
+        when(chapterRepository.findAllByVolumeIdOrderByChapterNumberAsc(vol.getId())).thenReturn(List.of(existing));
+
+        List<String> sixteenPages = java.util.Collections.nCopies(16, "p.png");
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
+                chapterService.createChapter(creatorId, workId,
+                        new CreateChapterRequestDto(2, "Cap 2", null, sixteenPages, LocalDateTime.now(),
+                                ChapterFormat.IMAGE_PAGES, ChapterType.REGULAR, null, null,
+                                null, null, vol.getId(), ChapterVisibility.PUBLISHED)));
+
+        assertTrue(ex.getMessage().contains("250"));
+        verify(chapterRepository, never()).save(any());
     }
 }

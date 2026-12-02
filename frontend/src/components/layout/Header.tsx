@@ -7,6 +7,7 @@ import { HeaderMobileNav } from './header/HeaderMobileNav';
 export type AppTab =
   | 'feed'
   | 'works'
+  | 'awards'
   | 'library'
   | 'about'
   | 'login'
@@ -20,8 +21,7 @@ export type AppTab =
   | 'creator-missions'
   | 'creator-analytics'
   | 'creator-works'
-  | 'creator-chapters'
-  | 'creator-monetization';
+  | 'creator-chapters';
 
 interface HeaderProps {
   currentTab: AppTab;

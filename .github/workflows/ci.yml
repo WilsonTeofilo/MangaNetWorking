@@ -31,6 +31,8 @@ jobs:
 
       - name: Executar Testes Unitários e Integração (Testcontainers)
         working-directory: ./backend
+        env:
+          JAVA_TOOL_OPTIONS: "-XX:-UseBASE64Intrinsics"
         run: |
           mvn clean test -B
 

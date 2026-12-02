@@ -1,5 +1,5 @@
 // MangaNetWorking Service Worker — Suporte a Leitura Offline PWA
-const APP_SHELL_CACHE = 'manganetworking-shell-v6';
+const APP_SHELL_CACHE = 'manganetworking-shell-v7';
 const OFFLINE_MEDIA_CACHE = 'manganetworking-offline-v1';
 
 const STATIC_ASSETS = [
@@ -9,8 +9,6 @@ const STATIC_ASSETS = [
 ];
 
 self.addEventListener('install', (event) => {
-  // addAll() rejeita a instalação inteira se um único asset faltar (ex.: favicon ausente),
-  // o que impede o Service Worker de ativar e mata o modo offline. Adiciona um a um.
   event.waitUntil(
     caches.open(APP_SHELL_CACHE).then((cache) =>
       Promise.all(
@@ -48,19 +46,34 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Requisições Dinâmicas da API (Auth, Moderação, Doações): Somente Rede
+  // 2. Requisições Dinâmicas da API (Auth, Moderação, Catálogo): Somente Rede
   if (url.pathname.startsWith('/api/')) {
-    return; // Passa direto para a rede
+    return;
   }
 
-  // 3. App Shell e Assets Estáticos: Stale-While-Revalidate
+  // 3. Navegações HTML (index.html / SPA): Network-First para nunca servir chunks antigos pós-deploy
+  if (event.request.mode === 'navigate' || url.pathname === '/' || url.pathname === '/index.html') {
+    event.respondWith(
+      fetch(event.request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const copy = networkResponse.clone();
+            caches.open(APP_SHELL_CACHE).then((cache) => cache.put(event.request, copy).catch(() => undefined));
+          }
+          return networkResponse;
+        })
+        .catch(() => caches.match(event.request).then((cached) => cached || caches.match('/index.html')))
+    );
+    return;
+  }
+
+  // 4. Assets Estáticos Versionados (Vite /assets/*, fontes): Stale-While-Revalidate
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
       const fetchPromise = fetch(event.request).then((networkResponse) => {
         if (networkResponse && networkResponse.status === 200) {
           const responseToCache = networkResponse.clone();
           caches.open(APP_SHELL_CACHE).then((cache) => {
-            // Respostas opacas/cross-origin podem rejeitar o put; não deixa rejeição solta.
             cache.put(event.request, responseToCache).catch(() => undefined);
           });
         }

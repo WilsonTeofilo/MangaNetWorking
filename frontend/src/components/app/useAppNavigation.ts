@@ -9,6 +9,12 @@ import { useAuth } from '../../context/AuthContext';
 
 const NAV_STORAGE_KEY = 'mn:nav';
 const AUTH_RETURN_KEY = 'mn:auth-return';
+const BETA_READER_PATH_RE = /^\/read-beta\/([A-Za-z0-9_-]+)$/;
+
+function extractBetaReaderToken(pathname: string): string | null {
+  const match = pathname.match(BETA_READER_PATH_RE);
+  return match ? match[1] : null;
+}
 
 interface NavSnapshot {
   tab: AppTab;
@@ -59,7 +65,9 @@ function readNavSnapshot(): NavSnapshot | null {
 export function useAppNavigation() {
   const { refreshSession } = useAuth();
 
-  const [paymentReturnStatus, setPaymentReturnStatus] = useState<string | null>(null);
+  const [betaReaderToken, setBetaReaderToken] = useState<string | null>(() =>
+    typeof window !== 'undefined' ? extractBetaReaderToken(window.location.pathname) : null
+  );
   const [passwordResetRoute, setPasswordResetRoute] = useState(() => window.location.pathname === '/reset-password');
   const [passwordResetToken, setPasswordResetToken] = useState('');
 
@@ -69,16 +77,6 @@ export function useAppNavigation() {
     setPasswordResetToken(token);
     window.history.replaceState({}, '', '/reset-password');
   }, []);
-
-  useEffect(() => {
-    if (window.location.pathname !== '/vip') return;
-    const status = new URLSearchParams(window.location.search).get('status');
-    if (status === 'approved' || status === 'pending' || status === 'failure') {
-      setPaymentReturnStatus(status);
-      if (status === 'approved') void refreshSession();
-    }
-    window.history.replaceState({}, '', '/');
-  }, [refreshSession]);
 
   const [currentTab, setCurrentTab] = useState<AppTab>(() => {
     if (typeof window !== 'undefined') {
@@ -106,7 +104,7 @@ export function useAppNavigation() {
   });
 
   useEffect(() => {
-    if (!pendingRestore) return;
+    if (!pendingRestore || betaReaderToken) return;
     let active = true;
     workApi
       .getWorkBySlug(pendingRestore.slug)
@@ -139,10 +137,10 @@ export function useAppNavigation() {
     return () => {
       active = false;
     };
-  }, [pendingRestore]);
+  }, [pendingRestore, betaReaderToken]);
 
   useEffect(() => {
-    if (pendingRestore) return;
+    if (pendingRestore || betaReaderToken) return;
     const snapshot: NavSnapshot = {
       tab: currentTab,
       workSlug: selectedWork?.slug,
@@ -154,7 +152,7 @@ export function useAppNavigation() {
     } catch {
       // sessionStorage indisponível
     }
-  }, [pendingRestore, currentTab, selectedWork?.slug, readingChapter?.number, publicProfileUsername]);
+  }, [pendingRestore, betaReaderToken, currentTab, selectedWork?.slug, readingChapter?.number, publicProfileUsername]);
 
   const handleSelectWork = (work: Work) => {
     setSelectedWork(work);
@@ -179,6 +177,7 @@ export function useAppNavigation() {
     }
 
     const handlePopState = (event: PopStateEvent) => {
+      setBetaReaderToken(extractBetaReaderToken(window.location.pathname));
       const state = event.state as NavSnapshot | null;
       if (!state) {
         setSelectedWork(null);
@@ -375,9 +374,19 @@ export function useAppNavigation() {
     }
   };
 
+  const exitBetaReaderRoute = () => {
+    setBetaReaderToken(null);
+    setSelectedWork(null);
+    setReadingChapter(null);
+    setCurrentTab('feed');
+    if (typeof window !== 'undefined') {
+      window.history.replaceState({ tab: 'feed' }, '', '/');
+    }
+  };
+
   return {
-    paymentReturnStatus,
-    setPaymentReturnStatus,
+    betaReaderToken,
+    exitBetaReaderRoute,
     passwordResetRoute,
     setPasswordResetRoute,
     passwordResetToken,

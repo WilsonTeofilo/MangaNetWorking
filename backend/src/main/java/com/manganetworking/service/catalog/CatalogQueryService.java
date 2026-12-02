@@ -2,6 +2,7 @@ package com.manganetworking.service.catalog;
 
 import com.manganetworking.domain.enums.Genre;
 import com.manganetworking.domain.enums.WorkFormat;
+import com.manganetworking.domain.enums.WorkPublicationType;
 import com.manganetworking.domain.enums.WorkStatus;
 import com.manganetworking.domain.relational.ChapterEntity;
 import com.manganetworking.domain.relational.CreatorEntity;
@@ -71,6 +72,33 @@ public class CatalogQueryService {
             int page,
             int size
     ) {
+        return search(
+                formatRaw,
+                genreRaw,
+                statusRaw,
+                audienceRaw,
+                term,
+                sortRaw,
+                withPresentation,
+                null,
+                page,
+                size
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public CatalogPageResponseDto search(
+            String formatRaw,
+            List<String> genreRaw,
+            String statusRaw,
+            String audienceRaw,
+            String term,
+            String sortRaw,
+            boolean withPresentation,
+            String publicationTypeRaw,
+            int page,
+            int size
+    ) {
         WorkFormat format = parseFormat(formatRaw);
         List<Genre> genres = parseGenres(genreRaw);
         // Allow-list em maiúsculo (canônico após V25): entrada em qualquer caixa é aceita,
@@ -78,8 +106,9 @@ public class CatalogQueryService {
         String statusKey = normalize(statusRaw).toUpperCase(Locale.ROOT);
         WorkStatus status = VISIBLE_STATUSES.contains(statusKey) ? WorkStatus.valueOf(statusKey) : null;
         Genre audience = parseAudience(audienceRaw);
+        WorkPublicationType publicationType = parsePublicationType(publicationTypeRaw);
 
-        Specification<WorkEntity> base = baseSpec(term, genres, status, audience, withPresentation);
+        Specification<WorkEntity> base = baseSpec(term, genres, status, audience, withPresentation, publicationType);
         Specification<WorkEntity> filtered = format == null ? base : base.and(hasFormat(format));
 
         int safePage = Math.min(Math.max(page, 0), MAX_PAGE);
@@ -120,7 +149,8 @@ public class CatalogQueryService {
             List<Genre> genres,
             WorkStatus status,
             Genre audience,
-            boolean withPresentation
+            boolean withPresentation,
+            WorkPublicationType publicationType
     ) {
         String search = term == null ? null : term.trim().toLowerCase(Locale.ROOT);
 
@@ -149,16 +179,20 @@ public class CatalogQueryService {
             if (withPresentation) {
                 predicates.add(cb.isNotNull(root.get("presentationJson")));
             }
+            if (publicationType != null) {
+                predicates.add(cb.equal(root.get("publicationType"), publicationType));
+            }
             if (search != null && !search.isBlank()) {
-                String like = "%" + search + "%";
+                String escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+                String like = "%" + escaped + "%";
                 Join<WorkEntity, CreatorEntity> author = root.join("author", JoinType.LEFT);
                 Join<CreatorEntity, ?> authorUser = author.join("user", JoinType.LEFT);
 
                 List<Predicate> textMatches = new ArrayList<>();
-                textMatches.add(cb.like(cb.lower(root.get("title")), like));
-                textMatches.add(cb.like(cb.lower(root.get("synopsis")), like));
-                textMatches.add(cb.like(cb.lower(author.get("handle").as(String.class)), like));
-                textMatches.add(cb.like(cb.lower(authorUser.get("name").as(String.class)), like));
+                textMatches.add(cb.like(cb.lower(root.get("title")), like, '\\'));
+                textMatches.add(cb.like(cb.lower(root.get("synopsis")), like, '\\'));
+                textMatches.add(cb.like(cb.lower(author.get("handle").as(String.class)), like, '\\'));
+                textMatches.add(cb.like(cb.lower(authorUser.get("name").as(String.class)), like, '\\'));
 
                 List<Genre> termGenres = GenreLabels.matching(search);
                 if (!termGenres.isEmpty()) {
@@ -222,6 +256,7 @@ public class CatalogQueryService {
                 work.getSynopsis(),
                 work.getCoverUrl(),
                 work.getFormat(),
+                work.getPublicationType() != null ? work.getPublicationType() : WorkPublicationType.SERIALIZED,
                 List.copyOf(work.getGenres()),
                 work.getStatus() != null ? work.getStatus().name() : null,
                 work.getTotalChapters(),
@@ -265,6 +300,19 @@ public class CatalogQueryService {
         return switch (key) {
             case "MANGA" -> WorkFormat.MANGA;
             case "LIGHT_NOVEL", "LIGHTNOVEL", "NOVEL" -> WorkFormat.LIGHT_NOVEL;
+            default -> null;
+        };
+    }
+
+    /** Allow-list segura: valor desconhecido ou vazio cai em {@code null} (não filtra). */
+    WorkPublicationType parsePublicationType(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String key = raw.trim().toUpperCase(Locale.ROOT).replace('-', '_');
+        return switch (key) {
+            case "ONE_SHOT", "ONESHOT" -> WorkPublicationType.ONE_SHOT;
+            case "SERIALIZED", "SERIES", "SERIE" -> WorkPublicationType.SERIALIZED;
             default -> null;
         };
     }

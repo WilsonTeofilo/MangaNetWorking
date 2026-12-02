@@ -35,7 +35,7 @@ USER appuser
 # - UseG1GC: Coletor de lixo balanceado para API de baixa latência
 # - MaxRAMPercentage=75: Aloca até 75% da RAM do container sem estouro de OOM
 # - java.security.egd: Entropia rápida para SecureRandom (2FA e tokens)
-ENV JAVA_OPTS="-XX:+UseG1GC -XX:MaxRAMPercentage=75 -Djava.security.egd=file:/dev/./urandom"
+ENV JAVA_OPTS="-XX:+UseG1GC -XX:MaxRAMPercentage=75 -XX:-UseBASE64Intrinsics -Djava.security.egd=file:/dev/./urandom"
 ENV SPRING_PROFILES_ACTIVE="prod"
 
 EXPOSE 8085

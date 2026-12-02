@@ -1,5 +1,5 @@
-import { Work, Chapter } from '../types';
-import { FeedWorkDto, WorkDetailsDto, ChapterSummaryDto, CatalogWorkDto, CatalogReleaseDto } from '../api/workApi';
+import { Work, Chapter, VolumeSummary, ChapterType } from '../types';
+import { FeedWorkDto, WorkDetailsDto, ChapterSummaryDto, VolumeSummaryDto, CatalogWorkDto, CatalogReleaseDto } from '../api/workApi';
 
 const VALID_GENRES = [
   'Ação',
@@ -98,6 +98,7 @@ export function mapFeedToWork(doc: FeedWorkDto): Work {
     genres: normalizeGenres(doc.genres),
     status: normalizeStatus(doc.status),
     format: doc.format ?? 'MANGA',
+    publicationType: doc.publicationType === 'ONE_SHOT' ? 'ONE_SHOT' : 'SERIALIZED',
     totalChapters: doc.totalChapters ?? 0,
     totalViews: doc.totalViews ?? 0,
     totalLikes: doc.totalLikes ?? 0,
@@ -132,6 +133,7 @@ export function mapCatalogToWork(doc: CatalogWorkDto): Work {
     genres: normalizeGenres(doc.genres),
     status: normalizeStatus(doc.status),
     format: doc.format ?? 'MANGA',
+    publicationType: doc.publicationType === 'ONE_SHOT' ? 'ONE_SHOT' : 'SERIALIZED',
     totalChapters: doc.totalChapters ?? 0,
     totalViews: doc.totalViews ?? 0,
     totalLikes: doc.totalLikes ?? 0,
@@ -152,7 +154,7 @@ export interface ReleaseRow {
   chapterId: string;
   chapterNumber: number;
   chapterTitle: string;
-  chapterType: 'REGULAR' | 'PROLOGUE' | 'SPECIAL';
+  chapterType: ChapterType;
   publishedAt: string;
   totalChapters: number;
   totalViews: number;
@@ -189,10 +191,32 @@ export function mapChapterSummary(dto: ChapterSummaryDto, workId: string): Chapt
     createdAt: dto.publicReleaseAt ?? '',
     publicReleaseAt: dto.publicReleaseAt ?? '',
     isEarlyAccess: dto.isEarlyAccess ?? false,
+    visibility: dto.visibility,
     views: dto.views ?? 0,
     likes: dto.likes ?? 0,
     commentsCount: 0,
     format: dto.format ?? 'IMAGE_PAGES',
+    chapterType: dto.chapterType ?? 'REGULAR',
+    volumeId: dto.volumeId ?? undefined,
+  };
+}
+
+/** Mapeia um resumo de volume (`VolumeSummaryDto`) para `VolumeSummary`. */
+export function mapVolumeSummary(dto: VolumeSummaryDto, workId: string): VolumeSummary {
+  return {
+    id: dto.id,
+    volumeNumber: dto.volumeNumber,
+    title: dto.title,
+    coverUrl: dto.coverUrl ?? undefined,
+    status: dto.status ?? 'IN_PROGRESS',
+    illustrationCount: dto.illustrationCount ?? 0,
+    maxIllustrations: dto.maxIllustrations ?? 0,
+    chapters: Array.isArray(dto.chapters)
+      ? dto.chapters.map((c) => mapChapterSummary(c, workId))
+      : [],
+    pageCount: dto.pageCount ?? 0,
+    minPagesToComplete: dto.minPagesToComplete ?? 0,
+    maxPages: dto.maxPages ?? 0,
   };
 }
 
@@ -200,6 +224,9 @@ export function mapChapterSummary(dto: ChapterSummaryDto, workId: string): Chapt
 export function mapWorkDetailsToWork(dto: WorkDetailsDto): Work {
   const chapters = Array.isArray(dto.chapters)
     ? dto.chapters.map((c) => mapChapterSummary(c, dto.id))
+    : [];
+  const volumes = Array.isArray(dto.volumes)
+    ? dto.volumes.map((v) => mapVolumeSummary(v, dto.id))
     : [];
 
   return {
@@ -215,6 +242,7 @@ export function mapWorkDetailsToWork(dto: WorkDetailsDto): Work {
     genres: normalizeGenres(dto.genres),
     status: normalizeStatus(dto.status),
     format: dto.format ?? 'MANGA',
+    publicationType: dto.publicationType === 'ONE_SHOT' ? 'ONE_SHOT' : 'SERIALIZED',
     totalChapters: dto.totalChapters ?? chapters.length,
     totalViews: dto.totalViews ?? 0,
     totalLikes: dto.totalLikes ?? 0,
@@ -223,5 +251,6 @@ export function mapWorkDetailsToWork(dto: WorkDetailsDto): Work {
     rating: 0,
     updatedAt: '',
     chapters,
+    volumes,
   };
 }

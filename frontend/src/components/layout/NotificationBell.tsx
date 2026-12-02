@@ -41,6 +41,7 @@ export function NotificationBell() {
     }
     let active = true;
     const loadCount = () => {
+      if (document.hidden) return;
       notificationApi
         .unreadCount()
         .then((result) => {
@@ -50,9 +51,14 @@ export function NotificationBell() {
     };
     loadCount();
     const timer = window.setInterval(loadCount, 60_000);
+    const onVisibility = () => {
+      if (!document.hidden) loadCount();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       active = false;
       window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [isAuthenticated]);
 

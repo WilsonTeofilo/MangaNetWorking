@@ -131,8 +131,6 @@ public class SecurityConfig {
                         ).authenticated()
                         // Documentos legais públicos (Política de Privacidade publicada)
                         .requestMatchers(HttpMethod.GET, "/api/legal/**").permitAll()
-                        // Webhook assinado do Mercado Pago para confirmação de pagamentos
-                        .requestMatchers(HttpMethod.POST, "/api/monetization/mercadopago/webhook").permitAll()
                         // Webhook de bounce/complaint do provedor de e-mail: a autenticação é o
                         // segredo compartilhado conferido no controller (rota fechada sem ele).
                         .requestMatchers(HttpMethod.POST, "/api/webhooks/email/**").permitAll()
@@ -148,12 +146,22 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/feed/sync").hasRole("MODERATOR")
                         // As obras do proprio autor: dados privados do painel.
                         .requestMatchers(HttpMethod.GET, "/api/works/mine").hasRole("CREATOR")
+                        // Beta Reader (leitura pública por token SHA-256; gestão apenas do criador) e Story Bible.
+                        // Devem vir ANTES de GET /api/works/** permitAll() porque o primeiro match vence.
+                        .requestMatchers(HttpMethod.GET, "/api/beta-reader/**").permitAll()
+                        .requestMatchers("/api/works/*/story-bible", "/api/works/*/story-bible/**").hasRole("CREATOR")
+                        .requestMatchers(HttpMethod.GET, "/api/works/*/beta-tokens").hasRole("CREATOR")
+                        .requestMatchers(HttpMethod.POST, "/api/works/*/chapters/*/beta-token").hasRole("CREATOR")
+                        .requestMatchers(HttpMethod.DELETE, "/api/works/*/beta-tokens/*").hasRole("CREATOR")
                         .requestMatchers(HttpMethod.GET, "/api/works/**").permitAll()
                         // Comentário da obra é ação de leitor: vale para qualquer conta autenticada,
                         // então precisa vir ANTES da regra de POST de /api/works/** (só criador).
                         // Configuracao da obra (capa, banner, categorias) e do autor.
                         .requestMatchers(HttpMethod.PUT, "/api/works/*").hasRole("CREATOR")
                         .requestMatchers(HttpMethod.PUT, "/api/works/*/chapters/*").hasRole("CREATOR")
+                        .requestMatchers(HttpMethod.PATCH, "/api/works/*/publication-type").hasRole("CREATOR")
+                        .requestMatchers(HttpMethod.PATCH, "/api/works/*/volumes/*", "/api/works/*/chapters/*/volume").hasRole("CREATOR")
+                        .requestMatchers(HttpMethod.PATCH, "/api/works/*/chapters/*/visibility").hasRole("CREATOR")
                         .requestMatchers(HttpMethod.DELETE, "/api/works/*").hasRole("CREATOR")
                         .requestMatchers(HttpMethod.POST, "/api/works/*/comments").authenticated()
                         .requestMatchers(HttpMethod.PUT, "/api/works/*/comments/*").authenticated()

@@ -41,8 +41,8 @@ export function Footer() {
             </h4>
             <ul className="font-body text-xs text-[var(--mn-mute)] space-y-1.5">
               <li><span className="text-[var(--mn-paper)] font-medium">Seasons &amp; Quests</span></li>
-              <li><span>Clube de Membros (Early Access)</span></li>
-              <li><span>Doações Diretas via PIX</span></li>
+              <li><span>Premiação Semestral</span></li>
+              <li><span>Ranking &amp; Descoberta</span></li>
               <li><span>Regras da Temporada 01</span></li>
             </ul>
           </div>
@@ -61,11 +61,9 @@ export function Footer() {
           </div>
         </div>
 
-        {/* Linha de Transparência Financeira Oficial (Legível, >= 12px, >= 4.5:1) */}
         <div className="pt-6 border-t-2 border-[var(--mn-line)] flex flex-col md:flex-row items-center justify-between gap-4 text-xs font-body text-[var(--mn-mute)]">
-          <p className="tabular-nums text-center md:text-left">
-            <strong className="text-[var(--mn-paper)]">17% de taxa</strong> sobre membros e doações ·{' '}
-            <strong className="text-[var(--mn-paper)]">58% dos anúncios</strong> vão para o autor · sem intermediários.
+          <p className="text-center md:text-left">
+            <strong className="text-[var(--mn-paper)]">Premiação Semestral</strong> · Leitura gratuita e apoio à comunidade de autores independentes.
           </p>
           <span className="font-pixel text-[12px] text-[var(--mn-mute)]">
             © 2026 MANGANETWORKING. OBRAS ORIGINAIS PROTEGIDAS.

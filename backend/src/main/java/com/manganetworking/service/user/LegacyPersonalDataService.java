@@ -8,6 +8,8 @@ import com.manganetworking.service.user.dto.LegacyPersonalDataReport.LegacyPerso
 import com.manganetworking.util.CpfValidator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,12 +62,18 @@ public class LegacyPersonalDataService {
      */
     @Transactional
     public LegacyPersonalDataReport auditAndSanitize(UUID actorUserId, boolean apply) {
-        List<CreatorEntity> creators = creatorRepository.findAll();
         List<LegacyPersonalDataEntry> legacy = new ArrayList<>();
         List<LegacyPersonalDataEntry> requiresHumanDecision = new ArrayList<>();
         int purged = 0;
+        int totalScanned = 0;
+        int page = 0;
+        Page<CreatorEntity> creatorsPage;
 
-        for (CreatorEntity creator : creators) {
+        do {
+            creatorsPage = creatorRepository.findAll(PageRequest.of(page++, 200));
+            totalScanned += creatorsPage.getNumberOfElements();
+
+            for (CreatorEntity creator : creatorsPage.getContent()) {
             String cpf = creator.getDocumentCpf();
             if (cpf == null || cpf.isBlank()) {
                 continue;
@@ -98,11 +106,12 @@ public class LegacyPersonalDataService {
                         "Motivo: CPF inválido removido; nível de monetização: " + creator.getMonetizationLevel());
                 purged++;
             }
-        }
+            }
+        } while (creatorsPage.hasNext());
 
         if (apply) {
             recordAction(actorUserId, "LEGACY_CPF_AUDIT_APPLIED", null, null,
-                    "Criadores varridos: " + creators.size()
+                    "Criadores varridos: " + totalScanned
                             + "; legados detectados: " + legacy.size()
                             + "; saneados: " + purged
                             + "; aguardando decisão humana: " + requiresHumanDecision.size());
@@ -110,11 +119,11 @@ public class LegacyPersonalDataService {
                     purged, requiresHumanDecision.size());
         } else {
             recordAction(actorUserId, "LEGACY_CPF_AUDIT_DRY_RUN", null, null,
-                    "Dry-run: criadores varridos: " + creators.size() + "; legados detectados: " + legacy.size());
+                    "Dry-run: criadores varridos: " + totalScanned + "; legados detectados: " + legacy.size());
         }
 
         return new LegacyPersonalDataReport(
-                creators.size(),
+                totalScanned,
                 legacy,
                 requiresHumanDecision,
                 purged,

@@ -2,6 +2,7 @@ package com.manganetworking.domain.relational;
 
 import com.manganetworking.domain.enums.ChapterFormat;
 import com.manganetworking.domain.enums.ChapterType;
+import com.manganetworking.domain.enums.ChapterVisibility;
 
 import jakarta.persistence.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -24,6 +25,10 @@ public class ChapterEntity {
     @JoinColumn(name = "work_id", nullable = false)
     private WorkEntity work;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "volume_id", nullable = false)
+    private VolumeEntity volume;
+
     @Column(nullable = false)
     private Integer chapterNumber;
 
@@ -43,6 +48,10 @@ public class ChapterEntity {
     @Column(name = "chapter_type", nullable = false, length = 20)
     private ChapterType chapterType = ChapterType.REGULAR;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "visibility", nullable = false, length = 20)
+    private ChapterVisibility visibility = ChapterVisibility.PUBLISHED;
+
     @Column(name = "content_text", columnDefinition = "TEXT")
     private String contentText;
 
@@ -51,6 +60,12 @@ public class ChapterEntity {
 
     @Column(name = "blocks_version")
     private Integer blocksVersion;
+
+    @Column(name = "author_note_top", length = 2000)
+    private String authorNoteTop;
+
+    @Column(name = "author_note_bottom", length = 2000)
+    private String authorNoteBottom;
 
     @Column(nullable = false)
     private LocalDateTime publicReleaseAt;
@@ -78,11 +93,18 @@ public class ChapterEntity {
         return LocalDateTime.now().isBefore(publicReleaseAt);
     }
 
+    public boolean isPubliclyVisible() {
+        return visibility == null || visibility == ChapterVisibility.PUBLISHED;
+    }
+
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
 
     public WorkEntity getWork() { return work; }
     public void setWork(WorkEntity work) { this.work = work; }
+
+    public VolumeEntity getVolume() { return volume; }
+    public void setVolume(VolumeEntity volume) { this.volume = volume; }
 
     public Integer getChapterNumber() { return chapterNumber; }
     public void setChapterNumber(Integer chapterNumber) { this.chapterNumber = chapterNumber; }
@@ -102,6 +124,9 @@ public class ChapterEntity {
     public ChapterType getChapterType() { return chapterType; }
     public void setChapterType(ChapterType chapterType) { this.chapterType = chapterType; }
 
+    public ChapterVisibility getVisibility() { return visibility; }
+    public void setVisibility(ChapterVisibility visibility) { this.visibility = visibility; }
+
     public String getContentText() { return contentText; }
     public void setContentText(String contentText) { this.contentText = contentText; }
 
@@ -110,6 +135,12 @@ public class ChapterEntity {
 
     public Integer getBlocksVersion() { return blocksVersion; }
     public void setBlocksVersion(Integer blocksVersion) { this.blocksVersion = blocksVersion; }
+
+    public String getAuthorNoteTop() { return authorNoteTop; }
+    public void setAuthorNoteTop(String authorNoteTop) { this.authorNoteTop = authorNoteTop; }
+
+    public String getAuthorNoteBottom() { return authorNoteBottom; }
+    public void setAuthorNoteBottom(String authorNoteBottom) { this.authorNoteBottom = authorNoteBottom; }
 
     public LocalDateTime getPublicReleaseAt() { return publicReleaseAt; }
     public void setPublicReleaseAt(LocalDateTime publicReleaseAt) { this.publicReleaseAt = publicReleaseAt; }

@@ -30,6 +30,8 @@ export function AccountProfileHeader({
           <img
             src={avatarUrl || '/avatar-placeholder.png'}
             alt="Foto de perfil"
+            loading="lazy"
+            decoding="async"
             className="w-28 h-28 rounded-full object-cover bg-[var(--mn-ink-2)] border-2 border-[var(--mn-yellow)] shadow-[4px_4px_0_var(--mn-ink)]"
           />
           <button

@@ -7,6 +7,7 @@ import { NovelBlockEditorStep } from './novel/NovelBlockEditorStep';
 import { NovelReviewStep } from './novel/NovelReviewStep';
 import { NovelPublishStep } from './novel/NovelPublishStep';
 import { NovelReaderPreviewModal } from './novel/NovelReaderPreviewModal';
+import type { VolumeSummaryDto } from '../../api/workApi';
 
 export { type ChapterDraft } from './novel/novelEditorTypes';
 
@@ -15,9 +16,11 @@ interface LightNovelChapterWizardProps {
   workTitle: string;
   nextChapterNumber: number;
   existingChapterNumbers?: number[];
+  volumes?: VolumeSummaryDto[];
   editingNumber?: number | null;
   draft?: import('./novel/novelEditorTypes').ChapterDraft | null;
   onSaved?: () => void;
+  onPublished?: () => void;
   onCancel?: () => void;
 }
 
@@ -26,26 +29,35 @@ export function LightNovelChapterWizard({
   workTitle,
   nextChapterNumber,
   existingChapterNumbers = [],
+  volumes = [],
   editingNumber,
   draft,
   onSaved,
+  onPublished,
   onCancel,
 }: LightNovelChapterWizardProps) {
+  const effectiveEditingNumber = editingNumber ?? draft?.chapterNumber ?? null;
+  const handleSaved = () => {
+    onSaved?.();
+    onPublished?.();
+  };
+
   const editor = useLightNovelEditor({
     workId,
     nextChapterNumber,
     draft,
-    editingNumber,
+    editingNumber: effectiveEditingNumber,
     existingChapterNumbers,
-    onSaved,
+    volumes,
+    onSaved: handleSaved,
   });
 
-  const isEditing = editingNumber !== null && editingNumber !== undefined;
+  const isEditing = effectiveEditingNumber !== null && effectiveEditingNumber !== undefined;
   const canPublish =
     !editor.titleError &&
     !editor.typeError &&
     editor.structureErrors.length === 0 &&
-    editor.editorial.valid &&
+    (editor.visibility === 'PRIVATE' || editor.editorial.valid) &&
     !editor.uploading;
 
   return (
@@ -54,7 +66,7 @@ export function LightNovelChapterWizard({
       <NovelWizardHeader
         workTitle={workTitle}
         isEditing={isEditing}
-        editingNumber={editingNumber}
+        editingNumber={effectiveEditingNumber}
         currentStep={editor.step}
         maxStep={editor.maxStep}
         onGoToStep={editor.goToStep}
@@ -79,6 +91,9 @@ export function LightNovelChapterWizard({
             setChapterTitle={editor.setChapterTitle}
             releaseDate={editor.releaseDate}
             setReleaseDate={editor.setReleaseDate}
+            volumes={volumes}
+            selectedVolumeId={editor.selectedVolumeId}
+            setSelectedVolumeId={editor.setSelectedVolumeId}
             coverPreview={editor.coverPreview}
             coverInputRef={editor.coverInputRef}
             onCoverFileSelected={editor.selectCoverFile}
@@ -90,18 +105,30 @@ export function LightNovelChapterWizard({
             titleError={editor.titleError}
             typeError={editor.typeError}
             prologueTaken={editor.prologueTaken}
-            editingNumber={editingNumber}
-            nextChapterNumber={nextChapterNumber}
+            editingNumber={effectiveEditingNumber}
+            nextChapterNumber={editor.nextChapterNumber}
             markDirty={editor.markDirty}
           />
         )}
 
         {editor.step === 2 && (
           <NovelBlockEditorStep
+            chapterTitle={editor.chapterTitle}
             chapterType={editor.chapterType}
             blocks={editor.blocks}
             totalChars={editor.totalChars}
+            totalWords={editor.totalWords}
             illustrationCount={editor.illustrationCount}
+            selectedVolume={editor.selectedVolume}
+            projectedVolumeIllustrations={editor.projectedVolumeIllustrations}
+            volumeMaxIllustrations={editor.volumeMaxIllustrations}
+            volumeQuotaExceeded={editor.volumeQuotaExceeded}
+            authorNoteTop={editor.authorNoteTop}
+            setAuthorNoteTop={editor.setAuthorNoteTop}
+            authorNoteBottom={editor.authorNoteBottom}
+            setAuthorNoteBottom={editor.setAuthorNoteBottom}
+            zenMode={editor.zenMode}
+            setZenMode={editor.setZenMode}
             editorial={editor.editorial}
             structureErrors={editor.structureErrors}
             fileDropActive={editor.fileDropActive}
@@ -117,6 +144,7 @@ export function LightNovelChapterWizard({
             removeBlock={editor.removeBlock}
             moveBlock={editor.moveBlock}
             handleIllustrationUpload={editor.handleIllustrationUpload}
+            markDirty={editor.markDirty}
           />
         )}
 
@@ -125,8 +153,16 @@ export function LightNovelChapterWizard({
             chapterTitle={editor.chapterTitle}
             chapterType={editor.chapterType}
             totalChars={editor.totalChars}
+            totalWords={editor.totalWords}
             illustrationCount={editor.illustrationCount}
             textBlockCount={editor.textBlockCount}
+            systemBoxCount={editor.systemBoxCount}
+            authorNoteTop={editor.authorNoteTop}
+            authorNoteBottom={editor.authorNoteBottom}
+            selectedVolume={editor.selectedVolume}
+            projectedVolumeIllustrations={editor.projectedVolumeIllustrations}
+            volumeMaxIllustrations={editor.volumeMaxIllustrations}
+            volumeQuotaExceeded={editor.volumeQuotaExceeded}
             blocks={editor.blocks}
             editorial={editor.editorial}
             structureErrors={editor.structureErrors}
@@ -142,6 +178,8 @@ export function LightNovelChapterWizard({
             isEditing={isEditing}
             isScheduled={editor.isScheduled}
             scheduledDate={editor.scheduledDate}
+            visibility={editor.visibility}
+            onChangeVisibility={editor.setVisibility}
             onPublish={editor.handlePublish}
             canPublish={canPublish}
           />
@@ -162,6 +200,8 @@ export function LightNovelChapterWizard({
         isOpen={editor.showPreview}
         chapterTitle={editor.chapterTitle}
         blocks={editor.blocks}
+        authorNoteTop={editor.authorNoteTop}
+        authorNoteBottom={editor.authorNoteBottom}
         onClose={() => editor.setShowPreview(false)}
       />
     </div>

@@ -9,7 +9,6 @@ import com.manganetworking.domain.relational.WorkCommentEntity;
 import com.manganetworking.domain.relational.WorkEntity;
 import com.manganetworking.repository.jpa.ChapterRepository;
 import com.manganetworking.repository.jpa.CommentLikeRepository;
-import com.manganetworking.repository.jpa.CommentReportRepository;
 import com.manganetworking.repository.jpa.MembershipSubscriptionRepository;
 import com.manganetworking.repository.jpa.UserRepository;
 import com.manganetworking.repository.jpa.WorkCommentRepository;
@@ -40,7 +39,6 @@ class WorkCommentServiceTest {
 
     @Mock private WorkCommentRepository commentRepository;
     @Mock private CommentLikeRepository commentLikeRepository;
-    @Mock private CommentReportRepository commentReportRepository;
     @Mock private WorkRepository workRepository;
     @Mock private ChapterRepository chapterRepository;
     @Mock private UserRepository userRepository;

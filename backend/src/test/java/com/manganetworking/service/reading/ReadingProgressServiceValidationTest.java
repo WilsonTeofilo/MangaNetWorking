@@ -7,7 +7,6 @@ import com.manganetworking.domain.enums.ChapterFormat;
 import com.manganetworking.domain.nosql.EngagementEventDocument;
 import com.manganetworking.domain.relational.ChapterEntity;
 import com.manganetworking.domain.relational.WorkEntity;
-import com.manganetworking.repository.jpa.AdRevenueLedgerRepository;
 import com.manganetworking.repository.jpa.ChapterRepository;
 import com.manganetworking.repository.jpa.CreatorRepository;
 import com.manganetworking.repository.jpa.MembershipSubscriptionRepository;
@@ -52,9 +51,6 @@ class ReadingProgressServiceValidationTest {
 
     @Mock
     private MembershipSubscriptionRepository membershipRepository;
-
-    @Mock
-    private AdRevenueLedgerRepository adRevenueLedgerRepository;
 
     @Mock
     private UserRepository userRepository;

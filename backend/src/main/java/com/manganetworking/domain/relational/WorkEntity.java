@@ -2,8 +2,10 @@ package com.manganetworking.domain.relational;
 
 import com.manganetworking.domain.enums.Genre;
 import com.manganetworking.domain.enums.WorkFormat;
+import com.manganetworking.domain.enums.WorkPublicationType;
 import com.manganetworking.domain.enums.WorkStatus;
 import jakarta.persistence.*;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
@@ -44,7 +46,8 @@ public class WorkEntity {
     @Column(name = "presentation_json", columnDefinition = "TEXT")
     private String presentationJson;
 
-    @ElementCollection(targetClass = Genre.class, fetch = FetchType.EAGER)
+    @ElementCollection(targetClass = Genre.class, fetch = FetchType.LAZY)
+    @BatchSize(size = 50)
     @CollectionTable(name = "work_genres", joinColumns = @JoinColumn(name = "work_id"))
     @Enumerated(EnumType.STRING)
     @Column(name = "genre")
@@ -56,6 +59,10 @@ public class WorkEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "work_format", nullable = false, length = 20)
     private WorkFormat format = WorkFormat.MANGA;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "publication_type", nullable = false, length = 20)
+    private WorkPublicationType publicationType = WorkPublicationType.SERIALIZED;
 
     @Column(nullable = false)
     private Integer totalChapters = 0;
@@ -118,6 +125,9 @@ public class WorkEntity {
 
     public WorkFormat getFormat() { return format; }
     public void setFormat(WorkFormat format) { this.format = format; }
+
+    public WorkPublicationType getPublicationType() { return publicationType; }
+    public void setPublicationType(WorkPublicationType publicationType) { this.publicationType = publicationType; }
 
     public Integer getTotalChapters() { return totalChapters; }
     public void setTotalChapters(Integer totalChapters) { this.totalChapters = totalChapters; }

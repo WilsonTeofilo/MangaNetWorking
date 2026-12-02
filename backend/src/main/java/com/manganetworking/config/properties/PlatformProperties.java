@@ -211,33 +211,10 @@ public class PlatformProperties {
         public void setFromName(String fromName) { this.fromName = fromName; }
     }
 
-    public static class MercadoPago {
-        private String accessToken;
-        private String webhookSecret;
-        private String notificationUrl;
-        private String backUrlBase = "http://localhost:5180";
-
-        public String getAccessToken() { return accessToken; }
-        public void setAccessToken(String accessToken) { this.accessToken = accessToken; }
-
-        public String getWebhookSecret() { return webhookSecret; }
-        public void setWebhookSecret(String webhookSecret) { this.webhookSecret = webhookSecret; }
-
-        public String getNotificationUrl() { return notificationUrl; }
-        public void setNotificationUrl(String notificationUrl) { this.notificationUrl = notificationUrl; }
-
-        public String getBackUrlBase() { return backUrlBase; }
-        public void setBackUrlBase(String backUrlBase) { this.backUrlBase = backUrlBase; }
-    }
-
     private Mail mail = new Mail();
-    private MercadoPago mercadopago = new MercadoPago();
 
     public Mail getMail() { return mail; }
     public void setMail(Mail mail) { this.mail = mail; }
-
-    public MercadoPago getMercadopago() { return mercadopago; }
-    public void setMercadopago(MercadoPago mercadopago) { this.mercadopago = mercadopago; }
 
     public BigDecimal getFeePercentage() { return feePercentage; }
     public void setFeePercentage(BigDecimal feePercentage) { this.feePercentage = feePercentage; }

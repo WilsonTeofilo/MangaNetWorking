@@ -11,6 +11,7 @@ describe('catalogFilters utility', () => {
   it('should parse default filters when search query is empty', () => {
     const filters = readCatalogFilters('');
     expect(filters.formato).toBe('all');
+    expect(filters.tipoPublicacao).toBe('all');
     expect(filters.generos).toEqual([]);
     expect(filters.status).toBe('all');
     expect(filters.publico).toBe('all');
@@ -60,5 +61,23 @@ describe('catalogFilters utility', () => {
 
     const withoutStatus = removePill(initial, 'status');
     expect(withoutStatus.status).toBe('all');
+  });
+
+  it('should read and write publicacao=one-shot and publicacao=series', () => {
+    const oneShotFilters = readCatalogFilters('?publicacao=one-shot');
+    expect(oneShotFilters.tipoPublicacao).toBe('ONE_SHOT');
+    expect(writeCatalogFilters(oneShotFilters)).toBe('publicacao=one-shot');
+
+    const seriesFilters = readCatalogFilters('?publicacao=series');
+    expect(seriesFilters.tipoPublicacao).toBe('SERIALIZED');
+    expect(writeCatalogFilters(seriesFilters)).toBe('publicacao=series');
+
+    const invalidFilters = readCatalogFilters('?publicacao=invalido');
+    expect(invalidFilters.tipoPublicacao).toBe('all');
+    expect(writeCatalogFilters(invalidFilters)).toBe('');
+
+    const pills = activeFilterPills(oneShotFilters);
+    expect(pills).toEqual([{ key: 'tipoPublicacao', label: 'One-Shots' }]);
+    expect(removePill(oneShotFilters, 'tipoPublicacao').tipoPublicacao).toBe('all');
   });
 });

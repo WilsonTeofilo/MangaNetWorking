@@ -10,13 +10,13 @@ const AccountProfilePage = lazy(() => import('../../pages/AccountProfilePage').t
 
 // Rotas secundárias e administrativas carregadas sob demanda via Code-Splitting (React.lazy)
 const SobrePage = lazy(() => import('../../pages/SobrePage').then((m) => ({ default: m.SobrePage })));
+const AwardsPage = lazy(() => import('../../pages/AwardsPage').then((m) => ({ default: m.AwardsPage })));
 const CreatorDashboardPage = lazy(() => import('../../pages/CreatorDashboardPage').then((m) => ({ default: m.CreatorDashboardPage })));
 const CreatorAnalyticsPage = lazy(() => import('../../pages/CreatorAnalyticsPage').then((m) => ({ default: m.CreatorAnalyticsPage })));
 const ModerationBackofficePage = lazy(() => import('../../pages/ModerationBackofficePage').then((m) => ({ default: m.ModerationBackofficePage })));
 const CreatorChaptersPage = lazy(() => import('../../pages/CreatorChaptersPage').then((m) => ({ default: m.CreatorChaptersPage })));
 const CreatorWorksPage = lazy(() => import('../../pages/CreatorWorksPage').then((m) => ({ default: m.CreatorWorksPage })));
 const CreatorMissionsPage = lazy(() => import('../../pages/CreatorMissionsPage').then((m) => ({ default: m.CreatorMissionsPage })));
-const CreatorMonetizationPage = lazy(() => import('../../pages/CreatorMonetizationPage').then((m) => ({ default: m.CreatorMonetizationPage })));
 const BecomeWriterPage = lazy(() => import('../../pages/BecomeWriterPage').then((m) => ({ default: m.BecomeWriterPage })));
 const OnboardingPage = lazy(() => import('../../pages/OnboardingPage').then((m) => ({ default: m.OnboardingPage })));
 const PublicProfilePage = lazy(() => import('../../pages/PublicProfilePage').then((m) => ({ default: m.PublicProfilePage })));
@@ -62,8 +62,18 @@ export function AppTabRouter({
                 onSelectWork={onSelectWork}
                 onOpenChapter={onOpenChapter}
                 onNavigateToCatalog={() => onSwitchTab('works')}
+                onNavigateToAwards={() => onSwitchTab('awards')}
                 onPublishWork={() => onSwitchTab('become-writer')}
                 onOpenPublicProfile={onOpenPublicProfile}
+              />
+            );
+
+          case 'awards':
+            return (
+              <AwardsPage
+                onExploreCatalog={() => onSwitchTab('works')}
+                onPublishWork={() => onSwitchTab('become-writer')}
+                onBackToFeed={() => onSwitchTab('feed')}
               />
             );
 
@@ -148,9 +158,6 @@ export function AppTabRouter({
 
           case 'creator-analytics':
             return <CreatorAnalyticsPage />;
-
-          case 'creator-monetization':
-            return <CreatorMonetizationPage />;
 
           case 'moderation':
             return <ModerationBackofficePage onBack={() => onSwitchTab('feed')} />;

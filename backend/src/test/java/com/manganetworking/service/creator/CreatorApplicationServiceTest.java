@@ -16,7 +16,6 @@ import com.manganetworking.repository.mongo.CreatorMissionMongoRepository;
 import com.manganetworking.service.creator.dto.UpdateCreatorIdentityRequestDto;
 import com.manganetworking.service.creator.dto.UpdatePixKeyRequestDto;
 import com.manganetworking.service.mfa.TwoFactorAuthService;
-import com.manganetworking.service.monetization.MonetizationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -52,9 +51,6 @@ class CreatorApplicationServiceTest {
     private CreatorMissionMongoRepository missionRepository;
 
     @Mock
-    private MonetizationService monetizationService;
-
-    @Mock
     private TwoFactorAuthService twoFactorAuthService;
 
 
@@ -82,7 +78,6 @@ class CreatorApplicationServiceTest {
                 pixKeyAuditRepository,
                 workRepository,
                 missionRepository,
-                monetizationService,
                 twoFactorAuthService,
                 userRepository,
                 new com.manganetworking.service.creator.CreatorProfileFactory()

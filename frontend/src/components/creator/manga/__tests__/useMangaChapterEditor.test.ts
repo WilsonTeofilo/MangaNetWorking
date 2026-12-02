@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useMangaChapterEditor, UseMangaChapterEditorProps } from '../useMangaChapterEditor';
+import { storageApi } from '../../../../api/storageApi';
 
 // Mock do contexto de autenticação com capacidade de alterar uid
 const mockAuthState = {
@@ -184,11 +185,11 @@ describe('useMangaChapterEditor', () => {
     unmount();
   });
 
-  it('rejeita páginas que ultrapassam o teto de 300 páginas e bloqueia excedentes', () => {
+  it('rejeita páginas que ultrapassam o teto de 45 páginas do tipo REGULAR e bloqueia excedentes', () => {
     const { result, unmount } = renderHook(() => useMangaChapterEditor(defaultProps));
 
-    // Criar lote com 305 arquivos válidos (1 KB cada)
-    const files = Array.from({ length: 305 }, (_, i) => {
+    // Criar lote com 50 arquivos válidos (1 KB cada)
+    const files = Array.from({ length: 50 }, (_, i) => {
       const file = new File(['fake-image-bytes'], `p${i + 1}.jpg`, { type: 'image/jpeg' });
       Object.defineProperty(file, 'size', { value: 1024 });
       return file;
@@ -198,11 +199,11 @@ describe('useMangaChapterEditor', () => {
       result.current.addPages(files);
     });
 
-    // Deve aceitar apenas 300 páginas e indicar erro informativo para os 5 excedentes
-    expect(result.current.pages).toHaveLength(300);
+    // Deve aceitar apenas 45 páginas e indicar erro informativo para os 5 excedentes
+    expect(result.current.pages).toHaveLength(45);
     expect(result.current.error).toContain('5 acima do limite de páginas');
 
-    // Ao tentar adicionar mais páginas quando já está em 300, bloqueia totalmente
+    // Ao tentar adicionar mais páginas quando já está em 45, bloqueia totalmente
     const extraFile = new File(['fake'], 'extra.jpg', { type: 'image/jpeg' });
     Object.defineProperty(extraFile, 'size', { value: 1024 });
 
@@ -210,8 +211,8 @@ describe('useMangaChapterEditor', () => {
       result.current.addPages([extraFile]);
     });
 
-    expect(result.current.pages).toHaveLength(300);
-    expect(result.current.error).toBe('Este capítulo já atingiu o limite de 300 páginas.');
+    expect(result.current.pages).toHaveLength(45);
+    expect(result.current.error).toBe('Este capítulo já atingiu o limite de 45 páginas.');
     unmount();
   });
 
@@ -237,6 +238,28 @@ describe('useMangaChapterEditor', () => {
 
     expect(result.current.recoverable).toBeNull();
     expect(localStorage.getItem(draftKey)).toBeNull();
+    unmount();
+  });
+
+  it('preserva páginas e exibe erro quando uploadBatch falha na publicação', async () => {
+    vi.mocked(storageApi.uploadBatch).mockRejectedValueOnce(new Error('Falha de rede no upload'));
+
+    const { result, unmount } = renderHook(() => useMangaChapterEditor(defaultProps));
+    const pageFile = new File(['img'], 'page-1.jpg', { type: 'image/jpeg' });
+    Object.defineProperty(pageFile, 'size', { value: 2048 });
+
+    act(() => {
+      result.current.setChapterTitle('Capítulo Teste');
+      result.current.addPages([pageFile]);
+    });
+
+    await act(async () => {
+      await result.current.publish();
+    });
+
+    expect(result.current.error).toBe('Falha de rede no upload');
+    expect(result.current.pages).toHaveLength(1);
+    expect(result.current.busy).toBe(false);
     unmount();
   });
 });

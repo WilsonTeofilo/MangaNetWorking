@@ -49,15 +49,33 @@ export function HomeHeroSection({
     [heroIndex, onSetHeroIndex]
   );
 
-  // Carrossel automático fluido de 6 segundos sincronizado com o heroIndex
+  // Carrossel automático fluido de 6 segundos, pausado quando a aba está oculta
   useEffect(() => {
     if (heroWorks.length <= 1) return;
 
-    const timer = setTimeout(() => {
-      handleNextSlide();
-    }, 6000);
+    let timer: number | undefined;
+    const schedule = () => {
+      window.clearTimeout(timer);
+      if (document.hidden) return;
+      timer = window.setTimeout(() => {
+        handleNextSlide();
+      }, 6000);
+    };
 
-    return () => clearTimeout(timer);
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        window.clearTimeout(timer);
+      } else {
+        schedule();
+      }
+    };
+
+    schedule();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, [heroIndex, heroWorks.length, handleNextSlide]);
 
   if (!currentHero) {
@@ -161,7 +179,7 @@ export function HomeHeroSection({
               <div className="w-56 h-1 bg-[var(--mn-ink-3)] border border-[var(--mn-line)] overflow-hidden">
                 <div
                   key={heroIndex}
-                  className="h-full bg-[var(--mn-yellow)]"
+                  className="w-full h-full bg-[var(--mn-yellow)] origin-left"
                   style={{
                     animation: 'mn-progress-fill 6s linear forwards',
                   }}
@@ -213,7 +231,7 @@ export function HomeHeroSection({
             onClick={() => onSelectWork(currentHero)}
             className="relative w-56 sm:w-64 aspect-[2/3] border-2 border-[var(--mn-yellow)] shadow-[8px_8px_0_var(--mn-yellow)] mn-motion-cover hover:rotate-0 transition-transform duration-150 cursor-pointer overflow-hidden z-10"
           >
-            <Cover src={currentHero.coverUrl} title={currentHero.title} aspectRatio="2/3" dropShadow={false} />
+            <Cover src={currentHero.coverUrl} title={currentHero.title} aspectRatio="2/3" dropShadow={false} priority />
           </div>
         </div>
       </div>

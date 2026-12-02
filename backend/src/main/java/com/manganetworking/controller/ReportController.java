@@ -6,7 +6,7 @@ import com.manganetworking.service.moderation.ModerationApplicationService;
 import com.manganetworking.service.moderation.dto.CreateReportRequestDto;
 import com.manganetworking.service.moderation.dto.ModerationActionRequestDto;
 import com.manganetworking.service.moderation.dto.PendingReportResponseDto;
-import com.manganetworking.service.work.WorkCommentService;
+import com.manganetworking.service.work.CommentModerationService;
 import com.manganetworking.service.work.dto.CommentReportResponseDto;
 import com.manganetworking.service.work.dto.ModerateCommentRequestDto;
 import jakarta.validation.Valid;
@@ -23,11 +23,11 @@ import java.util.UUID;
 public class ReportController {
 
     private final ModerationApplicationService moderationService;
-    private final WorkCommentService commentService;
+    private final CommentModerationService commentModerationService;
 
-    public ReportController(ModerationApplicationService moderationService, WorkCommentService commentService) {
+    public ReportController(ModerationApplicationService moderationService, CommentModerationService commentModerationService) {
         this.moderationService = moderationService;
-        this.commentService = commentService;
+        this.commentModerationService = commentModerationService;
     }
 
     @PostMapping
@@ -90,7 +90,7 @@ public class ReportController {
     @GetMapping("/comments/pending")
     @PreAuthorize("hasRole('MODERATOR')")
     public ResponseEntity<List<CommentReportResponseDto>> getPendingCommentReports() {
-        return ResponseEntity.ok(commentService.listPendingReports());
+        return ResponseEntity.ok(commentModerationService.listPendingReports());
     }
 
     /** DISMISS arquiva a denúncia; HIDE oculta o comentário e recalcula contadores. */
@@ -100,7 +100,7 @@ public class ReportController {
             @PathVariable UUID reportId,
             @Valid @RequestBody ModerateCommentRequestDto request
     ) {
-        commentService.moderateReport(reportId, request.action(), request.notes());
+        commentModerationService.moderateReport(reportId, request.action(), request.notes());
         return ResponseEntity.ok(Map.of("message", "Denúncia de comentário analisada."));
     }
 }

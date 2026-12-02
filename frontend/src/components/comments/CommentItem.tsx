@@ -64,7 +64,7 @@ export function CommentItem({
     >
       <div className="flex items-center gap-2 flex-wrap">
         {comment.profilePublic && comment.avatarUrl && (
-          <img src={comment.avatarUrl} alt="" className="w-6 h-6 rounded-full object-cover" />
+          <img src={comment.avatarUrl} alt="" loading="lazy" decoding="async" className="w-6 h-6 rounded-full object-cover" />
         )}
         <span className="font-pixel text-[11px] text-[var(--mn-yellow)] uppercase">
           @{comment.username}

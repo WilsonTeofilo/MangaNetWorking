@@ -147,7 +147,7 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
         <configuration>
-          <argLine>-Dnet.bytebuddy.experimental=true -XX:+EnableDynamicAgentLoading</argLine>
+          <argLine>-Dnet.bytebuddy.experimental=true -XX:+EnableDynamicAgentLoading -XX:-UseBASE64Intrinsics</argLine>
           <systemPropertyVariables>
             <!-- Docker Engine 29+ exige API mínima 1.44; o docker-java (via Testcontainers/JUnit) assume 1.24
                  por padrão e o endpoint /info responde HTTP 400, fazendo o Testcontainers não achar o daemon.

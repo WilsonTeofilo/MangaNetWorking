@@ -109,9 +109,12 @@ class ChapterFileAccessIntegrationTest {
         CreatorEntity creator = newCreator();
         WorkEntity work = newWork(creator.getId());
 
+        List<String> pages = java.util.stream.IntStream.rangeClosed(1, 14)
+                .mapToObj(i -> "/api/storage/pagina-" + i + ".png")
+                .toList();
         chapterApplicationService.createChapter(creator.getId(), work.getId(), new CreateChapterRequestDto(
                 1, "Capítulo 1", null,
-                List.of("/api/storage/pagina-1.png", "/api/storage/pagina-2.png"),
+                pages,
                 LocalDateTime.now().minusDays(1)));
 
         // A URL gravada em pages_json foi reduzida ao nome do arquivo que chega na rota do storage.
@@ -139,9 +142,12 @@ class ChapterFileAccessIntegrationTest {
         CreatorEntity creator = newCreator();
         WorkEntity work = newWork(creator.getId());
 
+        List<String> pages = java.util.stream.IntStream.rangeClosed(1, 14)
+                .mapToObj(i -> "/api/storage/antecipada-" + i + ".png")
+                .toList();
         chapterApplicationService.createChapter(creator.getId(), work.getId(), new CreateChapterRequestDto(
                 1, "Capítulo 1", null,
-                List.of("/api/storage/antecipada-1.png"),
+                pages,
                 LocalDateTime.now().plusDays(2)));
 
         assertThat(chapterFileRepository.findByFilename("antecipada-1.png")).isPresent();
@@ -156,9 +162,14 @@ class ChapterFileAccessIntegrationTest {
         byte[] realImage = Files.readAllBytes(Path.of("../frontend/public/assets/kokuin/shito.jpg"));
         String filename = fileStorageService.storeFile(realImage, "shito.jpg", "image/jpeg");
 
+        List<String> pages = new java.util.ArrayList<>();
+        pages.add("/api/storage/" + filename);
+        for (int i = 2; i <= 14; i++) {
+            pages.add("/api/storage/carga-" + i + ".png");
+        }
         chapterApplicationService.createChapter(creator.getId(), work.getId(), new CreateChapterRequestDto(
                 1, "Página de carga", null,
-                List.of("/api/storage/" + filename),
+                pages,
                 LocalDateTime.now().minusDays(1)));
 
         HttpClient client = HttpClient.newHttpClient();

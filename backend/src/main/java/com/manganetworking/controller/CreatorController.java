@@ -6,6 +6,8 @@ import com.manganetworking.service.creator.CreatorApplicationService;
 import com.manganetworking.service.creator.dto.*;
 import com.manganetworking.service.work.dto.CreatorWorkSummaryResponseDto;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.CacheControl;
 import org.springframework.web.bind.annotation.*;
@@ -24,13 +26,16 @@ public class CreatorController {
     private final CreatorApplicationService creatorService;
     private final com.manganetworking.service.session.SessionService sessionService;
     private final com.manganetworking.service.creator.CreatorFollowService followService;
+    private final boolean creatorMonetizationEnabled;
 
     public CreatorController(CreatorApplicationService creatorService,
                               com.manganetworking.service.creator.CreatorFollowService followService,
-                              com.manganetworking.service.session.SessionService sessionService) {
+                              com.manganetworking.service.session.SessionService sessionService,
+                              @Value("${platform.monetization.creator-enabled:false}") boolean creatorMonetizationEnabled) {
         this.creatorService = creatorService;
         this.followService = followService;
         this.sessionService = sessionService;
+        this.creatorMonetizationEnabled = creatorMonetizationEnabled;
     }
 
     @GetMapping("/{handle}")
@@ -109,23 +114,14 @@ public class CreatorController {
             @Valid @RequestBody UpdatePixKeyRequestDto dto,
             HttpServletRequest request
     ) {
+        if (!creatorMonetizationEnabled) {
+            return ResponseEntity.status(HttpStatus.GONE).build();
+        }
         UUID creatorId = com.manganetworking.config.security.SecurityContextUtils.requireCurrentCreatorId();
         creatorService.updatePixKey(creatorId, dto, request.getRemoteAddr());
         return ResponseEntity.ok(Map.of("message", "Chave PIX atualizada com sucesso"));
     }
 
-
-    @PutMapping("/membership-price")
-    public ResponseEntity<Map<String, Object>> updateMembershipPrice(
-            @Valid @RequestBody UpdateMembershipPriceRequestDto dto
-    ) {
-        UUID creatorId = com.manganetworking.config.security.SecurityContextUtils.requireCurrentCreatorId();
-        BigDecimal updatedPrice = creatorService.updateMembershipPrice(creatorId, dto.priceBrl());
-        return ResponseEntity.ok(Map.of(
-                "message", "Preço de membros atualizado",
-                "membershipPriceBrl", updatedPrice
-        ));
-    }
 
     @PostMapping("/workspace/missions/{missionId}/claim")
     public ResponseEntity<Map<String, Object>> claimMissionReward(

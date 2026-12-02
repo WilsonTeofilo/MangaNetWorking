@@ -6,13 +6,22 @@ import {
   ValidationResult,
 } from '../../../utils/proseEditorialPolicy';
 import { CHAPTER_TYPE_LABEL, EditorBlock } from './novelEditorTypes';
+import { VolumeSummaryDto } from '../../../api/workApi';
 
 interface NovelReviewStepProps {
   chapterTitle: string;
   chapterType: ChapterType;
   totalChars: number;
+  totalWords: number;
   illustrationCount: number;
   textBlockCount: number;
+  systemBoxCount: number;
+  authorNoteTop: string;
+  authorNoteBottom: string;
+  selectedVolume: VolumeSummaryDto | null;
+  projectedVolumeIllustrations: number;
+  volumeMaxIllustrations: number;
+  volumeQuotaExceeded: boolean;
   blocks: EditorBlock[];
   editorial: ValidationResult;
   structureErrors: string[];
@@ -25,8 +34,16 @@ export function NovelReviewStep({
   chapterTitle,
   chapterType,
   totalChars,
+  totalWords,
   illustrationCount,
   textBlockCount,
+  systemBoxCount,
+  authorNoteTop,
+  authorNoteBottom,
+  selectedVolume,
+  projectedVolumeIllustrations,
+  volumeMaxIllustrations,
+  volumeQuotaExceeded,
   blocks,
   editorial,
   structureErrors,
@@ -34,7 +51,12 @@ export function NovelReviewStep({
   scheduledDate,
   onOpenPreview,
 }: NovelReviewStepProps) {
-  const minChars = chapterType === 'REGULAR' ? PROSE_EDITORIAL_POLICY.minimum : PROSE_EDITORIAL_POLICY.specialMinimum;
+  const isFrontispiece = chapterType === 'FRONTISPIECE';
+  const minChars = isFrontispiece
+    ? 0
+    : chapterType === 'REGULAR'
+      ? PROSE_EDITORIAL_POLICY.minimum
+      : PROSE_EDITORIAL_POLICY.specialMinimum;
   const targetMin = PROSE_EDITORIAL_POLICY.recommendedMinimum;
   const targetMax = PROSE_EDITORIAL_POLICY.recommendedMaximum;
   const maxChars = PROSE_EDITORIAL_POLICY.maximum;
@@ -47,33 +69,67 @@ export function NovelReviewStep({
           SUMÁRIO DO CAPÍTULO
         </h3>
 
-        <div className="grid grid-cols-2 gap-4 text-xs font-body">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs font-body">
           <div>
             <span className="text-[var(--mn-mute)] block">TÍTULO:</span>
             <span className="font-bold text-[var(--mn-paper)] text-sm">{chapterTitle}</span>
           </div>
           <div>
             <span className="text-[var(--mn-mute)] block">TIPO:</span>
-            <span className="font-bold text-[var(--mn-yellow)]">{CHAPTER_TYPE_LABEL[chapterType]}</span>
+            <span className="font-bold text-[var(--mn-yellow)]">
+              {CHAPTER_TYPE_LABEL[chapterType]}
+            </span>
+          </div>
+          <div>
+            <span className="text-[var(--mn-mute)] block">PALAVRAS:</span>
+            <span className="font-display text-lg text-[var(--mn-yellow)] tabular-nums">
+              {totalWords.toLocaleString('pt-BR')}
+            </span>
           </div>
           <div>
             <span className="text-[var(--mn-mute)] block">CARACTERES VISÍVEIS:</span>
             <span className="font-bold text-[var(--mn-paper)] tabular-nums">
-              {totalChars.toLocaleString()}
+              {totalChars.toLocaleString('pt-BR')}
             </span>{' '}
-            <span className="text-[var(--mn-mute)] tabular-nums">({targetMin}-{targetMax} recomendados)</span>
+            {!isFrontispiece && (
+              <span className="text-[var(--mn-mute)] tabular-nums">
+                ({targetMin.toLocaleString('pt-BR')}–{targetMax.toLocaleString('pt-BR')} rec.)
+              </span>
+            )}
           </div>
           <div>
-            <span className="text-[var(--mn-mute)] block">ILUSTRAÇÕES:</span>
-            <span className="font-bold text-[var(--mn-paper)] tabular-nums">{illustrationCount} de 6</span>
-          </div>
-          <div>
-            <span className="text-[var(--mn-mute)] block">PARÁGRAFOS / BLOCOS:</span>
-            <span className="text-[var(--mn-paper)] tabular-nums">
-              {textBlockCount} textos, {blocks.length} blocos total
+            <span className="text-[var(--mn-mute)] block">ILUSTRAÇÕES (CAPÍTULO):</span>
+            <span className="font-bold text-[var(--mn-paper)] tabular-nums">
+              {illustrationCount} de {PROSE_EDITORIAL_POLICY.maxIllustrationsPerChapter}
             </span>
           </div>
           <div>
+            <span className="text-[var(--mn-mute)] block">BLOCOS:</span>
+            <span className="text-[var(--mn-paper)] tabular-nums">
+              {textBlockCount} textos, {systemBoxCount} caixas RPG ({blocks.length} total)
+            </span>
+          </div>
+          {selectedVolume && (
+            <div>
+              <span className="text-[var(--mn-mute)] block">VOLUME:</span>
+              <span className="text-[var(--mn-paper)] tabular-nums">
+                Vol. #{selectedVolume.volumeNumber} — {selectedVolume.title} (
+                {projectedVolumeIllustrations}/{volumeMaxIllustrations} ilustrações)
+              </span>
+            </div>
+          )}
+          <div>
+            <span className="text-[var(--mn-mute)] block">NOTAS DO AUTOR:</span>
+            <span className="text-[var(--mn-paper)]">
+              {[
+                authorNoteTop.trim() ? 'Inicial' : null,
+                authorNoteBottom.trim() ? 'Final' : null,
+              ]
+                .filter(Boolean)
+                .join(' + ') || 'Nenhuma'}
+            </span>
+          </div>
+          <div className="sm:col-span-2">
             <span className="text-[var(--mn-mute)] block">LANÇAMENTO:</span>
             <span className="text-[var(--mn-paper)]">
               {isScheduled
@@ -91,35 +147,71 @@ export function NovelReviewStep({
         </h3>
 
         <ul className="space-y-2 text-xs font-body">
+          {isFrontispiece ? (
+            <li className="flex items-center gap-2">
+              {illustrationCount >= 1 && illustrationCount <= 6 ? (
+                <Check className="w-4 h-4 text-[var(--mn-ok)] shrink-0" />
+              ) : (
+                <AlertTriangle className="w-4 h-4 text-[var(--mn-red)] shrink-0" />
+              )}
+              <span>
+                Frontispício exige 1 a 6 ilustrações (atual:{' '}
+                <strong className="tabular-nums font-body">{illustrationCount}</strong> · texto opcional)
+              </span>
+            </li>
+          ) : (
+            <li className="flex items-center gap-2">
+              {totalChars >= minChars && totalChars <= maxChars ? (
+                <Check className="w-4 h-4 text-[var(--mn-ok)] shrink-0" />
+              ) : (
+                <AlertTriangle className="w-4 h-4 text-[var(--mn-red)] shrink-0" />
+              )}
+              <span>
+                Mínimo técnico de {minChars.toLocaleString('pt-BR')} caracteres (atual:{' '}
+                <strong className="tabular-nums font-body">
+                  {totalChars.toLocaleString('pt-BR')}
+                </strong>
+                )
+              </span>
+            </li>
+          )}
+
           <li className="flex items-center gap-2">
-            {totalChars >= minChars && totalChars <= maxChars ? (
+            {illustrationCount <= PROSE_EDITORIAL_POLICY.maxIllustrationsPerChapter ? (
               <Check className="w-4 h-4 text-[var(--mn-ok)] shrink-0" />
             ) : (
               <AlertTriangle className="w-4 h-4 text-[var(--mn-red)] shrink-0" />
             )}
             <span>
-              Mínimo técnico de {minChars} caracteres (atual:{' '}
-              <strong className="tabular-nums font-body">{totalChars.toLocaleString()}</strong>)
-            </span>
-          </li>
-          <li className="flex items-center gap-2">
-            {illustrationCount <= 6 ? (
-              <Check className="w-4 h-4 text-[var(--mn-ok)] shrink-0" />
-            ) : (
-              <AlertTriangle className="w-4 h-4 text-[var(--mn-red)] shrink-0" />
-            )}
-            <span>
-              Limite de até 6 ilustrações por capítulo (atual:{' '}
+              Limite de até {PROSE_EDITORIAL_POLICY.maxIllustrationsPerChapter} ilustrações por capítulo (atual:{' '}
               <strong className="tabular-nums font-body">{illustrationCount}</strong>)
             </span>
           </li>
+
+          {selectedVolume && (
+            <li className="flex items-center gap-2">
+              {!volumeQuotaExceeded ? (
+                <Check className="w-4 h-4 text-[var(--mn-ok)] shrink-0" />
+              ) : (
+                <AlertTriangle className="w-4 h-4 text-[var(--mn-red)] shrink-0" />
+              )}
+              <span>
+                Cota do Volume #{selectedVolume.volumeNumber}:{' '}
+                <strong className="tabular-nums font-body">
+                  {projectedVolumeIllustrations} / {volumeMaxIllustrations}
+                </strong>{' '}
+                ilustrações
+              </span>
+            </li>
+          )}
+
           <li className="flex items-center gap-2">
             {structureErrors.length === 0 ? (
               <Check className="w-4 h-4 text-[var(--mn-ok)] shrink-0" />
             ) : (
               <AlertTriangle className="w-4 h-4 text-[var(--mn-red)] shrink-0" />
             )}
-            <span>Todas as ilustrações enviadas com sucesso para o storage</span>
+            <span>Estrutura de blocos, notas e mídias prontas para publicação</span>
           </li>
         </ul>
 
@@ -133,14 +225,16 @@ export function NovelReviewStep({
       </div>
 
       {/* 3. Botão de Prévia Fiel */}
-      <div className="p-4 border-2 border-[var(--mn-line)] bg-[var(--mn-ink-2)] flex items-center justify-between">
+      <div className="p-4 border-2 border-[var(--mn-line)] bg-[var(--mn-ink-2)] flex items-center justify-between gap-4">
         <div>
-          <h4 className="font-display text-sm text-[var(--mn-paper)] uppercase">PRÉVIA DO LEITOR</h4>
+          <h4 className="font-display text-sm text-[var(--mn-paper)] uppercase">
+            PRÉVIA DO LEITOR
+          </h4>
           <p className="text-xs font-body text-[var(--mn-mute)]">
-            Veja exatamente como os leitores visualizarão o texto e as imagens em scroll contínuo.
+            Veja exatamente como os leitores visualizarão a formatação, caixas RPG, notas e imagens.
           </p>
         </div>
-        <Button variant="ghost" onClick={onOpenPreview} className="inline-flex items-center gap-1.5">
+        <Button variant="ghost" onClick={onOpenPreview} className="inline-flex items-center gap-1.5 shrink-0">
           <Eye className="w-4 h-4" /> ABRIR PRÉVIA
         </Button>
       </div>

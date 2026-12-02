@@ -1,319 +1,167 @@
-import { useEffect, useState } from 'react';
-import { FileText, ChevronDown, Pencil, Trash2 } from 'lucide-react';
-import { workApi, CreatorWorkSummaryDto } from '../api/workApi';
-import { ChapterPublishWizard, ChapterDraft } from '../components/creator/ChapterPublishWizard';
+import { Suspense, lazy, useState } from 'react';
+import { BookMarked, FileText, Link2 } from 'lucide-react';
+import { CreatorPublishedChaptersList } from '../components/creator/CreatorPublishedChaptersList';
+import { CreatorWorkPicker } from '../components/creator/CreatorWorkPicker';
+import { useCreatorChaptersData } from '../components/creator/useCreatorChaptersData';
 import { Button } from '../components/ui/Button';
 
-/**
- * "Capítulos" — publicar e editar capítulos de uma obra sua.
- *
- * <p>Responsabilidade única (como no MangaTeofilo: `CreatorChaptersPage`): primeiro você
- * <strong>escolhe a obra</strong> entre as suas; depois o fluxo de 5 etapas sobe as páginas,
- * define a capa do capítulo, revisa e publica. Aqui não se cria obra nova — a obra já
- * existe (foi criada em "Minhas obras").</p>
- *
- * <p>Cada capítulo publicado pode ser **editado** (páginas em nova ordem, capa, título, texto e
- * data de lançamento) — o mesmo CRUD do MangaTeofilo.</p>
- */
-/** Extrai a lista de páginas do capítulo (o servidor entrega em JSON). */
-function parsePages(read: { pages?: string[]; pagesJson?: string | null }): string[] {
-  if (Array.isArray(read.pages)) return read.pages;
-  if (!read.pagesJson) return [];
-  try {
-    const parsed = JSON.parse(read.pagesJson);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
+const ChapterPublishWizard = lazy(() =>
+  import('../components/creator/ChapterPublishWizard').then((m) => ({ default: m.ChapterPublishWizard }))
+);
+const CreatorVolumesPanel = lazy(() =>
+  import('../components/creator/volumes/CreatorVolumesPanel').then((m) => ({ default: m.CreatorVolumesPanel }))
+);
+const BetaReaderTokenPanel = lazy(() =>
+  import('../components/creator/betareader/BetaReaderTokenPanel').then((m) => ({ default: m.BetaReaderTokenPanel }))
+);
+const StoryBiblePanel = lazy(() =>
+  import('../components/creator/storybible/StoryBiblePanel').then((m) => ({ default: m.StoryBiblePanel }))
+);
 
-interface ChapterRow {
-  chapterNumber: number;
-  title: string;
-  coverUrl?: string | null;
-  releaseDate?: string | null;
-  format?: 'IMAGE_PAGES' | 'PROSE';
-}
+type WorkSectionTab = 'chapters' | 'beta-reader' | 'story-bible';
 
 export function CreatorChaptersPage() {
-  const [works, setWorks] = useState<CreatorWorkSummaryDto[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const urlWorkId = typeof window !== 'undefined'
-    ? new URLSearchParams(window.location.search).get('obra') || ''
-    : '';
-  const [selectedWorkId, setSelectedWorkId] = useState<string>(urlWorkId);
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [chapters, setChapters] = useState<ChapterRow[]>([]);
-  const [chaptersLoading, setChaptersLoading] = useState(false);
-  const [loadingChapterNumber, setLoadingChapterNumber] = useState<number | null>(null);
-  const [editing, setEditing] = useState<ChapterDraft | null>(null);
-  /** Incrementa depois de publicar/editar para recarregar a lista de capítulos. */
-  const [reloadToken, setReloadToken] = useState(0);
-
-  const reloadWorks = () => {
-    workApi
-      .listMyWorks()
-      .then((payload) => {
-        setWorks(payload);
-        setSelectedWorkId((current) => {
-          if (current && payload.some((work) => work.id === current)) return current;
-          if (urlWorkId && payload.some((work) => work.id === urlWorkId)) return urlWorkId;
-          return payload[0]?.id || '';
-        });
-      })
-      .catch(() => setError('Não foi possível carregar suas obras.'))
-      .finally(() => setLoading(false));
-  };
-
-  useEffect(() => {
-    reloadWorks();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const selectedWork = works.find((work) => work.id === selectedWorkId) || null;
-
-  // Carrega os capítulos da obra selecionada via resumo (sem N+1 de requisições).
-  useEffect(() => {
-    if (!selectedWork) {
-      setChapters([]);
-      return;
-    }
-    let active = true;
-    setChaptersLoading(true);
-    workApi
-      .getWorkBySlug(selectedWork.slug)
-      .then((work) => {
-        if (!active) return;
-        const rows: ChapterRow[] = (work.chapters ?? []).map((ch) => ({
-          chapterNumber: ch.chapterNumber,
-          title: ch.title,
-          coverUrl: ch.coverUrl,
-          releaseDate: ch.publicReleaseAt ?? null,
-          format: ch.format,
-        }));
-        setChapters(rows);
-      })
-      .catch(() => {
-        if (active) setChapters([]);
-      })
-      .finally(() => {
-        if (active) setChaptersLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [selectedWork, reloadToken]);
-
-  const handleEditChapter = async (chapter: ChapterRow) => {
-    if (!selectedWork) return;
-    setLoadingChapterNumber(chapter.chapterNumber);
-    setError(null);
-    try {
-      const read = await workApi.readChapter(selectedWork.slug, chapter.chapterNumber);
-      setEditing({
-        chapterNumber: chapter.chapterNumber,
-        title: chapter.title,
-        pages: parsePages(read),
-        coverUrl: chapter.coverUrl ?? null,
-        releaseDate: chapter.releaseDate ?? null,
-        content: read?.content ?? null,
-        blocksJson: read?.blocksJson ?? null,
-        chapterType: read?.chapterType ?? null,
-      });
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Não foi possível carregar os detalhes do capítulo para edição.');
-    } finally {
-      setLoadingChapterNumber(null);
-    }
-  };
-
-  const removeChapter = async (chapter: ChapterRow) => {
-    if (!selectedWork) return;
-    if (!window.confirm(`Excluir o capítulo #${chapter.chapterNumber}? As páginas dele saem do catálogo.`)) return;
-    try {
-      await workApi.deleteChapter(selectedWork.id, chapter.chapterNumber);
-      setError(null);
-      setChapters((current) => current.filter((item) => item.chapterNumber !== chapter.chapterNumber));
-      setEditing(null);
-      reloadWorks();
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Não foi possível excluir o capítulo.');
-    }
-  };
+  const [workSection, setWorkSection] = useState<WorkSectionTab>('chapters');
+  const data = useCreatorChaptersData();
+  const { selectedWork, editing } = data;
 
   return (
     <section className="mn-container py-10 space-y-6">
       <header className="border-2 border-[var(--mn-yellow)] bg-[var(--mn-ink-2)] p-6 shadow-[6px_6px_0_var(--mn-yellow)]">
-        <p className="font-pixel text-[11px] tracking-widest text-[var(--mn-mute)] uppercase">Criador</p>
+        <p className="font-pixel text-[11px] tracking-widest text-[var(--mn-mute)] uppercase">
+          Criador
+        </p>
         <h1 className="font-display text-3xl sm:text-4xl text-[var(--mn-paper)] uppercase mt-1 flex items-center gap-3">
-          <FileText size={26} className="text-[var(--mn-yellow)]" /> Capítulos
+          <FileText size={26} className="text-[var(--mn-yellow)]" /> Capítulos & Volumes
         </h1>
         <p className="mt-2 text-sm text-[var(--mn-mute)]">
-          Escolha a obra e publique o capítulo. Mangá usa páginas ordenadas; light novel usa um editor
-          de texto com ilustrações intercaladas — cada formato tem o seu próprio fluxo abaixo.
+          Escolha a obra, organize volumes, publique capítulos, gere links de Beta Reader ou gerencie o Story Bible.
         </p>
       </header>
 
-      {error && (
-        <p role="alert" className="border-2 border-[var(--mn-red)] bg-[var(--mn-ink-2)] p-3 font-body text-sm text-[var(--mn-paper)]">
-          {error}
+      {data.error && (
+        <p
+          role="alert"
+          className="border-2 border-[var(--mn-red)] bg-[var(--mn-ink-2)] p-3 font-body text-sm text-[var(--mn-paper)]"
+        >
+          {data.error}
         </p>
       )}
 
-      {/* Escolha da obra */}
-      <div className="border-2 border-[var(--mn-line)] bg-[var(--mn-ink-2)] p-4 space-y-3">
-        <p className="font-pixel text-[11px] uppercase text-[var(--mn-mute)]">Obra do capítulo</p>
-        {loading ? (
-          <p className="font-pixel text-[11px] uppercase text-[var(--mn-mute)]">Carregando suas obras...</p>
-        ) : works.length === 0 ? (
-          <p className="font-body text-sm text-[var(--mn-mute)]">
-            Você ainda não tem obra. Crie a obra em <strong className="text-[var(--mn-paper)]">Minhas obras</strong>{' '}
-            antes de publicar um capítulo.
-          </p>
-        ) : (
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setPickerOpen((open) => !open)}
-              aria-expanded={pickerOpen}
-              className="w-full flex items-center justify-between gap-3 border-2 border-[var(--mn-line)] bg-[var(--mn-ink)] px-4 py-3 font-body text-sm text-[var(--mn-paper)] hover:border-[var(--mn-yellow)]"
-            >
-              <span className="flex items-center gap-3 min-w-0">
-                {selectedWork && (
-                  <img
-                    src={selectedWork.coverUrl || '/avatar-placeholder.png'}
-                    alt=""
-                    className="w-8 h-11 object-cover border border-[var(--mn-line)]"
-                  />
-                )}
-                <span className="truncate">{selectedWork ? selectedWork.title : 'Escolha a obra'}</span>
-              </span>
-              <ChevronDown size={16} className={`text-[var(--mn-mute)] transition-transform ${pickerOpen ? 'rotate-180' : ''}`} />
-            </button>
+      <CreatorWorkPicker
+        works={data.works}
+        loading={data.loading}
+        selectedWork={selectedWork}
+        onSelectWork={(workId) => {
+          data.setSelectedWorkId(workId);
+          data.setEditing(null);
+        }}
+      />
 
-            {pickerOpen && (
-              <ul className="absolute z-20 mt-1 w-full border-2 border-[var(--mn-line)] bg-[var(--mn-ink)] max-h-64 overflow-auto">
-                {works.map((work) => (
-                  <li key={work.id}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedWorkId(work.id);
-                        setPickerOpen(false);
-                        setEditing(null);
-                      }}
-                      className="w-full flex items-center gap-3 px-3 py-2 text-left font-body text-sm text-[var(--mn-paper)] hover:bg-[var(--mn-ink-2)]"
-                    >
-                      <img
-                        src={work.coverUrl || '/avatar-placeholder.png'}
-                        alt=""
-                        className="w-7 h-9 object-cover border border-[var(--mn-line)]"
-                      />
-                      <span className="truncate">{work.title}</span>
-                      <span className="ml-auto font-pixel text-[10px] uppercase text-[var(--mn-mute)]">
-                        {work.totalChapters} cap
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Capítulos publicados da obra */}
       {selectedWork && !editing && (
-        <div className="border-2 border-[var(--mn-line)] bg-[var(--mn-ink-2)] p-4 space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <p className="font-pixel text-[11px] uppercase text-[var(--mn-mute)]">
-              Capítulos publicados ({chapters.length})
-            </p>
-            {chaptersLoading && (
-              <span className="font-pixel text-[10px] uppercase text-[var(--mn-mute)]">carregando...</span>
-            )}
-          </div>
-          {chapters.length === 0 && !chaptersLoading && (
-            <p className="font-body text-sm text-[var(--mn-mute)]">
-              Nenhum capítulo publicado nesta obra ainda.{' '}
-              {selectedWork.format === 'LIGHT_NOVEL'
-                ? 'Publique o primeiro no fluxo abaixo (Detalhes → Escrever → Revisar → Publicar): o capítulo aparece aqui com o botão EDITAR.'
-                : 'Publique o primeiro no fluxo abaixo (Upload → Organizar páginas → Capa → Revisar → Publicar): ele aparece aqui com o botão EDITAR.'}
-            </p>
-          )}
-          <ul className="space-y-2">
-            {chapters.map((chapter) => (
-              <li
-                key={chapter.chapterNumber}
-                className="flex flex-wrap items-center justify-between gap-3 border-2 border-[var(--mn-line)] bg-[var(--mn-ink)] px-3 py-2"
+        <div
+          role="tablist"
+          aria-label="Seções da obra selecionada"
+          className="flex flex-wrap gap-2 border-b-2 border-[var(--mn-line)] pb-3"
+        >
+          {[
+            { id: 'chapters' as const, label: 'Capítulos & Volumes', Icon: FileText },
+            { id: 'beta-reader' as const, label: 'Beta Reader (48h)', Icon: Link2 },
+            { id: 'story-bible' as const, label: 'Story Bible / Glossário', Icon: BookMarked },
+          ].map(({ id, label, Icon }) => {
+            const active = workSection === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setWorkSection(id)}
+                className={`inline-flex items-center gap-2 px-4 py-2 border-2 font-pixel text-[11px] uppercase transition-colors ${
+                  active
+                    ? 'border-[var(--mn-yellow)] bg-[var(--mn-yellow)] text-[var(--mn-ink)]'
+                    : 'border-[var(--mn-line)] bg-[var(--mn-ink-2)] text-[var(--mn-paper)] hover:border-[var(--mn-yellow)]'
+                }`}
               >
-                <span className="font-body text-sm text-[var(--mn-paper)]">
-                  <span className="font-pixel text-[11px] uppercase text-[var(--mn-yellow)] mr-2">
-                    #{chapter.chapterNumber}
-                  </span>
-                  {chapter.title}
-                  {selectedWork?.format === 'LIGHT_NOVEL' ? (
-                    <span className="ml-2 font-pixel text-[10px] uppercase text-[var(--mn-mute)]">
-                      PROSA
-                    </span>
-                  ) : (
-                    <span className="ml-2 font-pixel text-[10px] uppercase text-[var(--mn-mute)]">
-                      MANGÁ
-                    </span>
-                  )}
-                  {chapter.releaseDate && new Date(chapter.releaseDate).getTime() > Date.now() && (
-                    <span className="ml-2 font-pixel text-[10px] uppercase text-[var(--mn-ok)]">
-                      PROGRAMADO PARA {new Date(chapter.releaseDate).toLocaleDateString('pt-BR')}
-                    </span>
-                  )}
-                </span>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="ghost"
-                    disabled={loadingChapterNumber === chapter.chapterNumber}
-                    onClick={() => void handleEditChapter(chapter)}
-                  >
-                    <Pencil size={13} /> {loadingChapterNumber === chapter.chapterNumber ? 'CARREGANDO...' : 'EDITAR'}
-                  </Button>
-                  <Button variant="ghost" onClick={() => removeChapter(chapter)} title="Excluir este capítulo (com as páginas)">
-                    <Trash2 size={13} /> EXCLUIR
-                  </Button>
-                </div>
-              </li>
-            ))}
-          </ul>
+                <Icon size={14} aria-hidden="true" />
+                {label}
+              </button>
+            );
+          })}
         </div>
       )}
 
-      {/* Fluxo do capítulo (5 etapas) */}
-      {selectedWork && (
+      {selectedWork && !editing && workSection === 'beta-reader' && (
+        <Suspense fallback={<p className="font-pixel text-xs text-[var(--mn-mute)] py-4">CARREGANDO BETA READER...</p>}>
+          <BetaReaderTokenPanel
+            workId={selectedWork.id}
+            chapters={data.chapters.map((c) => ({ chapterNumber: c.chapterNumber, title: c.title, visibility: c.visibility }))}
+          />
+        </Suspense>
+      )}
+
+      {selectedWork && !editing && workSection === 'story-bible' && (
+        <Suspense fallback={<p className="font-pixel text-xs text-[var(--mn-mute)] py-4">CARREGANDO STORY BIBLE...</p>}>
+          <StoryBiblePanel workId={selectedWork.id} />
+        </Suspense>
+      )}
+
+      {selectedWork && !editing && workSection === 'chapters' && (
+        <>
+          <Suspense fallback={<p className="font-pixel text-xs text-[var(--mn-mute)] py-4">CARREGANDO VOLUMES...</p>}>
+            <CreatorVolumesPanel
+              workId={selectedWork.id}
+              workFormat={selectedWork.format}
+              volumes={data.volumes}
+              loading={data.volumesLoading}
+              onVolumesChanged={data.triggerReload}
+            />
+          </Suspense>
+          <CreatorPublishedChaptersList
+            workFormat={selectedWork.format}
+            chapters={data.chapters}
+            chaptersLoading={data.chaptersLoading}
+            volumes={data.volumes}
+            movingChapterId={data.movingChapterId}
+            loadingChapterNumber={data.loadingChapterNumber}
+            onMoveChapterVolume={(ch, volId) => void data.handleMoveChapterVolume(ch, volId)}
+            onEditChapter={(ch) => void data.handleEditChapter(ch)}
+            onDeleteChapter={(ch) => void data.removeChapter(ch)}
+            onToggleVisibility={(ch) => void data.handleToggleVisibility(ch)}
+            togglingVisibilityId={data.togglingVisibilityId}
+          />
+        </>
+      )}
+
+      {selectedWork && (workSection === 'chapters' || editing) && (
         <>
           {editing && (
             <div className="flex flex-wrap items-center justify-between gap-3 border-2 border-[var(--mn-ok)] bg-[var(--mn-ink-2)] px-4 py-3">
               <p className="font-pixel text-[11px] uppercase text-[var(--mn-ok)]">
                 Editando o capítulo #{editing.chapterNumber} — “{editing.title}”
               </p>
-              <Button variant="ghost" onClick={() => setEditing(null)}>
+              <Button variant="ghost" onClick={() => data.setEditing(null)}>
                 CANCELAR EDIÇÃO
               </Button>
             </div>
           )}
-          <ChapterPublishWizard
-            // A chave remonta o wizard quando o capitulo em edicao muda: sem isso o
-            // estado inicial (paginas salvas, titulo, capa) ficaria do capitulo anterior.
-            key={editing ? `edicao-${editing.chapterNumber}` : 'novo'}
-            workId={selectedWork.id}
-            workTitle={selectedWork.title}
-            workFormat={selectedWork.format}
-            nextChapterNumber={
-              editing?.chapterNumber ??
-              Math.max(0, ...chapters.map((row) => row.chapterNumber)) + 1
-            }
-            draft={editing}
-            existingChapterNumbers={chapters.map((row) => row.chapterNumber)}
-            onPublished={() => setReloadToken((token) => token + 1)}
-          />
+          <Suspense fallback={<p className="font-pixel text-xs text-[var(--mn-mute)] py-4">CARREGANDO EDITOR...</p>}>
+            <ChapterPublishWizard
+              key={editing ? `${selectedWork.id}-edicao-${editing.chapterNumber}` : `${selectedWork.id}-novo`}
+              workId={selectedWork.id}
+              workTitle={selectedWork.title}
+              workFormat={selectedWork.format}
+              publicationType={selectedWork.publicationType ?? 'SERIALIZED'}
+              nextChapterNumber={editing?.chapterNumber ?? data.suggestedNextChapterNumber}
+              draft={editing}
+              existingChapterNumbers={data.allExistingChapterNumbers}
+              volumes={data.volumes}
+              onPublished={() => {
+                data.triggerReload();
+                data.reloadWorks();
+              }}
+            />
+          </Suspense>
         </>
       )}
     </section>

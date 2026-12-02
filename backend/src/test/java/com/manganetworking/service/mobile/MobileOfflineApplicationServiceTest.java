@@ -10,7 +10,9 @@ import com.manganetworking.repository.jpa.ChapterRepository;
 import com.manganetworking.repository.jpa.MembershipSubscriptionRepository;
 import com.manganetworking.repository.jpa.UserRepository;
 import com.manganetworking.service.mobile.dto.OfflineDownloadManifestDto;
+import com.manganetworking.domain.enums.ChapterVisibility;
 import com.manganetworking.domain.enums.MembershipStatus;
+import com.manganetworking.domain.enums.WorkStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -159,5 +161,22 @@ class MobileOfflineApplicationServiceTest {
         assertNotNull(manifest);
         assertEquals(earlyAccessChapter.getId(), manifest.chapterId());
         assertTrue(manifest.requiresSecureWindow());
+    }
+
+    @Test
+    @DisplayName("Deve BLOQUEAR download offline de obra em rascunho (DRAFT) ou capítulo privado")
+    void shouldBlockOfflineDownloadForDraftWorkAndPrivateChapter() {
+        when(userRepository.findById(userId)).thenReturn(Optional.of(vipUser));
+        work.setStatus(WorkStatus.DRAFT);
+        when(chapterRepository.findById(chapterId)).thenReturn(Optional.of(publicChapter));
+
+        assertThrows(AccessDeniedException.class, () ->
+                mobileService.generateOfflineManifest(userId, chapterId));
+
+        work.setStatus(WorkStatus.ONGOING);
+        publicChapter.setVisibility(ChapterVisibility.PRIVATE);
+
+        assertThrows(AccessDeniedException.class, () ->
+                mobileService.generateOfflineManifest(userId, chapterId));
     }
 }

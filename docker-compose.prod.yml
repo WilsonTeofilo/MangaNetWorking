@@ -80,6 +80,7 @@ services:
       redis:
         condition: service_healthy
     environment:
+      JAVA_TOOL_OPTIONS: "-XX:-UseBASE64Intrinsics"
       SPRING_PROFILES_ACTIVE: prod
       PLATFORM_MAIL_ENABLED: "true"
       MAIL_HOST: ${MAIL_HOST:?Defina MAIL_HOST para o servidor SMTP autenticado}
@@ -107,14 +108,13 @@ services:
       PUBLIC_FRONTEND_URL: ${PUBLIC_FRONTEND_URL:?Defina a origem pública HTTPS do frontend}
       # Token de coleta de métricas: o Prometheus usa Authorization: Bearer <token>.
       METRICS_SCRAPE_TOKEN: ${METRICS_SCRAPE_TOKEN:?Defina METRICS_SCRAPE_TOKEN com ao menos 32 caracteres}
-      # Sem fallback para localhost em produção: CORS e retorno do checkout usam a origem pública.
+      # Sem fallback para localhost em produção: CORS usa a origem pública.
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-${PUBLIC_FRONTEND_URL:?Defina a origem pública HTTPS do frontend}}
-      MERCADOPAGO_BACK_URL_BASE: ${PUBLIC_FRONTEND_URL:?Defina a origem pública HTTPS do frontend}
       PASSWORD_RESET_TOKEN_TTL: ${PASSWORD_RESET_TOKEN_TTL:-PT30M}
       COOKIE_SECURE: "true"
       # O frontend Nginx é o único proxy confiável e acrescenta o IP real ao X-Forwarded-For.
       TRUST_FORWARDED_HEADERS: "true"
-      STORAGE_UPLOAD_DIR: /data/uploads
+      UPLOAD_DIR: /data/uploads
     volumes:
       - storage_prod_uploads:/data/uploads
     networks:

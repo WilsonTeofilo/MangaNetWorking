@@ -316,4 +316,190 @@ describe('useLightNovelEditor', () => {
 
     unmount();
   });
+
+  it('TASK-LN-04: envia version: 2 quando há system_box e inclui authorNoteTop/Bottom sem contar no limite editorial', async () => {
+    const { result, unmount } = renderHook(() => useLightNovelEditor(defaultProps));
+
+    const proseText = 'Texto narrativo suficiente para cumprir o mínimo editorial de capítulo regular. '.repeat(20);
+    const firstKey = result.current.blocks[0].key;
+
+    act(() => {
+      result.current.setChapterTitle('Capítulo com Sistema RPG');
+      result.current.updateBlock(firstKey, (b) => ({ ...b, text: proseText }));
+      result.current.addBlockAt(0, {
+        key: 'sys-1',
+        type: 'system_box',
+        title: '[SISTEMA] STATUS',
+        text: 'Nível 10 · **Força +5**',
+      });
+      result.current.setAuthorNoteTop('Recado inicial do autor.');
+      result.current.setAuthorNoteBottom('Recado final do autor.');
+    });
+
+    expect(result.current.editorial.valid).toBe(true);
+    expect(result.current.systemBoxCount).toBe(1);
+    expect(result.current.totalWords).toBeGreaterThan(0);
+
+    await act(async () => {
+      await result.current.handlePublish();
+    });
+
+    const [, callPayload] = vi.mocked(workApi.createChapter).mock.calls[0];
+    const parsed = JSON.parse(callPayload.blocksJson as string);
+    expect(parsed.version).toBe(2);
+    expect(parsed.blocks[1].type).toBe('system_box');
+    expect(parsed.blocks[1].content).toEqual({
+      title: '[SISTEMA] STATUS',
+      text: 'Nível 10 · **Força +5**',
+    });
+    expect(callPayload.authorNoteTop).toBe('Recado inicial do autor.');
+    expect(callPayload.authorNoteBottom).toBe('Recado final do autor.');
+
+    unmount();
+  });
+
+  it('TASK-LN-04: FRONTISPIECE aceita 0 caracteres quando possui 1+ ilustração e bloqueia se ultrapassar cota de 18 do volume', () => {
+    const { result, unmount } = renderHook(() =>
+      useLightNovelEditor({
+        ...defaultProps,
+        volumes: [
+          {
+            id: 'vol-1',
+            volumeNumber: 1,
+            title: 'Volume 1',
+            status: 'IN_PROGRESS',
+            illustrationCount: 17,
+            maxIllustrations: 18,
+            chapters: [],
+          },
+        ],
+      })
+    );
+
+    act(() => {
+      result.current.setChapterType('FRONTISPIECE');
+      result.current.addBlockAt(0, {
+        key: 'ill-1',
+        type: 'illustration',
+        fileId: 'file-front-1',
+        altText: 'Abertura',
+        width: 100,
+      });
+    });
+
+    expect(result.current.selectedVolumeId).toBe('vol-1');
+    expect(result.current.projectedVolumeIllustrations).toBe(18);
+    expect(result.current.volumeQuotaExceeded).toBe(false);
+    expect(result.current.editorial.valid).toBe(true);
+
+    act(() => {
+      result.current.addBlockAt(1, {
+        key: 'ill-2',
+        type: 'illustration',
+        fileId: 'file-front-2',
+        altText: 'Extra além da cota',
+        width: 100,
+      });
+    });
+
+    expect(result.current.projectedVolumeIllustrations).toBe(19);
+    expect(result.current.volumeQuotaExceeded).toBe(true);
+    expect(result.current.maxStep).toBe(2);
+
+    unmount();
+  });
+
+  it('TASK-LN-04B: mantém numeração contínua (max + 1) entre volumes e nunca reinicia em 1 no Volume 2+', async () => {
+    const { result, unmount } = renderHook(() =>
+      useLightNovelEditor({
+        workId: 'work-novel-200',
+        nextChapterNumber: 1,
+        volumes: [
+          {
+            id: 'vol-1',
+            volumeNumber: 1,
+            title: 'Volume 1',
+            status: 'COMPLETED',
+            illustrationCount: 3,
+            maxIllustrations: 18,
+            chapters: [
+              { id: 'c0', chapterNumber: 0, title: 'Prólogo', isEarlyAccess: false, views: 0, likes: 0 },
+              { id: 'c1', chapterNumber: 1, title: 'Cap 1', isEarlyAccess: false, views: 0, likes: 0 },
+              { id: 'c2', chapterNumber: 2, title: 'Cap 2', isEarlyAccess: false, views: 0, likes: 0 },
+            ],
+          },
+          {
+            id: 'vol-2',
+            volumeNumber: 2,
+            title: 'Volume 2',
+            status: 'IN_PROGRESS',
+            illustrationCount: 0,
+            maxIllustrations: 18,
+            chapters: [],
+          },
+        ],
+      })
+    );
+
+    expect(result.current.selectedVolumeId).toBe('vol-2');
+    expect(result.current.nextChapterNumber).toBe(3);
+    expect(result.current.chapterTitle).toBe('Capítulo 3');
+    expect(result.current.prologueTaken).toBe(true);
+
+    const proseText = 'Texto narrativo suficiente para cumprir a política editorial no Volume 2. '.repeat(20);
+    const firstKey = result.current.blocks[0].key;
+    act(() => {
+      result.current.updateBlock(firstKey, (b) => ({ ...b, text: proseText }));
+    });
+
+    await act(async () => {
+      await result.current.handlePublish();
+    });
+
+    const [, payload] = vi.mocked(workApi.createChapter).mock.calls[0];
+    expect(payload.chapterNumber).toBe(3);
+    expect(payload.volumeId).toBe('vol-2');
+
+    unmount();
+  });
+
+  it('TASK-LN-04B: exibe typeError e bloqueia avanço/publicação ao tentar escolher PROLOGUE quando capítulo 0 já existe', async () => {
+    const { result, unmount } = renderHook(() =>
+      useLightNovelEditor({
+        workId: 'work-novel-200',
+        nextChapterNumber: 3,
+        volumes: [
+          {
+            id: 'vol-1',
+            volumeNumber: 1,
+            title: 'Volume 1',
+            status: 'IN_PROGRESS',
+            illustrationCount: 0,
+            maxIllustrations: 18,
+            chapters: [
+              { id: 'c0', chapterNumber: 0, title: 'Prólogo', isEarlyAccess: false, views: 0, likes: 0 },
+            ],
+          },
+        ],
+      })
+    );
+
+    expect(result.current.prologueTaken).toBe(true);
+
+    act(() => {
+      result.current.setChapterType('PROLOGUE');
+    });
+
+    expect(result.current.typeError).toMatch(/capítulo 0/i);
+    expect(result.current.maxStep).toBe(1);
+
+    await act(async () => {
+      await result.current.handlePublish();
+    });
+
+    expect(vi.mocked(workApi.createChapter)).not.toHaveBeenCalled();
+    expect(result.current.error).toMatch(/capítulo 0/i);
+
+    unmount();
+  });
 });

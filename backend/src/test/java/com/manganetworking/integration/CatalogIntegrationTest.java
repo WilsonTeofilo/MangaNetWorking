@@ -1,8 +1,12 @@
 package com.manganetworking.integration;
 
+import com.manganetworking.domain.enums.ChapterFormat;
+import com.manganetworking.domain.enums.ChapterType;
+import com.manganetworking.domain.enums.ChapterVisibility;
 import com.manganetworking.domain.enums.Genre;
 import com.manganetworking.domain.enums.PixKeyType;
 import com.manganetworking.domain.enums.WorkFormat;
+import com.manganetworking.domain.enums.WorkPublicationType;
 import com.manganetworking.domain.enums.WorkStatus;
 import com.manganetworking.domain.relational.CreatorEntity;
 import com.manganetworking.domain.relational.UserEntity;
@@ -73,6 +77,9 @@ class CatalogIntegrationTest {
 
     @Autowired
     private ModerationApplicationService moderationApplicationService;
+
+    @Autowired
+    private com.manganetworking.repository.jpa.ChapterRepository chapterRepository;
 
     @Autowired
     private WorkRepository workRepository;
@@ -207,10 +214,17 @@ class CatalogIntegrationTest {
         LocalDateTime past = LocalDateTime.now().minusDays(1);
         LocalDateTime future = LocalDateTime.now().plusDays(3);
 
+        List<String> publicPages = java.util.stream.IntStream.rangeClosed(1, 14)
+                .mapToObj(i -> fileToken + "-p" + i + ".png")
+                .toList();
+        List<String> scheduledPages = java.util.stream.IntStream.rangeClosed(1, 14)
+                .mapToObj(i -> fileToken + "-s" + i + ".png")
+                .toList();
+
         chapterApplicationService.createChapter(creator.getId(), work.getId(),
-                new CreateChapterRequestDto(1, "Capítulo público", null, List.of(fileToken + "-p1.png"), past));
+                new CreateChapterRequestDto(1, "Capítulo público", null, publicPages, past));
         chapterApplicationService.createChapter(creator.getId(), work.getId(),
-                new CreateChapterRequestDto(2, "Capítulo agendado", null, List.of(fileToken + "-p2.png"), future));
+                new CreateChapterRequestDto(2, "Capítulo agendado", null, scheduledPages, future));
 
         List<CatalogReleaseResponseDto> releases = catalogQueryService.releases("manga", 60);
         List<CatalogReleaseResponseDto> fromWork = releases.stream()
@@ -223,14 +237,53 @@ class CatalogIntegrationTest {
     }
 
     @Test
+    @DisplayName("Capítulo PRIVATE não entra em releases nem findReleasedBetween mesmo com publicReleaseAt no passado")
+    void releases_and_findReleasedBetween_excludePrivateChapters() {
+        CreatorEntity creator = newCreator();
+        WorkEntity work = newWork(creator.getId(), WorkFormat.LIGHT_NOVEL, List.of(Genre.FANTASIA), "Novel Beta " + token());
+        LocalDateTime recentPast = LocalDateTime.now().minusMinutes(2);
+
+        chapterApplicationService.createChapter(creator.getId(), work.getId(),
+                new CreateChapterRequestDto(
+                        1, "Capítulo Publicado", null, List.of(), recentPast,
+                        ChapterFormat.PROSE, ChapterType.REGULAR, "Texto completo ".repeat(80), null,
+                        null, null, null, ChapterVisibility.PUBLISHED));
+
+        chapterApplicationService.createChapter(creator.getId(), work.getId(),
+                new CreateChapterRequestDto(
+                        2, "Capítulo Beta Privado", null, List.of(), recentPast,
+                        ChapterFormat.PROSE, ChapterType.REGULAR, "Rascunho privado curto", null,
+                        null, null, null, ChapterVisibility.PRIVATE));
+
+        WorkEntity refreshed = workRepository.findById(work.getId()).orElseThrow();
+        assertThat(refreshed.getTotalChapters()).isEqualTo(1);
+
+        List<CatalogReleaseResponseDto> releases = catalogQueryService.releases("light-novel", 60).stream()
+                .filter(release -> release.workId().equals(work.getId()))
+                .toList();
+        assertThat(releases).hasSize(1);
+        assertThat(releases.get(0).chapterNumber()).isEqualTo(1);
+
+        var releasedBetween = chapterRepository.findReleasedBetween(LocalDateTime.now(), LocalDateTime.now().minusMinutes(10))
+                .stream()
+                .filter(c -> c.getWork().getId().equals(work.getId()))
+                .toList();
+        assertThat(releasedBetween).hasSize(1);
+        assertThat(releasedBetween.get(0).getChapterNumber()).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("Obra em rascunho não aparece no catálogo nem nos lançamentos")
     void search_hidesDraftWork() {
         CreatorEntity creator = newCreator();
         String token = token();
         WorkEntity work = newWork(creator.getId(), WorkFormat.MANGA, List.of(Genre.ACAO), "Rascunho " + token);
 
+        List<String> pages = java.util.stream.IntStream.rangeClosed(1, 14)
+                .mapToObj(i -> token + "-p" + i + ".png")
+                .toList();
         chapterApplicationService.createChapter(creator.getId(), work.getId(),
-                new CreateChapterRequestDto(1, "Capítulo em rascunho", null, List.of(token + "-p1.png"),
+                new CreateChapterRequestDto(1, "Capítulo em rascunho", null, pages,
                         LocalDateTime.now().minusDays(2)));
 
         WorkEntity draft = workRepository.findById(work.getId()).orElseThrow();
@@ -269,6 +322,34 @@ class CatalogIntegrationTest {
                 null, null, null, null, token, "relevance", false, 0, 24);
 
         assertThat(result.items()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Filtro tipoPublicacao filtra ONE_SHOT e SERIALIZED no PostgreSQL e ignora valor desconhecido")
+    void search_filtersByPublicationType() {
+        CreatorEntity creator = newCreator();
+        String token = token();
+
+        WorkEntity serialized = newWork(creator.getId(), WorkFormat.MANGA, List.of(Genre.ACAO), "Serie " + token);
+        WorkEntity oneShot = newWork(creator.getId(), WorkFormat.MANGA, List.of(Genre.ACAO), "OneShot " + token);
+        oneShot.setPublicationType(WorkPublicationType.ONE_SHOT);
+        workRepository.save(oneShot);
+
+        CatalogPageResponseDto onlyOneShot = catalogQueryService.search(
+                null, null, null, null, token, "relevance", false, "one-shot", 0, 24);
+        assertThat(onlyOneShot.items()).extracting(CatalogWorkResponseDto::id).containsExactly(oneShot.getId());
+        assertThat(onlyOneShot.totalAll()).isEqualTo(1);
+
+        CatalogPageResponseDto onlySerialized = catalogQueryService.search(
+                null, null, null, null, token, "relevance", false, "serialized", 0, 24);
+        assertThat(onlySerialized.items()).extracting(CatalogWorkResponseDto::id).containsExactly(serialized.getId());
+        assertThat(onlySerialized.totalAll()).isEqualTo(1);
+
+        CatalogPageResponseDto unknownFallback = catalogQueryService.search(
+                null, null, null, null, token, "relevance", false, "desconhecido", 0, 24);
+        assertThat(unknownFallback.items()).extracting(CatalogWorkResponseDto::id)
+                .containsExactlyInAnyOrder(serialized.getId(), oneShot.getId());
+        assertThat(unknownFallback.totalAll()).isEqualTo(2);
     }
 
     private String token() {

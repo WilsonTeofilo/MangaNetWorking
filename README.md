@@ -1,5 +1,7 @@
 # MangaNetWorking
 
+> **Versão:** `1.2.0` (Atualizado em 26/11/2026) — Plataforma Editorial Mangá & Light Novel
+
 Plataforma editorial digital para conectar leitores e criadores de histórias autorais. O catálogo e o leitor suportam mangás em páginas e light novels em capítulos de prosa, com renderização apropriada para cada formato.
 
 ## Como navegar na documentação
@@ -23,14 +25,25 @@ Plataforma editorial digital para conectar leitores e criadores de histórias au
 
 ---
 
-## 1. Objetivo e limites do produto
+## 1. Objetivo, Serviços e Limites do Produto
 
 O MangaNetWorking é uma plataforma editorial digital para obras originais e autorais, em mangá ou light novel. O escopo é estritamente focado em:
-1. Publicação e leitura digital de mangás em páginas e capítulos de light novel em prosa.
-2. Algoritmo transparente de recomendação e descoberta orgânica para novos autores.
-3. Gamificação de Criadores baseada em **Seasons (Temporadas de Missões)** para impulsionar engajamento e visibilidade.
-4. Apoio financeiro direto e sem burocracia (Doações e Membros com 83% líquido para o autor).
-5. Segurança ofensiva de ponta a ponta e conformidade irrestrita com a **LGPD (Lei Geral de Proteção de Dados — Lei 13.709/2018)**.
+1. **Publicação e Leitura de Mangás:**
+   - Suporte a obras **Serializadas (`SERIALIZED`)** e **One-Shots (`ONE_SHOT`)**, com seção dedicada na Home, filtro `Todos | Séries | One-Shots` no Catálogo e badge `ONE-SHOT`.
+   - Leitor com modos **Paginado** e **Vertical (scroll contínuo)**, direção **`RTL`** (padrão mangá japonês) e **`LTR`**, ajuste de tela (`ALTURA | LARGURA | ORIGINAL`), **Página Dupla (Double Spread `1 PÁG | 2 PÁGS`)** no desktop, tap zones laterais, atalhos de teclado e preload de páginas.
+   - Wizard de publicação com upload em lote, rascunhos privados por usuário (TTL 24h) e preservação de páginas em falhas de envio.
+2. **Publicação e Leitura de Light Novels:**
+   - Editor editorial em blocos (`text`, `illustration`, `separator`, `system_box`) e notas de autor (superior e inferior).
+   - Tipos de capítulo: `PROLOGUE` (capítulo 0 único), `REGULAR`, `FRONTISPIECE` (abertura colorida com ilustração sem mínimo de 300 caracteres), `EXTRA` e `EPILOGUE`.
+   - **Volumes e Estante em Sanfona:** organização por volumes com status `FINALIZADO` / `EM ANDAMENTO`, contagem de páginas e indicadores de progresso por capítulo.
+   - **Leitor de Prosa:** 4 temas (`Escuro`, `Sépia`, `Claro`, `AMOLED`), tipografia configurável, lightbox para ilustrações e marcações locais de trechos (até 5 por capítulo).
+   - **Story Bible & Beta Reader:** painel de universo/glossário da obra e compartilhamento seguro de capítulos privados (`PRIVATE`) via token para revisores beta.
+3. **Catálogo, Descoberta e Comunidade:**
+   - Catálogo no PostgreSQL com busca textual (`pg_trgm`) e filtros combináveis (formato, tipo de publicação, gêneros, status, público, ilustrações e ordenação).
+   - Perfis público/privado, avatar normalizado no servidor (`512×512` JPEG), biblioteca pessoal, seguidores, comentários, curtidas e moderação com SLA/takedown.
+4. **Gamificação de Criadores:** Sistema de **Seasons (Temporadas de Missões)** para impulsionar engajamento e visibilidade.
+5. **Monetização Digital:** Apoio financeiro digital (Doações, Membros e VIP/Assinatura sem loja física), conforme regras da Seção 5.
+6. **Segurança Ofensiva & LGPD:** Autenticação com 2FA obrigatório por e-mail (OTP HMAC em Redis), recuperação de senha por link único, sessões em Redis, rate limit e conformidade com a **LGPD (Lei 13.709/2018)**.
 
 ---
 
@@ -99,49 +112,46 @@ As missões são baseadas em métricas nativas que o próprio backend já audita
 
 ---
 
-## 5. Regras Financeiras e Divisão da Monetização (Split)
+## 5. Regras Financeiras, Modo Premiação e Estado da Monetização
 
-A plataforma **não vende mangás/capítulos individualmente nem possui loja física, estoque ou logística**. Os fluxos de receita previstos são digitais:
-- **Doações Avulsas ao Criador:** o split projetado é 83% criador / 17% plataforma. O endpoint legado está desativado até existir Checkout Pro com pagamento confirmado; nenhum crédito é criado sem confirmação do gateway.
-- **Clube de Membros (`Membership` do Criador):** faixas entre R$ 7,99 e R$ 45,99, com split projetado de 83% / 17% e acesso antecipado. A ativação está indisponível até receber fluxo de checkout idempotente equivalente ao VIP.
-- **Acesso Antecipado (`Early Access`):** Capítulos liberados primeiro para membros pagantes com base no campo `publicReleaseAt`, controlado com código HTTP 403 no backend.
-- **Anúncios no Leitor:** Exibição discreta a cada 30 páginas lidas, com participação de 58% para o criador e 42% para a plataforma.
-- **Assinatura VIP / Premium da Plataforma (~R$ 23 / 30 dias):**
-  - **Zero Anúncios:** Remove 100% da publicidade no leitor, feed e páginas da plataforma.
-  - **Selo VIP e Cosméticos:** Badge exclusivo nos comentários e borda de perfil de apoiador.
-  - **Leitura Offline no Futuro App Mobile:** Permite download de capítulos para leitura offline encapsulada e criptografada na sandbox do aplicativo (com flag nativa `FLAG_SECURE` para impedir print/gravação de tela e sem permitir extração de arquivos para o PC).
-  - **Sem furar o criador:** O Premium da plataforma **NÃO dá acesso antecipado** aos capítulos exclusivos de membros (o leitor só baixa offline os capítulos que tem direito de ler).
-  - **Zero loja:** Não há venda física, cupons ou descontos de loja.
-  - **Estado de implementação:** o Checkout Pro cria uma preferência vinculada ao usuário e só ativa o VIP após webhook assinado, aprovado, em BRL e com valor conferido. A homologação Sandbox continua pendente de credenciais e URL pública de webhook.
+A plataforma **não vende mangás/capítulos individualmente nem possui loja física, estoque ou logística**.
+Por decisão de segurança e redução de risco operacional enquanto a plataforma amadurece:
+- **Estado Atual (Pausado/Oculto via Feature Flags):** Os fluxos de **Doações Avulsas**, **Clube de Membros**, **Cadastro/Alteração de Chave PIX**, **Extrato Financeiro** e **Assinatura VIP** estão **preservados no código**, mas **desativados na API (`410 Gone`) e ocultos na interface** (`platform.monetization.creator-enabled=false`, `platform.monetization.vip-enabled=false` e `FEATURE_FLAGS` no frontend).
+- **Modelo Vigente (Premiação Semestral):** Premiação direta aos autores destaque do semestre (Top 3 Mangás e Top 3 Light Novels), auditada manualmente pelo proprietário da plataforma sem exposição de chaves PIX ou repasses automáticos no banco.
+- **Arquitetura Futura Preservada:** Caso os módulos financeiros sejam reativados no futuro, seguem as regras originais:
+  - Doações e Membros: split 83% criador / 17% plataforma, com step-up 2FA (`STEP_UP_PIX`) e auditoria append-only.
+  - Assinatura VIP (~R$ 23 / 30 dias): via PIX pré-pago em cofre único (sem armazenamento de cartão de crédito), com avisos de vencimento e retorno automático ao plano base.
 
 ---
 
 ## 6. Arquitetura de Software e Tecnologias
 
-- **Backend:** Java 21, Spring Boot 3.4.2, Clean Architecture (DDD Lite), Spring Security, Flyway, BCrypt, 2FA Dev Outbox.
-- **PostgreSQL 16 (Porta 25432):** Fonte da verdade relacional para identidade, credenciais, perfis, obras, capítulos, transações e auditoria.
-- **MongoDB 7.0 (Porta 27017):** Armazenamento de telemetria de leitura em tempo real e cache de feed.
-- **Armazenamento de Arquivos Local:** `LocalFileStorageService` (`./data/uploads/`) com validação de magic bytes, sanitização contra path traversal e allow-list de extensões.
-- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4 (Porta 5180). Design System oficial "Banca de Rua / Fliperama do Mangá Independente" (ADR-005), com fontes self-hosted via `@fontsource` (Anton, Bowlby One, Archivo Variable e Silkscreen).
-- **Docker Compose:** Projeto `manganetworking` com volumes e redes isoladas, sem conflito com o projeto Peditto.
+- **Backend:** Java 21, Spring Boot 3.4.2 (Tomcat embarcado), Clean Architecture (DDD Lite), Spring Security, Flyway, BCrypt + SHA-256, 2FA por e-mail / Dev Outbox e Testcontainers.
+- **PostgreSQL 16 (Porta 25432):** Fonte da verdade relacional para identidade, credenciais, perfis, obras, volumes, capítulos, Story Bible, transações e auditoria.
+- **MongoDB 7.0 (Porta 27017):** Armazenamento de telemetria de leitura em tempo real e cache de feed/recomendação.
+- **Redis 7 (Porta 6379):** Sessões distribuídas, desafios OTP atômicos e rate limiting por conta/IP.
+- **Mailpit (Portas 1025 / 8025):** Servidor SMTP e inbox web local para validação de 2FA e recuperação de senha em desenvolvimento.
+- **Armazenamento de Arquivos Local:** `LocalFileStorageService` (`./data/uploads/`) com validação de magic bytes, reencodamento de avatar no servidor, sanitização contra path traversal e allow-list de extensões.
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, Nginx (Porta 5180). Design System oficial "Banca de Rua / Fliperama do Mangá Independente" (ADR-005), com fontes self-hosted via `@fontsource` (Anton, Bowlby One, Archivo Variable e Silkscreen).
+- **Docker Compose:** Projeto `manganetworking` com os 6 serviços (`postgres`, `mongodb`, `redis`, `mailpit`, `backend`, `frontend`) em volumes e redes isoladas.
 
 ---
 
 ## 7. Execução e Comandos
 
 ```powershell
-# Subir infraestrutura Docker isolada
-docker compose up -d
+# Subir toda a stack Docker (Frontend :5180, Backend :8085, Mailpit :8025)
+docker compose up -d --build
 
-# Executar backend (Porta 8085)
-# O profile "dev" habilita o Dev Outbox (GET /api/dev/outbox/latest) para ler o OTP 2FA
-# localmente. Sem profile (ou com "prod") o endpoint não existe — o 2FA continua válido,
-# apenas o atalho de leitura local fica indisponível. Nunca use "dev" em produção.
+# Ou rodar apenas a infraestrutura Docker e executar backend/frontend no host:
+docker compose up -d postgres mongodb redis mailpit
+
+# Backend local (Porta 8085)
 cd backend
 $env:SPRING_PROFILES_ACTIVE = "dev"
-cmd /c mvn spring-boot:run
+mvn spring-boot:run
 
-# Executar frontend (Porta 5180)
+# Frontend local (Porta 5180)
 cd frontend
-cmd /c npm run dev
+npm run dev
 ```

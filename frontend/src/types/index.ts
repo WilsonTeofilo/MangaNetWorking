@@ -10,6 +10,25 @@ export type Genre =
   | 'Drama'
   | 'Comédia';
 
+export type ChapterType =
+  | 'REGULAR'
+  | 'DEBUT'
+  | 'PROLOGUE'
+  | 'SPECIAL'
+  | 'ONESHOT_CHAPTER'
+  | 'FRONTISPIECE'
+  | 'INTERLUDE'
+  | 'EPILOGUE'
+  | 'AFTERWORD';
+
+export type WorkPublicationType = 'SERIALIZED' | 'ONE_SHOT';
+
+export type VolumeStatus = 'IN_PROGRESS' | 'COMPLETED';
+
+export type ChapterVisibility = 'PRIVATE' | 'PUBLISHED';
+
+export type ProseTheme = 'dark' | 'sepia' | 'light' | 'amoled';
+
 export interface Chapter {
   id: string;
   workId: string;
@@ -21,14 +40,36 @@ export interface Chapter {
   publicReleaseAt: string; // ISO when free users unlock it
   /** Verdadeiro enquanto o capitulo esta PROGRAMADO: so membros leem antes da data. */
   isEarlyAccess?: boolean;
+  visibility?: ChapterVisibility;
   views: number;
   likes: number;
   /** Curtida do capítulo pelo leitor autenticado. */
   likedByMe?: boolean;
   commentsCount: number;
   format?: 'IMAGE_PAGES' | 'PROSE';
+  chapterType?: ChapterType;
+  volumeId?: string;
   content?: string;
   blocksJson?: string;
+  authorNoteTop?: string;
+  authorNoteBottom?: string;
+}
+
+export interface VolumeSummary {
+  id: string;
+  volumeNumber: number;
+  title: string;
+  coverUrl?: string;
+  status: VolumeStatus;
+  illustrationCount: number;
+  maxIllustrations: number;
+  chapters: Chapter[];
+  /** Total de páginas publicadas (mangá). */
+  pageCount?: number;
+  /** Piso para finalizar o volume de mangá (140). */
+  minPagesToComplete?: number;
+  /** Teto de páginas do volume de mangá (250). */
+  maxPages?: number;
 }
 
 export interface CreatorMission {
@@ -77,6 +118,7 @@ export interface Work {
   genres: Genre[];
   status: 'ongoing' | 'completed' | 'hiatus';
   format?: 'MANGA' | 'LIGHT_NOVEL';
+  publicationType?: WorkPublicationType;
   totalChapters: number;
   totalViews: number;
   /** Soma das curtidas reais dos capítulos; não há curtida direta da obra. */
@@ -87,6 +129,7 @@ export interface Work {
   rating: number;
   updatedAt: string; // ISO
   chapters?: Chapter[];
+  volumes?: VolumeSummary[];
   // Algorithmic computed properties
   discoveryScore?: number;
   trendingScore?: number;
@@ -168,4 +211,41 @@ export interface ReportPayload {
   reason: ReportReason;
   description: string;
   reporterEmail?: string;
+}
+
+export interface BetaReaderTokenResponse {
+  tokenId: string;
+  chapterNumber: number;
+  readerUrl: string;
+  expiresAt: string;
+}
+
+export interface BetaReaderTokenSummary {
+  tokenId: string;
+  chapterNumber: number;
+  chapterTitle: string;
+  expiresAt: string;
+  expired: boolean;
+}
+
+export type StoryBibleCategory =
+  | 'CHARACTER'
+  | 'WORLD'
+  | 'MAGIC_SYSTEM'
+  | 'TIMELINE'
+  | 'OTHER';
+
+export interface StoryBibleNote {
+  id: string;
+  title: string;
+  content: string;
+  category: StoryBibleCategory;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateStoryBibleNote {
+  title: string;
+  content: string;
+  category: StoryBibleCategory;
 }

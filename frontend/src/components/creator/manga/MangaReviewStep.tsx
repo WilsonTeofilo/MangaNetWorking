@@ -1,11 +1,22 @@
 import { Field } from '../../ui/Field';
+import type { WorkPublicationType } from '../../../types';
 import { PageItem } from './mangaEditorTypes';
-import { MangaChapterType } from './useMangaChapterEditor';
+import { availableChapterTypes, MangaChapterType } from './useMangaChapterEditor';
 
 const CHAPTER_TYPE_LABEL: Record<MangaChapterType, string> = {
   REGULAR: 'Capítulo regular',
+  DEBUT: 'Estreia (Debut)',
   PROLOGUE: 'Prólogo (capítulo 0)',
   SPECIAL: 'Conteúdo especial',
+  ONESHOT_CHAPTER: 'One-Shot',
+};
+
+const CHAPTER_TYPE_DESC: Record<MangaChapterType, string> = {
+  REGULAR: 'Capítulo normal de mangá',
+  DEBUT: 'Capítulo inicial de estreia',
+  PROLOGUE: 'Capítulo 0 narrativo',
+  SPECIAL: 'Extra, side-story ou omake',
+  ONESHOT_CHAPTER: 'Capítulo único da obra',
 };
 
 interface MangaReviewStepProps {
@@ -15,6 +26,7 @@ interface MangaReviewStepProps {
   setChapterTitle: (title: string) => void;
   chapterType: MangaChapterType;
   setChapterType: (type: MangaChapterType) => void;
+  publicationType?: WorkPublicationType;
   prologueTaken: boolean;
   releaseDate: string;
   setReleaseDate: (date: string) => void;
@@ -29,6 +41,7 @@ export function MangaReviewStep({
   setChapterTitle,
   chapterType,
   setChapterType,
+  publicationType,
   prologueTaken,
   releaseDate,
   setReleaseDate,
@@ -36,6 +49,8 @@ export function MangaReviewStep({
   coverFile,
 }: MangaReviewStepProps) {
   const displayChapterNumber = chapterType === 'PROLOGUE' ? 0 : nextChapterNumber;
+  const isOneShot = publicationType === 'ONE_SHOT';
+  const chapterTypeOptions = availableChapterTypes(publicationType);
 
   return (
     <section className="border-2 border-[var(--mn-line)] bg-[var(--mn-ink-2)] p-5 space-y-5">
@@ -46,35 +61,40 @@ export function MangaReviewStep({
         <label className="block font-body text-xs font-semibold text-[var(--mn-mute)] uppercase tracking-wider mb-2">
           TIPO DE CAPÍTULO
         </label>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {(['REGULAR', 'PROLOGUE', 'SPECIAL'] as const).map((t) => {
-            const disabled = t === 'PROLOGUE' && prologueTaken;
-            const selected = chapterType === t;
-            return (
-              <button
-                key={t}
-                type="button"
-                disabled={disabled}
-                onClick={() => setChapterType(t)}
-                className={`p-3 border-2 text-left transition-all ${
-                  selected
-                    ? 'border-[var(--mn-yellow)] bg-[var(--mn-yellow)] text-black font-bold shadow-[2px_2px_0_var(--mn-paper)]'
-                    : disabled
-                      ? 'border-[var(--mn-line)] opacity-40 cursor-not-allowed bg-[var(--mn-ink-2)] text-[var(--mn-mute)]'
-                      : 'border-[var(--mn-line)] bg-[var(--mn-ink)] text-[var(--mn-paper)] hover:border-[var(--mn-paper)]'
-                }`}
-              >
-                <div className="font-display text-sm uppercase">{CHAPTER_TYPE_LABEL[t]}</div>
-                <div className="text-xs font-body mt-1 opacity-80">
-                  {t === 'REGULAR' && 'Capítulo normal de mangá'}
-                  {t === 'PROLOGUE' && 'Capítulo 0 narrativo'}
-                  {t === 'SPECIAL' && 'Extra, side-story ou omake'}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-        {prologueTaken && chapterType === 'PROLOGUE' && (
+        {isOneShot ? (
+          <div className="p-3 border-2 border-[var(--mn-yellow)] bg-[var(--mn-ink)] text-[var(--mn-paper)]">
+            <div className="font-display text-sm uppercase text-[var(--mn-yellow)]">One-Shot</div>
+            <div className="text-xs font-body mt-1 text-[var(--mn-mute)]">
+              {CHAPTER_TYPE_DESC.ONESHOT_CHAPTER}
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {chapterTypeOptions.map((t) => {
+              const disabled = t === 'PROLOGUE' && prologueTaken;
+              const selected = chapterType === t;
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => setChapterType(t)}
+                  className={`p-3 border-2 text-left transition-all ${
+                    selected
+                      ? 'border-[var(--mn-yellow)] bg-[var(--mn-yellow)] text-black font-bold shadow-[2px_2px_0_var(--mn-paper)]'
+                      : disabled
+                        ? 'border-[var(--mn-line)] opacity-40 cursor-not-allowed bg-[var(--mn-ink-2)] text-[var(--mn-mute)]'
+                        : 'border-[var(--mn-line)] bg-[var(--mn-ink)] text-[var(--mn-paper)] hover:border-[var(--mn-paper)]'
+                  }`}
+                >
+                  <div className="font-display text-sm uppercase">{CHAPTER_TYPE_LABEL[t]}</div>
+                  <div className="text-xs font-body mt-1 opacity-80">{CHAPTER_TYPE_DESC[t]}</div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {!isOneShot && prologueTaken && chapterType === 'PROLOGUE' && (
           <p className="text-xs font-body text-[var(--mn-red)] mt-1.5">Esta obra já possui um prólogo.</p>
         )}
       </div>

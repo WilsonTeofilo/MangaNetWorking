@@ -108,6 +108,13 @@ export function WorkCard({
             <FormatBadge format={work.format} />
           </div>
         )}
+
+        {/* Badge ONE-SHOT: canto inferior direito */}
+        {work.publicationType === 'ONE_SHOT' && (
+          <span className="absolute bottom-2 right-2 z-20 pointer-events-none bg-[var(--mn-yellow)] text-[var(--mn-ink)] border-2 border-[var(--mn-ink)] font-pixel text-[11px] font-bold uppercase px-1.5 py-0.5 shadow-[2px_2px_0_var(--mn-ink)] leading-none">
+            ONE-SHOT
+          </span>
+        )}
       </div>
 
       {/* Título e Metadados do Card */}

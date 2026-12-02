@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BookOpen, DollarSign, Users, Award, ArrowRight, ShieldCheck } from 'lucide-react';
+import { BookOpen, Users, ArrowRight, ShieldCheck } from 'lucide-react';
 import { Button } from '../../ui/Button';
 import { Cover } from '../../ui/Cover';
 import { FormatBadge } from '../../ui/FormatBadge';
@@ -7,23 +7,12 @@ import { workApi, CreatorWorkSummaryDto } from '../../../api/workApi';
 import { WorkspaceTab } from './CreatorKpiHeader';
 
 export interface CreatorOverviewTabProps {
-  walletBalanceBrl: number;
-  totalDonationsBrl: number;
-  monthlyMembersCount: number;
   onNavigateTab: (tab: WorkspaceTab) => void;
   onOpenDeclarationModal: () => void;
   onManageWorkChapters?: (workId: string) => void;
 }
 
-function formatBrl(value: number): string {
-  if (!Number.isFinite(value)) return 'R$ 0,00';
-  return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-}
-
 export function CreatorOverviewTab({
-  walletBalanceBrl,
-  totalDonationsBrl,
-  monthlyMembersCount,
   onNavigateTab,
   onOpenDeclarationModal,
   onManageWorkChapters,
@@ -60,39 +49,7 @@ export function CreatorOverviewTab({
           Métricas Principais
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {/* Card 1: Saldo Disponível */}
-          <div className="bg-[var(--mn-ink-2)] border-l-2 border-[var(--mn-line)] p-5 space-y-2">
-            <div className="flex items-center justify-between text-[var(--mn-mute)]">
-              <span className="font-pixel text-[12px] uppercase tracking-wider">
-                SALDO DISPONÍVEL
-              </span>
-              <DollarSign size={16} className="text-[var(--mn-yellow)]" />
-            </div>
-            <p className="font-body text-2xl sm:text-3xl font-bold text-[var(--mn-paper)] tabular-nums">
-              {formatBrl(walletBalanceBrl)}
-            </p>
-            <p className="font-body text-xs text-[var(--mn-mute)]">
-              Doações totais acumuladas: <strong className="text-[var(--mn-paper)]">{formatBrl(totalDonationsBrl)}</strong>
-            </p>
-          </div>
-
-          {/* Card 2: Membros Mensais */}
-          <div className="bg-[var(--mn-ink-2)] border-l-2 border-[var(--mn-line)] p-5 space-y-2">
-            <div className="flex items-center justify-between text-[var(--mn-mute)]">
-              <span className="font-pixel text-[12px] uppercase tracking-wider">
-                MEMBROS ATIVOS
-              </span>
-              <Award size={16} className="text-[var(--mn-yellow)]" />
-            </div>
-            <p className="font-body text-2xl sm:text-3xl font-bold text-[var(--mn-paper)] tabular-nums">
-              {monthlyMembersCount}
-            </p>
-            <p className="font-body text-xs text-[var(--mn-mute)]">
-              Assinantes com acesso antecipado a capítulos
-            </p>
-          </div>
-
-          {/* Card 3: Leitores e Alcance */}
+          {/* Card: Leitores e Alcance */}
           <div className="bg-[var(--mn-ink-2)] border-l-2 border-[var(--mn-line)] p-5 space-y-2 sm:col-span-2 lg:col-span-1">
             <div className="flex items-center justify-between text-[var(--mn-mute)]">
               <span className="font-pixel text-[12px] uppercase tracking-wider">

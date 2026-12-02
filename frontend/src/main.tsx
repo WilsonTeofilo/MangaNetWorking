@@ -1,10 +1,10 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
-// Fontes oficiais self-hosted — MangaNetWorking
-import '@fontsource/anton';
-import '@fontsource/bowlby-one';
-import '@fontsource/silkscreen';
+// Fontes oficiais self-hosted — MangaNetWorking (apenas subsets latin para reduzir payload inicial)
+import '@fontsource/anton/latin.css';
+import '@fontsource/bowlby-one/latin.css';
+import '@fontsource/silkscreen/latin.css';
 import '@fontsource-variable/archivo';
 
 import App from './App';

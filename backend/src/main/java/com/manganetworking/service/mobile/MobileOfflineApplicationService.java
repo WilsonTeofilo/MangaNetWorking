@@ -65,8 +65,7 @@ public class MobileOfflineApplicationService {
         // 1. Validação Obrigatória: Apenas assinantes VIP têm direito ao download offline
         if (!user.isVipActive()) {
             throw new AccessDeniedException(
-                    "O recurso de Leitura Offline é exclusivo para assinantes VIP MangaNetWorking. " +
-                    "Assine o VIP por R$ 23,00 / 30 dias para destravar downloads e leitura sem anúncios."
+                    "O recurso de Leitura Offline é exclusivo para assinantes VIP MangaNetWorking."
             );
         }
 
@@ -76,9 +75,12 @@ public class MobileOfflineApplicationService {
         WorkEntity work = chapter.getWork();
         CreatorEntity author = work.getAuthor();
 
-        // 2. Obra suspensa cautelarmente: indisponível para download por leitores.
-        if (work.getStatus() == WorkStatus.SUSPENDED) {
-            throw new AccessDeniedException("Esta obra está suspensa cautelarmente e não pode ser baixada.");
+        // 2. Obra oculta (rascunho, suspensa ou arquivada LGPD) ou capítulo privado/agendado: indisponível para download.
+        if (work.getStatus() != null && work.getStatus().isHidden()) {
+            throw new AccessDeniedException("Esta obra não está disponível publicamente para download offline.");
+        }
+        if (!chapter.isPubliclyVisible()) {
+            throw new AccessDeniedException("Este capítulo não está disponível publicamente para download offline.");
         }
 
         // 3. Validação de Integridade Editorial: Se o capítulo for Early Access, VIP NÃO dá bypass!

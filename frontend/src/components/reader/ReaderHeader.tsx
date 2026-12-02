@@ -2,7 +2,6 @@ import { ArrowLeft, BookOpen, Flag, ScrollText } from 'lucide-react';
 import { Work, Chapter } from '../../types';
 import { ProseSettings, ReadingMode } from './readerTypes';
 import { ReaderProseSettingsBar } from './ReaderProseSettingsBar';
-import { Button } from '../ui/Button';
 
 interface ReaderHeaderProps {
   work: Work;
@@ -12,11 +11,9 @@ interface ReaderHeaderProps {
   totalPages: number;
   readingMode: ReadingMode;
   proseSettings: ProseSettings;
-  supportEnabled: boolean;
   onBack: () => void;
   onUpdateProseSettings: (patch: Partial<ProseSettings>) => void;
   onChangeReadingMode: (mode: ReadingMode) => void;
-  onOpenDonate: (authorId: string, authorName: string, workTitle: string, workId: string) => void;
   onOpenReport: (workId: string, workTitle: string, chapterId: string) => void;
 }
 
@@ -28,15 +25,13 @@ export function ReaderHeader({
   totalPages,
   readingMode,
   proseSettings,
-  supportEnabled,
   onBack,
   onUpdateProseSettings,
   onChangeReadingMode,
-  onOpenDonate,
   onOpenReport,
 }: ReaderHeaderProps) {
   return (
-    <header className="sticky top-0 z-40 bg-[var(--mn-ink)] border-b border-[var(--mn-line)] px-4 py-3 flex items-center justify-between">
+    <header className="bg-[var(--mn-ink)] border-b border-[var(--mn-line)] px-4 py-3 flex items-center justify-between">
       <div className="flex items-center gap-3">
         <button
           type="button"
@@ -106,17 +101,6 @@ export function ReaderHeader({
             ? 'LEITURA EM PROSA (SCROLL)'
             : `PÁG. ${currentPage} / ${totalPages}`}
         </span>
-
-        {supportEnabled && (
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => onOpenDonate(work.authorId, work.authorName, work.title, work.id)}
-            className="!min-h-[34px] !py-1 !px-3 !text-xs"
-          >
-            APOIAR
-          </Button>
-        )}
 
         <button
           type="button"

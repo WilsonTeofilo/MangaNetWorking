@@ -124,7 +124,7 @@ class FeedSyncIntegrationTest {
 
         // Ao publicar o 1º capítulo, a obra é auto-promovida para ONGOING e sincronizada no feed (MongoDB) no afterCommit, sem LazyInitializationException.
         chapterApplicationService.createChapter(creator.getId(), work.getId(),
-                new CreateChapterRequestDto(1, "Capítulo 1", null, List.of("p-" + UUID.randomUUID() + ".png"), LocalDateTime.now()));
+                new CreateChapterRequestDto(1, "Capítulo 1", null, fourteenPages(), LocalDateTime.now()));
 
         WorkFeedDocument feed = workFeedMongoRepository.findByWorkId(work.getId().toString()).orElseThrow();
         assertThat(feed.getSlug()).isEqualTo(work.getSlug());
@@ -142,7 +142,7 @@ class FeedSyncIntegrationTest {
 
         LocalDateTime releaseAt = LocalDateTime.now().plusDays(2);
         chapterApplicationService.createChapter(creator.getId(), work.getId(),
-                new CreateChapterRequestDto(1, "Capítulo 1", null, List.of("p1-" + UUID.randomUUID() + ".png", "p2-" + UUID.randomUUID() + ".png"), releaseAt));
+                new CreateChapterRequestDto(1, "Capítulo 1", null, fourteenPages(), releaseAt));
 
         WorkFeedDocument feed = workFeedMongoRepository.findByWorkId(work.getId().toString()).orElseThrow();
         assertThat(feed.getTotalChapters()).isEqualTo(1);
@@ -269,7 +269,14 @@ class FeedSyncIntegrationTest {
     private WorkEntity newOngoingWork(UUID creatorId) {
         WorkEntity work = newWork(creatorId);
         chapterApplicationService.createChapter(creatorId, work.getId(),
-                new CreateChapterRequestDto(1, "Capítulo 1", null, List.of("p-" + UUID.randomUUID() + ".png"), LocalDateTime.now()));
+                new CreateChapterRequestDto(1, "Capítulo 1", null, fourteenPages(), LocalDateTime.now()));
         return workRepository.findById(work.getId()).orElseThrow();
+    }
+
+    private List<String> fourteenPages() {
+        String prefix = UUID.randomUUID().toString();
+        return java.util.stream.IntStream.rangeClosed(1, 14)
+                .mapToObj(i -> "p-" + prefix + "-" + i + ".png")
+                .toList();
     }
 }

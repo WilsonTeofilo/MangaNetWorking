@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import { workApi, CreatorWorkSummaryDto } from '../../../api/workApi';
 import { storageApi } from '../../../api/storageApi';
+import { WorkPublicationType } from '../../../types';
 
 export const GENRES = [
   'ACAO',
@@ -26,6 +27,7 @@ export function useCreatorWorks() {
   const [synopsis, setSynopsis] = useState('');
   const [genres, setGenres] = useState<string[]>(['ACAO']);
   const [format, setFormat] = useState<'MANGA' | 'LIGHT_NOVEL'>('MANGA');
+  const [publicationType, setPublicationType] = useState<WorkPublicationType>('SERIALIZED');
   const [cover, setCover] = useState<{ url: string; previewUrl: string } | null>(null);
   const [banner, setBanner] = useState<{ url: string; previewUrl: string } | null>(null);
   const [status, setStatus] = useState<'ongoing' | 'draft' | 'completed'>('ongoing');
@@ -44,6 +46,7 @@ export function useCreatorWorks() {
   const [cropUrl, setCropUrl] = useState<string | null>(null);
 
   const [createdWorkId, setCreatedWorkId] = useState<string | null>(null);
+  const [updatingPublicationTypeId, setUpdatingPublicationTypeId] = useState<string | null>(null);
   const successTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -104,6 +107,7 @@ export function useCreatorWorks() {
     setSynopsis('');
     setGenres(['ACAO']);
     setFormat('MANGA');
+    setPublicationType('SERIALIZED');
     setCover(null);
     setBanner(null);
     setStatus('ongoing');
@@ -116,6 +120,7 @@ export function useCreatorWorks() {
     setTitle(work.title);
     setSynopsis(work.synopsis ?? '');
     setGenres(work.genres ?? []);
+    setPublicationType(work.publicationType ?? 'SERIALIZED');
     setCover(work.coverUrl ? { url: work.coverUrl, previewUrl: work.coverUrl } : null);
     setBanner(work.bannerUrl ? { url: work.bannerUrl, previewUrl: work.bannerUrl } : null);
     setStatus((work.status as 'ongoing' | 'draft' | 'completed') || 'ongoing');
@@ -222,6 +227,7 @@ export function useCreatorWorks() {
             genres,
             originalAuthorDeclaration: true,
             format,
+            publicationType: format === 'MANGA' ? publicationType : 'SERIALIZED',
           });
           const newWorkId = (res as { workId?: string })?.workId ?? null;
           setCreatedWorkId(newWorkId);
@@ -243,7 +249,7 @@ export function useCreatorWorks() {
         setSaving(false);
       }
     },
-    [title, synopsis, cover, declared, editingId, banner, genres, format, status, works.length, resetForm, loadWorks]
+    [title, synopsis, cover, declared, editingId, banner, genres, format, publicationType, status, works.length, resetForm, loadWorks]
   );
 
   const remove = useCallback(
@@ -258,6 +264,34 @@ export function useCreatorWorks() {
       }
     },
     [loadWorks]
+  );
+
+  const changePublicationType = useCallback(
+    async (work: CreatorWorkSummaryDto, targetType: WorkPublicationType) => {
+      const currentType: WorkPublicationType = work.publicationType ?? 'SERIALIZED';
+      if (currentType === targetType) return;
+      setUpdatingPublicationTypeId(work.id);
+      setError(null);
+      setMessage(null);
+      try {
+        const res = await workApi.updatePublicationType(work.id, targetType);
+        const updatedType = res.publicationType ?? targetType;
+        setWorks((prev) =>
+          prev.map((item) => (item.id === work.id ? { ...item, publicationType: updatedType } : item))
+        );
+        setMessage(
+          updatedType === 'ONE_SHOT'
+            ? `"${work.title}" alterada para One-Shot.`
+            : `"${work.title}" alterada para Seriado.`
+        );
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err ?? '');
+        setError(msg || 'Não foi possível alterar o tipo de publicação.');
+      } finally {
+        setUpdatingPublicationTypeId(null);
+      }
+    },
+    []
   );
 
   /** Normaliza o texto da busca: minúsculas e sem acento. */
@@ -294,6 +328,8 @@ export function useCreatorWorks() {
     toggleGenre,
     format,
     setFormat,
+    publicationType,
+    setPublicationType,
     cover,
     setCover,
     banner,
@@ -303,6 +339,7 @@ export function useCreatorWorks() {
     declared,
     setDeclared,
     createdWorkId,
+    updatingPublicationTypeId,
     saving,
     formOpen,
     setFormOpen,
@@ -317,6 +354,7 @@ export function useCreatorWorks() {
     resetForm,
     save,
     remove,
+    changePublicationType,
     uploadCover,
     uploadBanner,
     startCropFromFile,

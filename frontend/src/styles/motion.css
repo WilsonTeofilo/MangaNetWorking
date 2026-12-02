@@ -34,13 +34,13 @@
   }
 }
 
-/* Barra de progresso do carrossel (6 segundos contínuos) */
+/* Barra de progresso do carrossel (6 segundos contínuos, GPU-only via transform) */
 @keyframes mn-progress-fill {
   from {
-    width: 0%;
+    transform: scaleX(0);
   }
   to {
-    width: 100%;
+    transform: scaleX(1);
   }
 }
 

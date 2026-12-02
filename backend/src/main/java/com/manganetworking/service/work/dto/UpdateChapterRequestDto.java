@@ -2,6 +2,7 @@ package com.manganetworking.service.work.dto;
 
 import com.manganetworking.domain.enums.ChapterFormat;
 import com.manganetworking.domain.enums.ChapterType;
+import com.manganetworking.domain.enums.ChapterVisibility;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -39,6 +40,26 @@ public record UpdateChapterRequestDto(
         LocalDateTime publicReleaseAt,
 
         // JSON de blocos ordenados para light novel (versão 1+). Exclusivo com content/pages.
-        String blocksJson
+        String blocksJson,
+
+        @Size(max = 2000, message = "A nota superior do autor excede 2.000 caracteres")
+        String authorNoteTop,
+
+        @Size(max = 2000, message = "A nota inferior do autor excede 2.000 caracteres")
+        String authorNoteBottom,
+
+        ChapterVisibility visibility
 ) {
+    public UpdateChapterRequestDto(String title, String coverUrl, List<String> pages,
+                                   String content, ChapterFormat format, ChapterType chapterType,
+                                   LocalDateTime publicReleaseAt, String blocksJson) {
+        this(title, coverUrl, pages, content, format, chapterType, publicReleaseAt, blocksJson, null, null, null);
+    }
+
+    public UpdateChapterRequestDto(String title, String coverUrl, List<String> pages,
+                                   String content, ChapterFormat format, ChapterType chapterType,
+                                   LocalDateTime publicReleaseAt, String blocksJson,
+                                   String authorNoteTop, String authorNoteBottom) {
+        this(title, coverUrl, pages, content, format, chapterType, publicReleaseAt, blocksJson, authorNoteTop, authorNoteBottom, null);
+    }
 }

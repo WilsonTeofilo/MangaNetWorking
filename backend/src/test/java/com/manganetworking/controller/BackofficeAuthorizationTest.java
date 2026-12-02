@@ -4,7 +4,7 @@ import com.manganetworking.config.security.SecurityConfig;
 import com.manganetworking.service.moderation.ModerationApplicationService;
 import com.manganetworking.service.moderation.dto.PendingReportResponseDto;
 import com.manganetworking.service.session.SessionService;
-import com.manganetworking.service.work.WorkCommentService;
+import com.manganetworking.service.work.CommentModerationService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,7 +49,7 @@ class BackofficeAuthorizationTest {
 
     // ReportController expõe também a fila de denúncias de comentários.
     @MockitoBean
-    private WorkCommentService commentService;
+    private CommentModerationService commentModerationService;
 
     @Test
     @DisplayName("Anônimo na fila de denúncias → 401 (autenticação obrigatória)")

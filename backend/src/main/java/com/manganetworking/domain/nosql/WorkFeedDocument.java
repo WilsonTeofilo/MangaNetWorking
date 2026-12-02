@@ -31,6 +31,7 @@ public class WorkFeedDocument {
     private List<String> genres;
     private String status;
     private String format = "MANGA";
+    private String publicationType = "SERIALIZED";
 
     private Long totalViews = 0L;
     private Long totalLikes = 0L;
@@ -103,6 +104,9 @@ public class WorkFeedDocument {
 
     public String getFormat() { return format; }
     public void setFormat(String format) { this.format = format; }
+
+    public String getPublicationType() { return publicationType; }
+    public void setPublicationType(String publicationType) { this.publicationType = publicationType; }
 
     public Long getTotalViews() { return totalViews; }
     public void setTotalViews(Long totalViews) { this.totalViews = totalViews; }

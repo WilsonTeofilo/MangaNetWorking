@@ -1,14 +1,16 @@
-import React from 'react';
-import { ArrowUpDown, Eye, Heart, Download, CheckCircle2, Loader2, Flag } from 'lucide-react';
-import { Work, Chapter } from '../../types';
-import { Sticker } from '../ui/Sticker';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowUpDown, Flag } from 'lucide-react';
+import { Work, Chapter, VolumeSummary } from '../../types';
 import { useAuth } from '../../context/AuthContext';
 import { useModals } from '../../context/ModalContext';
-import { isChapterEarlyAccess } from '../../utils/discoveryAlgorithm';
+import { VolumeAccordionItem } from './VolumeAccordionItem';
 
 export interface WorkChapterListProps {
   work: Work;
   chapters: Chapter[];
+  volumes?: VolumeSummary[];
+  resumeChapter?: Chapter;
+  chapterFinished?: boolean;
   chaptersError: boolean;
   sortOrder: 'asc' | 'desc';
   onToggleSortOrder: () => void;
@@ -21,6 +23,9 @@ export interface WorkChapterListProps {
 export function WorkChapterList({
   work,
   chapters,
+  volumes,
+  resumeChapter,
+  chapterFinished = false,
   chaptersError,
   sortOrder,
   onToggleSortOrder,
@@ -32,11 +37,73 @@ export function WorkChapterList({
   const { user, isMemberOf } = useAuth();
   const { openReport } = useModals();
 
+  const resolvedVolumes = useMemo<VolumeSummary[]>(() => {
+    if (volumes && volumes.length > 0) return volumes;
+    if (chapters.length > 0) {
+      return [
+        {
+          id: 'volume-1-fallback',
+          volumeNumber: 1,
+          title: 'Volume 1',
+          coverUrl: work.coverUrl || undefined,
+          status: work.status === 'completed' ? 'COMPLETED' : 'IN_PROGRESS',
+          illustrationCount: 0,
+          maxIllustrations: 0,
+          chapters,
+        },
+      ];
+    }
+    return [];
+  }, [volumes, chapters, work.coverUrl, work.status]);
+
+  const [expandedVolumeIds, setExpandedVolumeIds] = useState<Set<string>>(() => new Set());
+  const autoExpandedKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (resolvedVolumes.length === 0) return;
+    const targetKey = `${work.id}:${resumeChapter?.id ?? 'latest'}:${resolvedVolumes.length}`;
+    if (autoExpandedKeyRef.current === targetKey) return;
+
+    let targetVolumeId: string | undefined;
+    if (resumeChapter) {
+      const match = resolvedVolumes.find(
+        (v) =>
+          v.id === resumeChapter.volumeId ||
+          v.chapters.some((c) => c.id === resumeChapter.id)
+      );
+      targetVolumeId = match?.id;
+    }
+    if (!targetVolumeId) {
+      const latestVol = [...resolvedVolumes].sort((a, b) => a.volumeNumber - b.volumeNumber).pop();
+      targetVolumeId = latestVol?.id;
+    }
+
+    if (targetVolumeId) {
+      setExpandedVolumeIds(new Set([targetVolumeId]));
+      autoExpandedKeyRef.current = targetKey;
+    }
+  }, [work.id, resolvedVolumes, resumeChapter]);
+
+  const toggleVolume = (volumeId: string) => {
+    setExpandedVolumeIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(volumeId)) {
+        next.delete(volumeId);
+      } else {
+        next.add(volumeId);
+      }
+      return next;
+    });
+  };
+
+  const isMember = isMemberOf(work.authorId);
+  const isUserVip = Boolean(user?.isVip);
+
   return (
     <section className="space-y-4">
       <div className="flex items-center justify-between border-b-2 border-[var(--mn-line)] pb-3">
         <h2 className="font-display text-2xl sm:text-3xl text-[var(--mn-paper)] uppercase tracking-wide">
-          LISTA DE CAPÍTULOS
+          ESTANTE DE VOLUMES & CAPÍTULOS
         </h2>
 
         <button
@@ -49,97 +116,31 @@ export function WorkChapterList({
         </button>
       </div>
 
-      <div className="border-t-2 border-[var(--mn-line)]">
-        {chaptersError && chapters.length === 0 && (
-          <p className="py-6 font-body text-sm text-[var(--mn-mute)]">
-            Não foi possível carregar os capítulos agora. Recarregue a página.
-          </p>
-        )}
-        {chapters.map((chap) => {
-          const isLocked = isChapterEarlyAccess(chap) && !isMemberOf(work.authorId);
+      {chaptersError && resolvedVolumes.length === 0 && (
+        <p className="py-6 font-body text-sm text-[var(--mn-mute)]">
+          Não foi possível carregar os capítulos agora. Recarregue a página.
+        </p>
+      )}
 
-          return (
-            <div
-              key={chap.id}
-              onClick={() => onChapterClick(chap)}
-              className="flex items-center justify-between p-3.5 border-b border-[var(--mn-line)] hover:bg-[var(--mn-ink-2)] cursor-pointer group transition-colors"
-            >
-              <div className="flex items-center gap-4">
-                <span className="font-display text-2xl text-[var(--mn-yellow)] tracking-tight w-12 text-center shrink-0">
-                  #{chap.number < 10 ? `0${chap.number}` : chap.number}
-                </span>
-
-                <div>
-                  <h4 className="font-display text-lg text-[var(--mn-paper)] group-hover:text-[var(--mn-yellow)] transition-colors uppercase">
-                    {chap.title}
-                  </h4>
-                  <p className="font-body text-xs text-[var(--mn-mute)] tabular-nums flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <span>{chap.format === 'PROSE' ? 'Light novel · prosa' : 'Mangá · páginas ilustradas'}</span>
-                    <span className="inline-flex items-center gap-1" title="Visualizações do capítulo">
-                      <Eye size={12} aria-hidden="true" />
-                      {Number(chap.views ?? 0).toLocaleString('pt-BR')}
-                    </span>
-                    <span className="inline-flex items-center gap-1" title="Curtidas do capítulo">
-                      <Heart size={12} aria-hidden="true" />
-                      {Number(chap.likes ?? 0).toLocaleString('pt-BR')}
-                    </span>
-                  </p>
-                  {chap.isEarlyAccess && (
-                    <p className="font-pixel text-[12px] uppercase text-[var(--mn-ok)]">
-                      {isLocked
-                        ? `LANÇAMENTO EM ${new Date(chap.publicReleaseAt).toLocaleDateString('pt-BR')} · ANTECIPADO PARA MEMBROS`
-                        : `LANÇAMENTO EM ${new Date(chap.publicReleaseAt).toLocaleDateString('pt-BR')}`}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3">
-                {/* Botão de Download / Indicador Offline VIP */}
-                {chap.format !== 'PROSE' && (
-                  <button
-                    type="button"
-                    onClick={(e) => onDownloadOffline(e, chap)}
-                    title={
-                      offlineChapterIds.has(chap.id)
-                        ? 'Capítulo salvo para leitura offline (Clique para remover)'
-                        : user?.isVip
-                        ? 'Baixar capítulo para leitura offline'
-                        : 'Recurso exclusivo para assinantes VIP MangaNetWorking'
-                    }
-                    className={`p-1.5 border transition-all flex items-center gap-1.5 font-pixel text-[12px] uppercase ${
-                      offlineChapterIds.has(chap.id)
-                        ? 'border-[var(--mn-ok)] bg-[var(--mn-ok)]/10 text-[var(--mn-ok)]'
-                        : 'border-[var(--mn-line)] text-[var(--mn-mute)] hover:border-[var(--mn-yellow)] hover:text-[var(--mn-yellow)]'
-                    }`}
-                  >
-                    {downloadingChapterId === chap.id ? (
-                      <Loader2 size={13} className="animate-spin text-[var(--mn-yellow)]" />
-                    ) : offlineChapterIds.has(chap.id) ? (
-                      <>
-                        <CheckCircle2 size={13} />
-                        <span className="hidden sm:inline">OFFLINE</span>
-                      </>
-                    ) : (
-                      <>
-                        <Download size={13} />
-                        <span className="hidden sm:inline">BAIXAR</span>
-                      </>
-                    )}
-                  </button>
-                )}
-
-                {isLocked ? (
-                  <Sticker kind="members" />
-                ) : (
-                  <span className="font-pixel text-[12px] text-[var(--mn-mute)] group-hover:text-[var(--mn-yellow)]">
-                    LER →
-                  </span>
-                )}
-              </div>
-            </div>
-          );
-        })}
+      <div className="space-y-3">
+        {resolvedVolumes.map((vol) => (
+          <VolumeAccordionItem
+            key={vol.id}
+            volume={vol}
+            workFormat={work.format}
+            workCoverUrl={work.coverUrl}
+            isExpanded={expandedVolumeIds.has(vol.id)}
+            onToggle={toggleVolume}
+            resumeChapter={resumeChapter}
+            chapterFinished={chapterFinished}
+            isMember={isMember}
+            isUserVip={isUserVip}
+            onChapterClick={onChapterClick}
+            offlineChapterIds={offlineChapterIds}
+            downloadingChapterId={downloadingChapterId}
+            onDownloadOffline={onDownloadOffline}
+          />
+        ))}
       </div>
 
       {/* Botão de Denúncia Discreto */}

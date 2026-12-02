@@ -4,6 +4,7 @@ import com.manganetworking.config.security.SecurityContextUtils;
 import com.manganetworking.service.user.dto.ToggleLikeResponseDto;
 import com.manganetworking.service.work.ChapterApplicationService;
 import com.manganetworking.service.work.ChapterLikeService;
+import com.manganetworking.service.work.CommentModerationService;
 import com.manganetworking.service.work.WorkApplicationService;
 import com.manganetworking.service.work.WorkCommentService;
 import com.manganetworking.service.work.dto.*;
@@ -23,17 +24,20 @@ public class WorkController {
     private final WorkApplicationService workService;
     private final ChapterApplicationService chapterService;
     private final WorkCommentService commentService;
+    private final CommentModerationService commentModerationService;
     private final ChapterLikeService chapterLikeService;
 
     public WorkController(
             WorkApplicationService workService,
             ChapterApplicationService chapterService,
             WorkCommentService commentService,
+            CommentModerationService commentModerationService,
             ChapterLikeService chapterLikeService
     ) {
         this.workService = workService;
         this.chapterService = chapterService;
         this.commentService = commentService;
+        this.commentModerationService = commentModerationService;
         this.chapterLikeService = chapterLikeService;
     }
 
@@ -62,6 +66,7 @@ public class WorkController {
                 "title", chapter.title(),
                 "publicReleaseAt", chapter.publicReleaseAt(),
                 "isEarlyAccess", chapter.isEarlyAccess(),
+                "visibility", chapter.visibility(),
                 "message", "Capítulo cadastrado com sucesso."
         ));
     }
@@ -79,6 +84,19 @@ public class WorkController {
                 "slug", work.slug(),
                 "status", work.status(),
                 "message", "Obra atualizada com sucesso."
+        ));
+    }
+
+    @PatchMapping("/{workId}/publication-type")
+    public ResponseEntity<Map<String, Object>> updatePublicationType(
+            @PathVariable UUID workId,
+            @Valid @RequestBody UpdatePublicationTypeRequestDto dto
+    ) {
+        UUID creatorId = SecurityContextUtils.requireCurrentCreatorId();
+        WorkDetailsResponseDto work = workService.updatePublicationType(creatorId, workId, dto.publicationType());
+        return ResponseEntity.ok(Map.of(
+                "workId", work.id(),
+                "publicationType", work.publicationType()
         ));
     }
 
@@ -110,8 +128,19 @@ public class WorkController {
         return ResponseEntity.ok(Map.of(
                 "chapterId", chapter.id(),
                 "chapterNumber", chapter.chapterNumber(),
+                "visibility", chapter.visibility(),
                 "message", "Capítulo atualizado com sucesso."
         ));
+    }
+
+    @PatchMapping("/{workId}/chapters/{chapterNumber}/visibility")
+    public ResponseEntity<ChapterSummaryDto> updateChapterVisibility(
+            @PathVariable UUID workId,
+            @PathVariable Integer chapterNumber,
+            @Valid @RequestBody UpdateChapterVisibilityRequestDto dto
+    ) {
+        UUID creatorId = SecurityContextUtils.requireCurrentCreatorId();
+        return ResponseEntity.ok(chapterService.updateChapterVisibility(creatorId, workId, chapterNumber, dto.visibility()));
     }
 
     @GetMapping("/mine")
@@ -188,7 +217,7 @@ public class WorkController {
             @Valid @RequestBody ReportCommentRequestDto dto
     ) {
         UUID userId = SecurityContextUtils.requireCurrentUserId();
-        commentService.reportComment(userId, workId, commentId, dto);
+        commentModerationService.reportComment(userId, workId, commentId, dto);
         return ResponseEntity.ok(Map.of("message", "Denúncia recebida. A moderação vai analisar."));
     }
 

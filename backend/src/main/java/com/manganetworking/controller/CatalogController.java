@@ -38,6 +38,7 @@ public class CatalogController {
      * @param q            busca por obra, autor ou gênero
      * @param ordem        {@code relevance}, {@code recent}, {@code updated}, {@code views}, {@code title}
      * @param ilustracoes  só light novels com apresentação ilustrada
+     * @param tipoPublicacao {@code serialized}, {@code one-shot} ou ausente (tudo)
      */
     @GetMapping
     public ResponseEntity<CatalogPageResponseDto> search(
@@ -48,11 +49,12 @@ public class CatalogController {
             @RequestParam(required = false, name = "q") String q,
             @RequestParam(required = false, defaultValue = "relevance") String ordem,
             @RequestParam(required = false, defaultValue = "false") boolean ilustracoes,
+            @RequestParam(required = false) String tipoPublicacao,
             @RequestParam(required = false, defaultValue = "0") int page,
             @RequestParam(required = false, defaultValue = "24") int size
     ) {
         return ResponseEntity.ok(catalogQueryService.search(
-                formato, genero, status, publico, q, ordem, ilustracoes, page, size));
+                formato, genero, status, publico, q, ordem, ilustracoes, tipoPublicacao, page, size));
     }
 
     /** Lançamentos já públicos, mais recentes primeiro. Só o que já foi liberado ao público. */
