@@ -43,7 +43,7 @@ public final class MangaEmailTemplates {
 
     private static final String TRANSPARENCY_FOOTER = """
             <div class="foot">
-              <p>A banca digital do mangá independente · 17% de taxa sobre membros e doações · 58% dos anúncios vão para o autor · sem intermediários.</p>
+              <p>A banca digital do mangá independente · Leitura gratuita, Seasons &amp; Quests e Premiação Semestral aos autores.</p>
               <p>© 2026 MangaNetWorking. Obras originais protegidas.</p>
             </div>
             """;

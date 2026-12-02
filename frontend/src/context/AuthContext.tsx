@@ -6,7 +6,6 @@ import { creatorApi } from '../api/creatorApi';
 interface AuthContextType {
   user: UserProfile;
   isAuthenticated: boolean;
-  isMemberOf: (creatorId: string) => boolean;
   /** Transição de leitor para escritor (exige vínculo social no servidor). */
   becomeWriter: (payload: { handle?: string; instagramUrl?: string; youtubeUrl?: string; portfolioUrl?: string; cpf?: string }) => Promise<{ message: string; creatorId: string; creatorHandle: string }>;
   /** Atualiza avatar/visibilidade do perfil e reidrata a sessão. */
@@ -61,12 +60,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [libraryVersion, setLibraryVersion] = useState(0);
 
   const isAuthenticated = Boolean(user.uid && user.uid !== 'guest');
-
-  const isMemberOf = (creatorId: string): boolean => {
-    const sub = user.activeMemberships[creatorId];
-    if (!sub) return false;
-    return sub.status === 'active';
-  };
 
   const refreshSession = async () => {
     try {
@@ -170,7 +163,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         user,
         isAuthenticated,
-        isMemberOf,
         becomeWriter,
         saveProfile,
         toggleFavorite,

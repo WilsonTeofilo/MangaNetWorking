@@ -20,7 +20,7 @@ Plataforma editorial digital para conectar leitores e criadores de histórias au
 
 > ⚠️ **ESCOPO ESTATUTÁRIO FUNDAMENTAL:**
 > - **NÃO EXISTE LOJA NEM VENDA DE OBRAS/PRODUTOS:** A plataforma é **100% digital e editorial**. Não há venda individual de mangás/capítulos, roupas ou outros produtos; sem vitrine, carrinho, print-on-demand (POD), estoque ou logística.
-> - **MONETIZAÇÃO EXCLUSIVAMENTE DIGITAL:** Doações avulsas via PIX/Cartão, Assinaturas do Clube de Membros (`Membership`) e repasse de Anúncios no leitor (58% autor / 42% plataforma), com taxa justa de 17% retida pela plataforma para sustentar os servidores e 83% repassado diretamente ao criador.
+> - **MODELO EDITORIAL & SUSTENTABILIDADE:** Leitura gratuita para a comunidade e reconhecimento aos autores por meio das **Seasons & Quests** e **Premiação Semestral** auditada, sem loja nem cobrança avulsa de capítulos. (Módulos opcionais de VIP e Anúncios seguem desligados via feature flags na etapa atual.)
 > - **TOLERÂNCIA ZERO PARA PIRATARIA E CONTEÚDO ADULTO:** Proibido upar obras de terceiros (ex: Bleach/Tite Kubo, Naruto/Masashi Kishimoto) e proibido pornografia/hentai.
 
 ---
@@ -101,8 +101,8 @@ Para incentivar a produção contínua sem criar burocracias ou códigos excessi
   - *Como atingir:* Manter consistência quinzenal de lançamentos + responder a comentários de leitores dentro de 48h.
   - *Recompensa:* **Boost de 72 horas no Feed** + Rotação garantida no **Banner Hero Principal do Feed** por 7 dias + Notificação push/destaque para os seguidores da obra.
 - **Nível 4 (Mestre da Temporada — Top Tier):**
-  - *Como atingir:* Alta retenção de leitura (> 75% de páginas lidas por capítulo) e engajamento orgânico de apoiadores.
-  - *Recompensa:* **Desconto de Desempenho na Taxa da Plataforma** (a taxa cai de 17% para **10%** durante 15 dias, repassando 90% das doações ao autor) + Destaque oficial no topo da lista de criadores da temporada.
+  - *Como atingir:* Alta retenção de leitura (> 75% de páginas lidas por capítulo) e engajamento orgânico da comunidade.
+  - *Recompensa:* Destaque oficial no topo da lista de criadores da temporada + elegibilidade máxima na avaliação editorial da **Premiação Semestral**.
 
 ### 4.2 Missões Semanais Fáceis de Programar e Verificar
 As missões são baseadas em métricas nativas que o próprio backend já audita com precisão:
@@ -116,11 +116,9 @@ As missões são baseadas em métricas nativas que o próprio backend já audita
 
 A plataforma **não vende mangás/capítulos individualmente nem possui loja física, estoque ou logística**.
 Por decisão de segurança e redução de risco operacional enquanto a plataforma amadurece:
-- **Estado Atual (Pausado/Oculto via Feature Flags):** Os fluxos de **Doações Avulsas**, **Clube de Membros**, **Cadastro/Alteração de Chave PIX**, **Extrato Financeiro** e **Assinatura VIP** estão **preservados no código**, mas **desativados na API (`410 Gone`) e ocultos na interface** (`platform.monetization.creator-enabled=false`, `platform.monetization.vip-enabled=false` e `FEATURE_FLAGS` no frontend).
+- **Estado Atual (Desativado via Feature Flags):** Recursos financeiros de Assinatura VIP, Anúncios no leitor e monetização direta estão desligados via `FEATURE_FLAGS` (`adsEnabled: false`, `vipMembership: false`, `creatorMonetization: false`), enquanto fluxos legados de Mercado Pago, Doações e Clube de Membros foram removidos.
 - **Modelo Vigente (Premiação Semestral):** Premiação direta aos autores destaque do semestre (Top 3 Mangás e Top 3 Light Novels), auditada manualmente pelo proprietário da plataforma sem exposição de chaves PIX ou repasses automáticos no banco.
-- **Arquitetura Futura Preservada:** Caso os módulos financeiros sejam reativados no futuro, seguem as regras originais:
-  - Doações e Membros: split 83% criador / 17% plataforma, com step-up 2FA (`STEP_UP_PIX`) e auditoria append-only.
-  - Assinatura VIP (~R$ 23 / 30 dias): via PIX pré-pago em cofre único (sem armazenamento de cartão de crédito), com avisos de vencimento e retorno automático ao plano base.
+- **Evolução Futura Planejada:** Assinatura VIP via PIX pré-pago em cofre único (sem armazenamento de cartão de crédito) e anúncios futuros protegidos por feature flags.
 
 ---
 
