@@ -1,4 +1,4 @@
-# Smoke Test E2E Automatizado - MangaNetWorking
+﻿# Smoke Test E2E Automatizado - MangaNetWorking
 $ErrorActionPreference = "Stop"
 $baseUrl = "http://localhost:8085"
 
@@ -298,18 +298,18 @@ $chapBody = @{
 $chapResp = Invoke-RestMethod -Uri "$baseUrl/api/works/$workId/chapters" -Method Post -Body $chapBody -ContentType "application/json" -WebSession $webSession
 Write-Host " SUCESSO (Capítulo #1 criado com páginas vinculadas)" -ForegroundColor Green
 
-# 10. Endpoint financeiro legado deve permanecer bloqueado sem checkout confirmado
-Write-Host "[10/12] Confirmando que o endpoint legado não credita doação fictícia..." -NoNewline
-$donateBody = @{ creatorId = $creatorId; amountBrl = 100.00; paymentExternalId = "PAY-SMOKE-$timestamp" } | ConvertTo-Json
+# 10. Endpoint financeiro desativado deve responder HTTP 410 Gone
+Write-Host "[10/12] Confirmando bloqueio de endpoint financeiro desativado (HTTP 410)..." -NoNewline
+$pixBody = @{ pixKey = "12345678909" } | ConvertTo-Json
 try {
-    Invoke-RestMethod -Uri "$baseUrl/api/monetization/donate" -Method Post -Body $donateBody -ContentType "application/json" -WebSession $webSession
-    Fail "Endpoint legado não deveria processar pagamento!"
+    Invoke-RestMethod -Uri "$baseUrl/api/creators/pix-key" -Method Put -Body $pixBody -ContentType "application/json" -WebSession $webSession
+    Fail "Endpoint financeiro desativado não deveria aceitar mutação!"
 } catch {
     if ($_.Exception.Response.StatusCode.value__ -ne 410) {
     Fail "Esperado HTTP 410, recebido: $($_.Exception.Response.StatusCode.value__)"
     }
 }
-Write-Host " SUCESSO (HTTP 410, nenhum crédito fictício processado)" -ForegroundColor Green
+Write-Host " SUCESSO (HTTP 410, endpoint financeiro desativado conforme esperado)" -ForegroundColor Green
 
 # 11. Exportação de Dados Pessoais (LGPD Art. 18, V)
 Write-Host "[11/12] Testando portabilidade de dados do titular (LGPD)..." -NoNewline

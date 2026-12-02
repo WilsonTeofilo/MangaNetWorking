@@ -13,6 +13,7 @@ import com.manganetworking.repository.jpa.WorkRepository;
 import com.manganetworking.repository.mongo.EngagementEventMongoRepository;
 import com.manganetworking.service.creator.dto.CreatorAnalyticsResponseDto;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -59,6 +60,7 @@ public class CreatorAnalyticsApplicationService {
     private final EngagementEventMongoRepository engagementEventRepository;
     private final FinancialLedgerRepository financialLedgerRepository;
     private final CreatorAnalyticsSeriesAggregator seriesAggregator;
+    private boolean creatorMonetizationEnabled = true;
 
     public CreatorAnalyticsApplicationService(
             CreatorRepository creatorRepository,
@@ -86,6 +88,13 @@ public class CreatorAnalyticsApplicationService {
         this.engagementEventRepository = engagementEventRepository;
         this.financialLedgerRepository = financialLedgerRepository;
         this.seriesAggregator = seriesAggregator != null ? seriesAggregator : new CreatorAnalyticsSeriesAggregator();
+    }
+
+    @Autowired
+    void configureMonetizationFlag(
+            @Value("${platform.monetization.creator-enabled:false}") boolean creatorMonetizationEnabled
+    ) {
+        this.creatorMonetizationEnabled = creatorMonetizationEnabled;
     }
 
     @Transactional(readOnly = true)
@@ -166,8 +175,12 @@ public class CreatorAnalyticsApplicationService {
                 financial.memberships(),
                 financial.withdrawals(),
                 financial.donations().add(financial.memberships()),
-                creator.getWalletBalanceBrl() == null ? BigDecimal.ZERO : creator.getWalletBalanceBrl(),
-                creator.getMonthlyMembersCount() == null ? 0 : creator.getMonthlyMembersCount(),
+                creatorMonetizationEnabled && creator.getWalletBalanceBrl() != null
+                        ? creator.getWalletBalanceBrl()
+                        : BigDecimal.ZERO,
+                creatorMonetizationEnabled && creator.getMonthlyMembersCount() != null
+                        ? creator.getMonthlyMembersCount()
+                        : 0,
                 totals,
                 realtime,
                 works,
@@ -302,6 +315,9 @@ public class CreatorAnalyticsApplicationService {
     }
 
     private FinancialTotals sumLedger(UUID creatorId, Instant windowStart) {
+        if (!creatorMonetizationEnabled) {
+            return new FinancialTotals(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
+        }
         LocalDateTime start = LocalDateTime.ofInstant(windowStart, ZoneId.systemDefault());
         BigDecimal donations = BigDecimal.ZERO;
         BigDecimal memberships = BigDecimal.ZERO;

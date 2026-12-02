@@ -79,7 +79,7 @@ export function WorkCard({
             className={`absolute top-2 right-2 w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center border transition-all z-20 cursor-pointer shadow-[2px_2px_0_#000000] hover:scale-110 ${
               isFavorite
                 ? 'bg-[var(--mn-ink)] border-[var(--mn-yellow)]'
-                : 'bg-black/80 backdrop-blur-xs border-white/30 hover:border-[var(--mn-yellow)]'
+                : 'bg-black/85 border-white/30 hover:border-[var(--mn-yellow)]'
             }`}
           >
             <Star

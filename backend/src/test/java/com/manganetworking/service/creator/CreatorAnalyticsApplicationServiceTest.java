@@ -449,4 +449,22 @@ class CreatorAnalyticsApplicationServiceTest {
         assertThat(response.audienceHeatmap().sampleSize()).isZero();
         assertThat(response.comparison().views()).isZero();
     }
+
+    @Test
+    @DisplayName("quando monetização do criador está desligada não consulta o ledger financeiro")
+    void shouldSkipFinancialLedgerWhenMonetizationDisabled() {
+        analyticsService.configureMonetizationFlag(false);
+        when(creatorRepository.findById(creatorId)).thenReturn(Optional.of(creator));
+        when(workRepository.findAllByAuthorId(creatorId)).thenReturn(List.of());
+
+        CreatorAnalyticsResponseDto response = analyticsService.getAnalytics(creatorId, 7);
+
+        verify(financialLedgerRepository, never())
+                .findAllByCreatorIdAndCreatedAtGreaterThanEqualOrderByCreatedAtDesc(any(), any());
+        assertThat(response.netDonationsBrl()).isZero();
+        assertThat(response.netMembershipsBrl()).isZero();
+        assertThat(response.netWithdrawalsBrl()).isZero();
+        assertThat(response.walletBalanceBrl()).isZero();
+        assertThat(response.monthlyMembersCount()).isZero();
+    }
 }
