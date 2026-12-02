@@ -25,7 +25,7 @@ export function MangaChapterWizard(props: UseMangaChapterEditorProps) {
         </p>
       )}
 
-      {/* Rascunho Recuperável do localStorage */}
+      {/* Rascunho Recuperável do localStorage (apenas metadados) */}
       {editor.recoverable && (
         <div className="border-2 border-[var(--mn-yellow)] bg-[var(--mn-yellow)]/10 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-body">
           <div className="text-[var(--mn-paper)] space-y-0.5">
@@ -34,7 +34,7 @@ export function MangaChapterWizard(props: UseMangaChapterEditorProps) {
               Metadados de capítulo não publicado recuperados de {new Date(editor.recoverable.savedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}. Restaurar?
             </span>
             <p className="text-[11px] text-[var(--mn-mute)]">
-              Seus textos e configurações foram recuperados. As imagens precisam ser reenviadas.
+              Apenas título, data, tipo de capítulo e visibilidade. As páginas precisam ser reenviadas.
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -53,6 +53,27 @@ export function MangaChapterWizard(props: UseMangaChapterEditorProps) {
               Descartar
             </button>
           </div>
+        </div>
+      )}
+
+      {/* Autosave honesto: metadados sim, páginas não */}
+      {!editor.isEditing && (
+        <div className="space-y-1">
+          <p className="font-body text-[11px] text-[var(--mn-mute)]">
+            O rascunho automático guarda só os metadados (título, data, tipo e visibilidade). As
+            páginas ficam na memória do navegador: se recarregar a página, envie-as de novo.
+          </p>
+          {editor.autosaveError ? (
+            <p role="alert" className="font-body text-[11px] text-[var(--mn-red)]">
+              {editor.autosaveError}
+            </p>
+          ) : (
+            editor.savedAt && (
+              <p className="font-pixel text-[10px] uppercase text-[var(--mn-mute)]">
+                Metadados salvos às {editor.savedAt.toLocaleTimeString('pt-BR')}
+              </p>
+            )
+          )}
         </div>
       )}
 

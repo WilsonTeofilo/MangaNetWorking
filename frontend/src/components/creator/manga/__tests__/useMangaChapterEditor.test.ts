@@ -262,4 +262,62 @@ describe('useMangaChapterEditor', () => {
     expect(result.current.busy).toBe(false);
     unmount();
   });
+
+  it('autosave de metadados: invalida snapshot obsoleto, persiste só metadados e expõe falha de storage', () => {
+    vi.useFakeTimers();
+    const draftKey = `mn:manga-draft:user-manga-1:work-manga-100`;
+    localStorage.setItem(
+      draftKey,
+      JSON.stringify({
+        chapterTitle: 'Rascunho Antigo',
+        releaseDate: '',
+        chapterType: 'REGULAR',
+        visibility: 'PUBLISHED',
+        savedAt: new Date().toISOString(),
+      })
+    );
+
+    const { result, unmount } = renderHook(() => useMangaChapterEditor(defaultProps));
+    expect(result.current.recoverable).not.toBeNull();
+
+    const pageFile = new File(['fake-image-bytes'], 'pagina-secreta.jpg', { type: 'image/jpeg' });
+    Object.defineProperty(pageFile, 'size', { value: 1024 });
+
+    act(() => {
+      result.current.setChapterTitle('Metadados Novos');
+      result.current.addPages([pageFile]);
+    });
+
+    // Editar descarta o aviso de restauração do mount.
+    expect(result.current.recoverable).toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(1200);
+    });
+
+    expect(result.current.savedAt).not.toBeNull();
+    expect(result.current.autosaveError).toBeNull();
+
+    const stored = JSON.parse(localStorage.getItem(draftKey) as string);
+    expect(stored.chapterTitle).toBe('Metadados Novos');
+    // Honestidade do rascunho: páginas nunca vão para o localStorage.
+    expect(JSON.stringify(stored)).not.toContain('pagina-secreta.jpg');
+    expect(stored.pages).toBeUndefined();
+
+    // Falha de escrita deve ser visível, não silenciosa.
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    act(() => {
+      result.current.setChapterTitle('Falha de Storage');
+    });
+    act(() => {
+      vi.advanceTimersByTime(1200);
+    });
+    expect(result.current.autosaveError).toMatch(/rascunho local/i);
+    spy.mockRestore();
+
+    unmount();
+    vi.useRealTimers();
+  });
 });

@@ -463,8 +463,7 @@ describe('useLightNovelEditor', () => {
     unmount();
   });
 
-  it('TASK-LN-04B: exibe typeError e bloqueia avanço/publicação ao tentar escolher PROLOGUE quando capítulo 0 já existe', async () => {
-    const { result, unmount } = renderHook(() =>
+  it('TASK-LN-04B: exibe typeError e bloqueia avanço/publicação ao tentar escolher PROLOGUE quando capítulo 0 já existe', async () => {    const { result, unmount } = renderHook(() =>
       useLightNovelEditor({
         workId: 'work-novel-200',
         nextChapterNumber: 3,
@@ -499,6 +498,110 @@ describe('useLightNovelEditor', () => {
 
     expect(vi.mocked(workApi.createChapter)).not.toHaveBeenCalled();
     expect(result.current.error).toMatch(/capítulo 0/i);
+
+    unmount();
+  });
+
+  it('autosave: grava no localStorage, zera dirty e invalida o snapshot obsoleto de restauração', () => {
+    vi.useFakeTimers();
+    const draftKey = `mn:ln-draft:user-ln-1:work-novel-200:novo`;
+    localStorage.setItem(
+      draftKey,
+      JSON.stringify({
+        title: 'Rascunho Antigo',
+        chapterType: 'REGULAR',
+        blocks: [{ key: 'b-antigo', type: 'text', text: 'conteúdo antigo' }],
+        savedAt: new Date().toISOString(),
+      })
+    );
+
+    const { result, unmount } = renderHook(() => useLightNovelEditor(defaultProps));
+
+    // Banner de restauração visível no mount.
+    expect(result.current.recoverable).not.toBeNull();
+
+    act(() => {
+      result.current.setChapterTitle('Título Novo');
+    });
+
+    // Editar invalida o snapshot do mount (evita sobrescrever texto mais novo).
+    expect(result.current.dirty).toBe(true);
+    expect(result.current.recoverable).toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(1300);
+    });
+
+    expect(result.current.dirty).toBe(false);
+    expect(result.current.savedAt).not.toBeNull();
+    expect(result.current.autosaveError).toBeNull();
+
+    const stored = JSON.parse(localStorage.getItem(draftKey) as string);
+    expect(stored.title).toBe('Título Novo');
+
+    unmount();
+    vi.useRealTimers();
+  });
+
+  it('autosave: expõe autosaveError e mantém dirty quando o localStorage falha', () => {
+    vi.useFakeTimers();
+    const { result, unmount } = renderHook(() => useLightNovelEditor(defaultProps));
+
+    act(() => {
+      result.current.setChapterTitle('Falha de Storage');
+    });
+
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+
+    act(() => {
+      vi.advanceTimersByTime(1300);
+    });
+
+    expect(result.current.autosaveError).toMatch(/rascunho local/i);
+    expect(result.current.dirty).toBe(true);
+
+    spy.mockRestore();
+    unmount();
+    vi.useRealTimers();
+  });
+
+  it('edição de bloco descarta imediatamente o snapshot de restauração obsoleto', () => {
+    const draftKey = `mn:ln-draft:user-ln-1:work-novel-200:novo`;
+    localStorage.setItem(
+      draftKey,
+      JSON.stringify({
+        title: 'Snapshot Antigo',
+        chapterType: 'REGULAR',
+        blocks: [{ key: 'b-old', type: 'text', text: 'conteúdo antigo' }],
+        savedAt: new Date().toISOString(),
+      })
+    );
+
+    const { result, unmount } = renderHook(() => useLightNovelEditor(defaultProps));
+    expect(result.current.recoverable).not.toBeNull();
+
+    const key = result.current.blocks[0].key;
+    act(() => {
+      result.current.updateBlock(key, (b) => ({ ...b, text: 'conteúdo novo digitado' }));
+    });
+
+    // Não há janela para restaurar um snapshot que já ficou para trás.
+    expect(result.current.recoverable).toBeNull();
+    expect(result.current.dirty).toBe(true);
+
+    unmount();
+  });
+
+  it('setters públicos marcam dirty sem depender de markDirty manual', () => {    const { result, unmount } = renderHook(() => useLightNovelEditor(defaultProps));
+
+    expect(result.current.dirty).toBe(false);
+
+    act(() => {
+      result.current.setAuthorNoteTop('Nota de abertura.');
+    });
+    expect(result.current.dirty).toBe(true);
 
     unmount();
   });

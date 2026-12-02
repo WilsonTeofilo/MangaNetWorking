@@ -86,6 +86,14 @@ export function useMangaChapterEditor({
   const [dirty, setDirty] = useState(false);
   const [recoverable, setRecoverable] = useState<MangaRecoverableDraft | null>(null);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
+  const [autosaveError, setAutosaveError] = useState<string | null>(null);
+
+  const markDirty = useCallback(() => {
+    setDirty(true);
+    // Editar invalida o snapshot do mount: o estado em tela é mais novo.
+    setRecoverable(null);
+    setAutosaveError(null);
+  }, []);
 
   const pagesInputRef = useRef<HTMLInputElement | null>(null);
   const coverInputRef = useRef<HTMLInputElement | null>(null);
@@ -128,12 +136,12 @@ export function useMangaChapterEditor({
 
   const updateChapterTitle = (title: string) => {
     setChapterTitle(title);
-    setDirty(true);
+    markDirty();
   };
 
   const updateReleaseDate = (date: string) => {
     setReleaseDate(date);
-    setDirty(true);
+    markDirty();
   };
 
   const updateChapterType = (type: MangaChapterType) => {
@@ -141,12 +149,12 @@ export function useMangaChapterEditor({
       return;
     }
     setChapterType(type);
-    setDirty(true);
+    markDirty();
   };
 
   const updateVisibility = (next: ChapterVisibility) => {
     setVisibility(next);
-    setDirty(true);
+    markDirty();
   };
 
   // Draft persistence: checa rascunho de metadados ao montar (< 24h)
@@ -166,7 +174,16 @@ export function useMangaChapterEditor({
         chapterType,
         visibility,
       });
-      if (saved) setSavedAt(saved);
+      if (saved) {
+        setSavedAt(saved);
+        setAutosaveError(null);
+        setDirty(false);
+        setRecoverable(null);
+      } else {
+        setAutosaveError(
+          'Falha ao salvar o rascunho local de metadados (armazenamento cheio ou bloqueado). As páginas só são gravadas ao publicar.'
+        );
+      }
     }, 1000);
     return () => clearTimeout(handle);
   }, [user.uid, isEditing, dirty, chapterTitle, releaseDate, chapterType, visibility, draftKey]);
@@ -436,6 +453,7 @@ export function useMangaChapterEditor({
     publish,
     recoverable,
     savedAt,
+    autosaveError,
     restoreDraft,
     discardStoredDraft,
   };

@@ -191,6 +191,7 @@ export function LightNovelChapterWizard({
         currentStep={editor.step}
         maxStep={editor.maxStep}
         savedAt={editor.savedAt}
+        autosaveError={editor.autosaveError}
         onGoToStep={editor.goToStep}
         onCancel={onCancel}
       />

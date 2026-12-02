@@ -1,10 +1,11 @@
-import { ChevronLeft, ChevronRight, Save } from 'lucide-react';
+import { AlertTriangle, ChevronLeft, ChevronRight, Save } from 'lucide-react';
 import { Button } from '../../ui/Button';
 
 interface NovelWizardFooterProps {
   currentStep: number;
   maxStep: number;
   savedAt: Date | null;
+  autosaveError?: string | null;
   onGoToStep: (step: number) => void;
   onCancel?: () => void;
 }
@@ -13,6 +14,7 @@ export function NovelWizardFooter({
   currentStep,
   maxStep,
   savedAt,
+  autosaveError,
   onGoToStep,
   onCancel,
 }: NovelWizardFooterProps) {
@@ -37,10 +39,19 @@ export function NovelWizardFooter({
       </div>
 
       <div className="flex items-center gap-3">
-        {savedAt && (
-          <span className="text-xs font-body tabular-nums text-[var(--mn-mute)] flex items-center gap-1">
-            <Save className="w-3.5 h-3.5" /> Salvo às {savedAt.toLocaleTimeString('pt-BR')}
+        {autosaveError ? (
+          <span
+            role="alert"
+            className="text-xs font-body text-[var(--mn-red)] flex items-center gap-1 max-w-[22rem]"
+          >
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> {autosaveError}
           </span>
+        ) : (
+          savedAt && (
+            <span className="text-xs font-body tabular-nums text-[var(--mn-mute)] flex items-center gap-1">
+              <Save className="w-3.5 h-3.5" /> Salvo às {savedAt.toLocaleTimeString('pt-BR')}
+            </span>
+          )
         )}
 
         {currentStep < 4 && (

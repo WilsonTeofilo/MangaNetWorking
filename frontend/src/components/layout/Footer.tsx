@@ -17,7 +17,7 @@ export function Footer() {
             </div>
             <p className="font-body text-xs text-[var(--mn-mute)] leading-relaxed">
               A banca digital do mangá independente brasileiro: leia direto dos
-              autores, apoie com membros e doações, sem pirataria e sem intermediários.
+              autores, sem pirataria e sem intermediários.
             </p>
           </div>
 

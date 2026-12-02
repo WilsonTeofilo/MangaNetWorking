@@ -67,7 +67,7 @@ export function useLightNovelEditor({
     return hasDraftBody ? 2 : 1;
   });
   const [chapterType, setChapterType] = useState<ChapterType>(draft?.chapterType ?? 'REGULAR');
-  const [chapterTitle, setChapterTitle] = useState(
+  const [chapterTitle, setChapterTitleState] = useState(
     draft?.title ??
       (resolvedNextChapterNumber === 1 ? 'Capítulo 1' : `Capítulo ${resolvedNextChapterNumber}`)
   );
@@ -96,6 +96,7 @@ export function useLightNovelEditor({
   const [success, setSuccess] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
+  const [autosaveError, setAutosaveError] = useState<string | null>(null);
   const [recoverable, setRecoverable] = useState<RecoverableNovelDraft | null>(null);
 
   const [dragIndex, setDragIndex] = useState<number | null>(null);
@@ -111,18 +112,27 @@ export function useLightNovelEditor({
   const draftKey = buildNovelDraftKey(user.uid, workId, draft?.chapterNumber);
   const prologueTaken = allExistingNumbers.includes(0) && editingNumber !== 0;
 
+  // Marca alteração pendente de autosave. Qualquer edição também invalida o
+  // snapshot capturado no mount: o conteúdo em tela é mais novo que ele.
+  const markDirty = useCallback(() => {
+    setDirty(true);
+    setRecoverable(null);
+    setAutosaveError(null);
+  }, []);
+
   // Atualiza sugestão automática de título quando volumes/capítulos chegam assincronamente
   const prevSuggestedNumberRef = useRef(resolvedNextChapterNumber);
+  const titleTouchedRef = useRef(false);
   useEffect(() => {
     if (isEditing) return;
     const prevNum = prevSuggestedNumberRef.current;
     if (prevNum !== resolvedNextChapterNumber) {
       prevSuggestedNumberRef.current = resolvedNextChapterNumber;
-      if (!dirty && chapterTitle === `Capítulo ${prevNum}`) {
-        setChapterTitle(`Capítulo ${resolvedNextChapterNumber}`);
+      if (!titleTouchedRef.current && chapterTitle === `Capítulo ${prevNum}`) {
+        setChapterTitleState(`Capítulo ${resolvedNextChapterNumber}`);
       }
     }
-  }, [isEditing, resolvedNextChapterNumber, dirty, chapterTitle]);
+  }, [isEditing, resolvedNextChapterNumber, chapterTitle]);
 
   // Sincroniza o volume padrão caso a lista chegue assincronamente
   useEffect(() => {
@@ -185,7 +195,7 @@ export function useLightNovelEditor({
     [maxStep]
   );
 
-  // Autosave
+  // Autosave local (localStorage): grava 1,2s após a última alteração.
   useEffect(() => {
     if (user.uid === 'guest' || !dirty) return;
     const handle = window.setTimeout(() => {
@@ -201,7 +211,18 @@ export function useLightNovelEditor({
         coverUrl,
         savedAt: new Date().toISOString(),
       });
-      if (saved) setSavedAt(new Date());
+      if (saved) {
+        setSavedAt(new Date());
+        setAutosaveError(null);
+        setDirty(false);
+        // O localStorage agora tem a versão mais recente; o aviso de restauração
+        // (capturado no mount) não pode mais sobrescrever o que está na tela.
+        setRecoverable(null);
+      } else {
+        setAutosaveError(
+          'Falha ao salvar o rascunho local (armazenamento cheio ou bloqueado). Use PUBLICAR para gravar no servidor.'
+        );
+      }
     }, 1200);
     return () => clearTimeout(handle);
   }, [
@@ -226,7 +247,8 @@ export function useLightNovelEditor({
 
   const restoreDraft = useCallback(() => {
     if (!recoverable) return;
-    setChapterTitle(recoverable.title);
+    titleTouchedRef.current = true;
+    setChapterTitleState(recoverable.title);
     setChapterType(recoverable.chapterType);
     setBlocks(recoverable.blocks);
     if (recoverable.authorNoteTop) setAuthorNoteTop(recoverable.authorNoteTop);
@@ -242,8 +264,6 @@ export function useLightNovelEditor({
     setRecoverable(null);
   }, [draftKey]);
 
-  const markDirty = useCallback(() => setDirty(true), []);
-
   const {
     updateBlock,
     addBlockAt,
@@ -252,10 +272,61 @@ export function useLightNovelEditor({
     handleIllustrationUpload,
   } = useNovelBlockActions({
     setBlocks,
-    setDirty,
+    setDirty: markDirty,
     setError,
     textareaRefs,
   });
+
+  // Setters públicos: toda alteração marca o editor como pendente de autosave e
+  // invalida o snapshot de restauração capturado no mount.
+  const updateChapterTitle = useCallback(
+    (value: string) => {
+      titleTouchedRef.current = true;
+      setChapterTitleState(value);
+      markDirty();
+    },
+    [markDirty]
+  );
+
+  const updateChapterType = useCallback(
+    (value: ChapterType) => {
+      setChapterType(value);
+      markDirty();
+    },
+    [markDirty]
+  );
+
+  const updateAuthorNoteTop = useCallback(
+    (value: string) => {
+      setAuthorNoteTop(value);
+      markDirty();
+    },
+    [markDirty]
+  );
+
+  const updateAuthorNoteBottom = useCallback(
+    (value: string) => {
+      setAuthorNoteBottom(value);
+      markDirty();
+    },
+    [markDirty]
+  );
+
+  const updateSelectedVolumeId = useCallback(
+    (value: string) => {
+      setSelectedVolumeId(value);
+      markDirty();
+    },
+    [markDirty]
+  );
+
+  const updateReleaseDate = useCallback(
+    (value: string) => {
+      setReleaseDate(value);
+      markDirty();
+    },
+    [markDirty]
+  );
 
   const handlePublish = useCallback(async () => {
     setError(null);
@@ -337,10 +408,13 @@ export function useLightNovelEditor({
     onSaved,
   ]);
 
-  const updateVisibility = useCallback((next: ChapterVisibility) => {
-    setVisibility(next);
-    setDirty(true);
-  }, []);
+  const updateVisibility = useCallback(
+    (next: ChapterVisibility) => {
+      setVisibility(next);
+      markDirty();
+    },
+    [markDirty]
+  );
 
   const selectCoverFile = useCallback((file: File) => {
     setCoverFile(file);
@@ -367,20 +441,20 @@ export function useLightNovelEditor({
     setStep,
     goToStep,
     chapterType,
-    setChapterType,
+    setChapterType: updateChapterType,
     chapterTitle,
-    setChapterTitle,
+    setChapterTitle: updateChapterTitle,
     blocks,
     authorNoteTop,
-    setAuthorNoteTop,
+    setAuthorNoteTop: updateAuthorNoteTop,
     authorNoteBottom,
-    setAuthorNoteBottom,
+    setAuthorNoteBottom: updateAuthorNoteBottom,
     selectedVolumeId,
-    setSelectedVolumeId,
+    setSelectedVolumeId: updateSelectedVolumeId,
     visibility,
     setVisibility: updateVisibility,
     releaseDate,
-    setReleaseDate,
+    setReleaseDate: updateReleaseDate,
     coverFile,
     setCoverFile,
     coverUrl,
@@ -395,6 +469,7 @@ export function useLightNovelEditor({
     success,
     dirty,
     savedAt,
+    autosaveError,
     recoverable,
     dragIndex,
     setDragIndex,
