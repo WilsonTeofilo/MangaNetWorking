@@ -7,6 +7,7 @@ import { useAppNavigation } from './components/app/useAppNavigation';
 import { PrivacyConsentGate } from './components/app/PrivacyConsentGate';
 import { GlobalAppNotices } from './components/app/GlobalAppNotices';
 import { AppTabRouter } from './components/app/AppTabRouter';
+import { AppErrorBoundary } from './components/common/AppErrorBoundary';
 
 const WorkDetailPage = lazy(() => import('./pages/WorkDetailPage').then((m) => ({ default: m.WorkDetailPage })));
 const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })));
@@ -150,7 +151,9 @@ export function App() {
   return (
     <AuthProvider>
       <ModalProvider>
-        <AppContent />
+        <AppErrorBoundary onResetHome={() => window.location.assign('/')}>
+          <AppContent />
+        </AppErrorBoundary>
       </ModalProvider>
     </AuthProvider>
   );
