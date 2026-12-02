@@ -38,6 +38,8 @@ export function useWorkComments({ workId, chapterId, onRequireAuth }: UseWorkCom
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [replyBody, setReplyBody] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [commentPendingDelete, setCommentPendingDelete] = useState<WorkCommentDto | null>(null);
+  const [deletingComment, setDeletingComment] = useState(false);
   const [editBody, setEditBody] = useState('');
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
 
@@ -191,8 +193,18 @@ export function useWorkComments({ workId, chapterId, onRequireAuth }: UseWorkCom
     }
   };
 
-  const removeComment = async (comment: WorkCommentDto) => {
-    if (!window.confirm('Excluir este comentário? As respostas continuam visíveis.')) return;
+  const requestDeleteComment = (comment: WorkCommentDto) => {
+    setCommentPendingDelete(comment);
+  };
+
+  const cancelDeleteComment = () => {
+    if (!deletingComment) setCommentPendingDelete(null);
+  };
+
+  const confirmDeleteComment = async () => {
+    const comment = commentPendingDelete;
+    if (!comment) return;
+    setDeletingComment(true);
     markBusy(comment.id, true);
     try {
       await workApi.deleteComment(workId, comment.id);
@@ -206,10 +218,12 @@ export function useWorkComments({ workId, chapterId, onRequireAuth }: UseWorkCom
       );
       setTotal((value) => Math.max(0, value - 1));
       setMessage('Comentário excluído.');
+      setCommentPendingDelete(null);
     } catch (err: any) {
       setError(err?.message || 'Não foi possível excluir o comentário.');
     } finally {
       markBusy(comment.id, false);
+      setDeletingComment(false);
     }
   };
 
@@ -262,7 +276,11 @@ export function useWorkComments({ workId, chapterId, onRequireAuth }: UseWorkCom
     toggleLike,
     startEdit,
     saveEdit,
-    removeComment,
+    commentPendingDelete,
+    deletingComment,
+    requestDeleteComment,
+    cancelDeleteComment,
+    confirmDeleteComment,
     reportComment,
   };
 }

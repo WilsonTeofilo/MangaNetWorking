@@ -412,8 +412,9 @@ class ChapterApplicationServiceTest {
     }
 
     @Test
-    @DisplayName("Deve bloquear leitura de capítulo em Early Access para usuário que não é membro")
+    @DisplayName("Deve bloquear leitura de capítulo em Early Access para usuário que não é membro quando monetização está ativa")
     void shouldBlockEarlyAccessChapterForNonMember() {
+        chapterService.configureMonetizationFlag(true);
         ChapterEntity ch = new ChapterEntity();
         ch.setId(UUID.randomUUID());
         ch.setWork(work);
@@ -432,6 +433,28 @@ class ChapterApplicationServiceTest {
         assertThrows(AccessDeniedException.class, () ->
                 chapterService.readChapter("cronicas-de-cyberpunk", 5, nonMemberUserId)
         );
+    }
+
+    @Test
+    @DisplayName("Com monetização desligada, capítulo agendado não consulta clube de membros e responde como não liberado")
+    void shouldTreatEarlyAccessAsScheduledReleaseWhenMonetizationDisabled() {
+        ChapterEntity ch = new ChapterEntity();
+        ch.setId(UUID.randomUUID());
+        ch.setWork(work);
+        ch.setChapterNumber(5);
+        ch.setTitle("Capítulo Agendado");
+        ch.setPublicReleaseAt(LocalDateTime.now().plusDays(7));
+
+        when(workRepository.findBySlug("cronicas-de-cyberpunk")).thenReturn(Optional.of(work));
+        when(chapterRepository.findByWorkIdAndChapterNumber(workId, 5)).thenReturn(Optional.of(ch));
+
+        UUID readerUserId = UUID.randomUUID();
+
+        assertThrows(ResourceNotFoundException.class, () ->
+                chapterService.readChapter("cronicas-de-cyberpunk", 5, readerUserId)
+        );
+        verify(membershipRepository, never()).existsBySubscriberIdAndCreatorIdAndStatusAndExpiresAtAfter(
+                any(), any(), any(), any());
     }
 
     @Test

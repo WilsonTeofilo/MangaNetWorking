@@ -4,6 +4,7 @@ import { CreatorPublishedChaptersList } from '../components/creator/CreatorPubli
 import { CreatorWorkPicker } from '../components/creator/CreatorWorkPicker';
 import { useCreatorChaptersData } from '../components/creator/useCreatorChaptersData';
 import { Button } from '../components/ui/Button';
+import { ConfirmModal } from '../components/ui/ConfirmModal';
 
 const ChapterPublishWizard = lazy(() =>
   import('../components/creator/ChapterPublishWizard').then((m) => ({ default: m.ChapterPublishWizard }))
@@ -126,7 +127,7 @@ export function CreatorChaptersPage() {
             loadingChapterNumber={data.loadingChapterNumber}
             onMoveChapterVolume={(ch, volId) => void data.handleMoveChapterVolume(ch, volId)}
             onEditChapter={(ch) => void data.handleEditChapter(ch)}
-            onDeleteChapter={(ch) => void data.removeChapter(ch)}
+            onDeleteChapter={(ch) => data.requestDeleteChapter(ch)}
             onToggleVisibility={(ch) => void data.handleToggleVisibility(ch)}
             togglingVisibilityId={data.togglingVisibilityId}
           />
@@ -164,6 +165,21 @@ export function CreatorChaptersPage() {
           </Suspense>
         </>
       )}
+
+      <ConfirmModal
+        open={data.chapterPendingDelete !== null}
+        title="Excluir Capítulo"
+        description={
+          data.chapterPendingDelete
+            ? `Excluir o capítulo #${data.chapterPendingDelete.chapterNumber}? As páginas dele saem do catálogo.`
+            : ''
+        }
+        confirmLabel={data.deletingChapter ? 'EXCLUINDO...' : 'EXCLUIR CAPÍTULO'}
+        tone="danger"
+        busy={data.deletingChapter}
+        onConfirm={() => void data.confirmDeleteChapter()}
+        onCancel={data.cancelDeleteChapter}
+      />
     </section>
   );
 }

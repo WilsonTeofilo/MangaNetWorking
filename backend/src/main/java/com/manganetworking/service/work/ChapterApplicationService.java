@@ -29,6 +29,7 @@ import com.manganetworking.service.work.dto.CreateChapterRequestDto;
 import com.manganetworking.service.work.dto.UpdateChapterRequestDto;
 import com.manganetworking.util.SanitizationUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -53,6 +54,14 @@ public class ChapterApplicationService {
     private final WorkAccessGuard workAccessGuard;
     private final ChapterContentSupport chapterContentSupport;
     private EngagementEventMongoRepository engagementEventRepository;
+    private boolean creatorMonetizationEnabled = false;
+
+    @Autowired(required = false)
+    void configureMonetizationFlag(
+            @Value("${platform.monetization.creator-enabled:false}") boolean creatorMonetizationEnabled
+    ) {
+        this.creatorMonetizationEnabled = creatorMonetizationEnabled;
+    }
 
     @Autowired(required = false)
     void setEngagementEventRepository(EngagementEventMongoRepository engagementEventRepository) {
@@ -328,7 +337,7 @@ public class ChapterApplicationService {
             throw new ResourceNotFoundException("Capítulo #" + chapterNumber + " não encontrado na obra " + slug);
         }
 
-        if (isEarlyAccess && !privilegedViewer) {
+        if (creatorMonetizationEnabled && isEarlyAccess && !privilegedViewer) {
             boolean isMember = currentUserId != null && author != null
                     && membershipRepository.existsBySubscriberIdAndCreatorIdAndStatusAndExpiresAtAfter(
                             currentUserId, author.getId(), MembershipStatus.ACTIVE, LocalDateTime.now());

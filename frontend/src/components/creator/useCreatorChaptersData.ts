@@ -33,6 +33,8 @@ export function useCreatorChaptersData() {
   const [editing, setEditing] = useState<ChapterDraft | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
   const [togglingVisibilityId, setTogglingVisibilityId] = useState<string | null>(null);
+  const [chapterPendingDelete, setChapterPendingDelete] = useState<PublishedChapterRow | null>(null);
+  const [deletingChapter, setDeletingChapter] = useState(false);
 
   const reloadWorks = () => {
     workApi
@@ -137,14 +139,19 @@ export function useCreatorChaptersData() {
     }
   };
 
-  const removeChapter = async (chapter: PublishedChapterRow) => {
+  const requestDeleteChapter = (chapter: PublishedChapterRow) => {
     if (!selectedWork) return;
-    if (
-      !window.confirm(
-        `Excluir o capítulo #${chapter.chapterNumber}? As páginas dele saem do catálogo.`
-      )
-    )
-      return;
+    setChapterPendingDelete(chapter);
+  };
+
+  const cancelDeleteChapter = () => {
+    if (!deletingChapter) setChapterPendingDelete(null);
+  };
+
+  const confirmDeleteChapter = async () => {
+    if (!selectedWork || !chapterPendingDelete) return;
+    const chapter = chapterPendingDelete;
+    setDeletingChapter(true);
     try {
       await workApi.deleteChapter(selectedWork.id, chapter.chapterNumber);
       setError(null);
@@ -152,10 +159,13 @@ export function useCreatorChaptersData() {
         current.filter((item) => item.chapterNumber !== chapter.chapterNumber)
       );
       setEditing(null);
+      setChapterPendingDelete(null);
       setReloadToken((t) => t + 1);
       reloadWorks();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Não foi possível excluir o capítulo.');
+    } finally {
+      setDeletingChapter(false);
     }
   };
 
@@ -231,7 +241,11 @@ export function useCreatorChaptersData() {
     triggerReload: () => setReloadToken((t) => t + 1),
     reloadWorks,
     handleEditChapter,
-    removeChapter,
+    chapterPendingDelete,
+    deletingChapter,
+    requestDeleteChapter,
+    cancelDeleteChapter,
+    confirmDeleteChapter,
     handleMoveChapterVolume,
     handleToggleVisibility,
     togglingVisibilityId,

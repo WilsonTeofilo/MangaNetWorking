@@ -24,6 +24,9 @@ export function useWorkDetailData({
   const [workLikes, setWorkLikes] = useState(Number(work.totalLikes ?? 0));
   const [favoritesCount, setFavoritesCount] = useState(Number(work.totalFavorites ?? 0));
   const [downloadingChapterId, setDownloadingChapterId] = useState<string | null>(null);
+  const [offlinePendingRemoval, setOfflinePendingRemoval] = useState<Chapter | null>(null);
+  const [removingOffline, setRemovingOffline] = useState(false);
+  const [offlineError, setOfflineError] = useState<string | null>(null);
   const [offlineChapterIds, setOfflineChapterIds] = useState<Set<string>>(() =>
     new Set(offlineStorage.getOfflineChapters().map((c) => c.chapterId))
   );
@@ -41,19 +44,35 @@ export function useWorkDetailData({
     if (!user?.isVip) {
       return;
     }
+    setOfflineError(null);
     if (offlineChapterIds.has(chapter.id)) {
-      if (window.confirm(`Deseja remover o capítulo #${chapter.number} do armazenamento offline?`)) {
-        await offlineStorage.removeOfflineChapter(chapter.id);
-      }
+      setOfflinePendingRemoval(chapter);
       return;
     }
     try {
       setDownloadingChapterId(chapter.id);
       await offlineStorage.downloadChapterOffline(chapter.id, work.id);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Falha ao baixar capítulo para leitura offline.');
+      setOfflineError(err instanceof Error ? err.message : 'Falha ao baixar capítulo para leitura offline.');
     } finally {
       setDownloadingChapterId(null);
+    }
+  };
+
+  const cancelRemoveOffline = () => {
+    if (!removingOffline) setOfflinePendingRemoval(null);
+  };
+
+  const confirmRemoveOffline = async () => {
+    if (!offlinePendingRemoval) return;
+    setRemovingOffline(true);
+    try {
+      await offlineStorage.removeOfflineChapter(offlinePendingRemoval.id);
+      setOfflinePendingRemoval(null);
+    } catch (err: unknown) {
+      setOfflineError(err instanceof Error ? err.message : 'Falha ao remover capítulo offline.');
+    } finally {
+      setRemovingOffline(false);
     }
   };
 
@@ -229,6 +248,11 @@ export function useWorkDetailData({
     handleChapterClick,
     offlineChapterIds,
     downloadingChapterId,
+    offlineError,
+    offlinePendingRemoval,
+    removingOffline,
     handleDownloadOffline,
+    cancelRemoveOffline,
+    confirmRemoveOffline,
   };
 }

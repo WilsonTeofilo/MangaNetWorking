@@ -11,6 +11,8 @@ import com.manganetworking.repository.jpa.ChapterRepository;
 import com.manganetworking.domain.enums.MembershipStatus;
 import com.manganetworking.repository.jpa.MembershipSubscriptionRepository;
 import com.manganetworking.service.session.SessionService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,6 +41,14 @@ public class ChapterFileAccessGuard {
     private final ChapterRepository chapterRepository;
     private final ChapterFileRepository chapterFileRepository;
     private final MembershipSubscriptionRepository membershipRepository;
+    private boolean creatorMonetizationEnabled = false;
+
+    @Autowired(required = false)
+    void configureMonetizationFlag(
+            @Value("${platform.monetization.creator-enabled:false}") boolean creatorMonetizationEnabled
+    ) {
+        this.creatorMonetizationEnabled = creatorMonetizationEnabled;
+    }
 
     public ChapterFileAccessGuard(
             ChapterRepository chapterRepository,
@@ -99,12 +109,12 @@ public class ChapterFileAccessGuard {
             return new AccessDecision(isAuthor || isModerator, true);
         }
 
-        // Early access: acessível apenas ao autor ou a membro ativo do autor.
+        // Capítulo agendado / Early access: antes da liberação pública só o autor (ou membro ativo se monetização estiver ligada) pode ler.
         if (chapter.isEarlyAccessForMembers()) {
-            if (isAuthor) {
+            if (isAuthor || isModerator) {
                 return new AccessDecision(true, true);
             }
-            if (userId == null || author == null) {
+            if (!creatorMonetizationEnabled || userId == null || author == null) {
                 return new AccessDecision(false, true);
             }
             boolean isActiveMember = membershipRepository.existsBySubscriberIdAndCreatorIdAndStatusAndExpiresAtAfter(

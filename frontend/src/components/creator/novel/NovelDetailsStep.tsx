@@ -189,7 +189,7 @@ export function NovelDetailsStep({
           }}
         />
         <p className="text-xs font-body text-[var(--mn-mute)] mt-1">
-          Deixe vazio ou com horário atual para publicar imediatamente. Se no futuro, ficará agendado para membros/público.
+          Deixe vazio ou com horário atual para publicar imediatamente. Se no futuro, ficará agendado até a data de liberação pública.
         </p>
       </div>
 

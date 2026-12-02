@@ -143,8 +143,9 @@ class ChapterFileAccessGuardTest {
     }
 
     @Test
-    @DisplayName("Página de capítulo em early access é negada para anônimo")
+    @DisplayName("Página de capítulo em early access é negada para anônimo quando monetização está ativa")
     void blocksEarlyAccessAnonymously() {
+        guard.configureMonetizationFlag(true);
         chapterFilePointsTo("page.jpg", chapterReleasingAt(LocalDateTime.now().plusDays(5)));
 
         assertFalse(guard.canRead("page.jpg"));
@@ -153,6 +154,7 @@ class ChapterFileAccessGuardTest {
     @Test
     @DisplayName("Página de capítulo em early access é liberada para membro ativo do autor")
     void allowsEarlyAccessForMember() {
+        guard.configureMonetizationFlag(true);
         UUID userId = UUID.randomUUID();
         authenticateAs(userId, null, false);
         chapterFilePointsTo("page.jpg", chapterReleasingAt(LocalDateTime.now().plusDays(5)));
@@ -164,8 +166,9 @@ class ChapterFileAccessGuardTest {
     }
 
     @Test
-    @DisplayName("Página de capítulo em early access é negada para não-membro autenticado")
+    @DisplayName("Página de capítulo em early access é negada para não-membro autenticado quando monetização está ativa")
     void blocksEarlyAccessForNonMember() {
+        guard.configureMonetizationFlag(true);
         UUID userId = UUID.randomUUID();
         authenticateAs(userId, null, false);
         chapterFilePointsTo("page.jpg", chapterReleasingAt(LocalDateTime.now().plusDays(5)));
@@ -179,10 +182,22 @@ class ChapterFileAccessGuardTest {
     @Test
     @DisplayName("Página de early access é liberada para o próprio autor (sem exigir assinatura)")
     void allowsEarlyAccessForAuthor() {
+        guard.configureMonetizationFlag(true);
         authenticateAs(UUID.randomUUID(), authorCreatorId, true);
         chapterFilePointsTo("page.jpg", chapterReleasingAt(LocalDateTime.now().plusDays(5)));
 
         assertTrue(guard.canRead("page.jpg"));
+    }
+
+    @Test
+    @DisplayName("Com monetização desligada, capítulo agendado continua bloqueado sem consultar clube de membros")
+    void doesNotConsultMembershipWhenMonetizationDisabled() {
+        UUID userId = UUID.randomUUID();
+        authenticateAs(userId, null, false);
+        chapterFilePointsTo("page.jpg", chapterReleasingAt(LocalDateTime.now().plusDays(5)));
+
+        assertFalse(guard.canRead("page.jpg"));
+        verifyNoInteractions(membershipRepository);
     }
 
     @Test

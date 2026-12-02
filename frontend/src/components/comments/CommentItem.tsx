@@ -1,5 +1,6 @@
 import { Flag, Heart, MessageSquare, Pencil, Star, Trash2 } from 'lucide-react';
 import { WorkCommentDto } from '../../api/workApi';
+import { FEATURE_FLAGS } from '../../config/featureFlags';
 import { CommentReplyForm } from './CommentReplyForm';
 
 interface CommentItemProps {
@@ -69,7 +70,7 @@ export function CommentItem({
         <span className="font-pixel text-[11px] text-[var(--mn-yellow)] uppercase">
           @{comment.username}
         </span>
-        {comment.subscriber && (
+        {FEATURE_FLAGS.creatorMonetization && comment.subscriber && (
           <span
             title="Assinante ativo deste criador"
             className="inline-flex items-center gap-1 font-pixel text-[10px] uppercase text-[var(--mn-yellow)]"

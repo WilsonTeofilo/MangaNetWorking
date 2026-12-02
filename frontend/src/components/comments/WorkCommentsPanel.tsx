@@ -1,6 +1,7 @@
 import { ChevronDown, MessageSquare, Send } from 'lucide-react';
 import { useWorkComments } from './useWorkComments';
 import { CommentItem } from './CommentItem';
+import { ConfirmModal } from '../ui/ConfirmModal';
 
 interface WorkCommentsPanelProps {
   workId: string;
@@ -49,7 +50,11 @@ export function WorkCommentsPanel({
     toggleLike,
     startEdit,
     saveEdit,
-    removeComment,
+    commentPendingDelete,
+    deletingComment,
+    requestDeleteComment,
+    cancelDeleteComment,
+    confirmDeleteComment,
     reportComment,
   } = useWorkComments({ workId, chapterId, onRequireAuth });
 
@@ -156,7 +161,7 @@ export function WorkCommentsPanel({
               }}
               saveEdit={saveEdit}
               toggleLike={toggleLike}
-              deleteComment={removeComment}
+              deleteComment={requestDeleteComment}
               reportComment={reportComment}
               startReply={(id) => {
                 setReplyingTo(id);
@@ -187,6 +192,17 @@ export function WorkCommentsPanel({
           <ChevronDown size={12} /> {loadingMore ? 'CARREGANDO...' : 'CARREGAR MAIS'}
         </button>
       )}
+
+      <ConfirmModal
+        open={commentPendingDelete !== null}
+        title="Excluir Comentário"
+        description="Excluir este comentário? As respostas continuam visíveis."
+        confirmLabel={deletingComment ? 'EXCLUINDO...' : 'EXCLUIR'}
+        tone="danger"
+        busy={deletingComment}
+        onConfirm={() => void confirmDeleteComment()}
+        onCancel={cancelDeleteComment}
+      />
     </section>
   );
 }

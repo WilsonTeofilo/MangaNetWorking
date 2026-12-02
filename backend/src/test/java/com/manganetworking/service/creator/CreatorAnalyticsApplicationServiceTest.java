@@ -69,6 +69,8 @@ class CreatorAnalyticsApplicationServiceTest {
 
         work = new WorkEntity();
         work.setId(UUID.randomUUID());
+
+        analyticsService.configureMonetizationFlag(true);
     }
 
     private EngagementEventDocument read(String userId, int page) {
@@ -464,6 +466,25 @@ class CreatorAnalyticsApplicationServiceTest {
         assertThat(response.netDonationsBrl()).isZero();
         assertThat(response.netMembershipsBrl()).isZero();
         assertThat(response.netWithdrawalsBrl()).isZero();
+        assertThat(response.walletBalanceBrl()).isZero();
+        assertThat(response.monthlyMembersCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("nasce fail-closed (monetização desligada) antes da injeção Spring")
+    void shouldDefaultToFailClosedWithoutSpringFlagInjection() {
+        CreatorAnalyticsApplicationService freshService = new CreatorAnalyticsApplicationService(
+                creatorRepository, workRepository, chapterRepository,
+                engagementEventRepository, financialLedgerRepository
+        );
+        when(creatorRepository.findById(creatorId)).thenReturn(Optional.of(creator));
+        when(workRepository.findAllByAuthorId(creatorId)).thenReturn(List.of());
+
+        CreatorAnalyticsResponseDto response = freshService.getAnalytics(creatorId, 7);
+
+        verify(financialLedgerRepository, never())
+                .findAllByCreatorIdAndCreatedAtGreaterThanEqualOrderByCreatedAtDesc(any(), any());
+        assertThat(response.netDonationsBrl()).isZero();
         assertThat(response.walletBalanceBrl()).isZero();
         assertThat(response.monthlyMembersCount()).isZero();
     }

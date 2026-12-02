@@ -105,7 +105,7 @@ export function CreatorOverviewTab({
               NENHUMA OBRA CADASTRADA AINDA
             </p>
             <p className="font-body text-xs text-[var(--mn-mute)] max-w-md mx-auto">
-              Sua bancada está vazia. Publique seu primeiro mangá ou light novel para começar a receber visualizações e apoio de membros.
+              Sua bancada está vazia. Publique seu primeiro mangá ou light novel para começar a receber visualizações, curtidas e feedback dos leitores.
             </p>
             <Button
               type="button"
