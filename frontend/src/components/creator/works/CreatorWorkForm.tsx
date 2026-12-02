@@ -357,8 +357,8 @@ export function CreatorWorkForm({
         )
       )}
 
-      <Button type="submit" variant="primary" disabled={saving}>
-        {saving ? 'SALVANDO...' : editingId ? 'SALVAR CONFIGURAÇÃO DA OBRA' : 'LANÇAR OBRA NO CATÁLOGO'}
+      <Button type="submit" variant="primary" disabled={saving || Boolean(createdWorkId)}>
+        {saving ? 'SALVANDO...' : createdWorkId ? 'OBRA CRIADA!' : editingId ? 'SALVAR CONFIGURAÇÃO DA OBRA' : 'LANÇAR OBRA NO CATÁLOGO'}
       </Button>
     </form>
   );

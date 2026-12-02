@@ -1,6 +1,8 @@
-import { MessageSquare, Terminal, X } from 'lucide-react';
+import { useEffect } from 'react';
+import { ArrowLeft, MessageSquare, Terminal, X } from 'lucide-react';
 import { EditorBlock, getSeparatorGlyph } from './novelEditorTypes';
 import { ProseInlineRenderer } from '../../reader/ProseInlineRenderer';
+import { Button } from '../../ui/Button';
 
 interface NovelReaderPreviewModalProps {
   isOpen: boolean;
@@ -19,22 +21,55 @@ export function NovelReaderPreviewModal({
   authorNoteBottom,
   onClose,
 }: NovelReaderPreviewModalProps) {
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/90 flex flex-col p-4 sm:p-6 overflow-y-auto">
-      <div className="max-w-2xl mx-auto w-full space-y-6">
-        <div className="flex items-center justify-between border-b border-[var(--mn-line)] pb-3">
-          <span className="font-pixel text-[12px] text-[var(--mn-yellow)] uppercase">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Prévia do leitor"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          onClose();
+        }
+      }}
+      className="fixed inset-0 z-50 bg-black/90 flex flex-col p-4 sm:p-6 overflow-y-auto cursor-pointer"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="max-w-2xl mx-auto w-full bg-[var(--mn-ink)] border-2 border-[var(--mn-line)] p-5 sm:p-8 space-y-6 cursor-default shadow-[8px_8px_0_rgba(0,0,0,0.65)] my-auto"
+      >
+        <div className="sticky top-0 z-10 -mx-5 -mt-5 sm:-mx-8 sm:-mt-8 px-5 sm:px-8 py-3 bg-[var(--mn-ink)]/95 backdrop-blur border-b-2 border-[var(--mn-line)] flex items-center justify-between gap-3">
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={onClose}
+            className="inline-flex items-center gap-1.5 !px-3 !py-1.5 text-xs"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>VOLTAR AO EDITOR</span>
+          </Button>
+          <span className="font-pixel text-[11px] text-[var(--mn-yellow)] uppercase">
             PRÉVIA DO LEITOR
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 hover:text-[var(--mn-yellow)]"
+            className="p-1.5 border border-[var(--mn-line)] text-[var(--mn-mute)] hover:text-[var(--mn-yellow)] hover:border-[var(--mn-yellow)] transition-colors cursor-pointer"
             aria-label="Fechar prévia"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
@@ -112,6 +147,18 @@ export function NovelReaderPreviewModal({
               </div>
             </aside>
           )}
+        </div>
+
+        <div className="pt-4 border-t-2 border-[var(--mn-line)] flex justify-end">
+          <Button
+            type="button"
+            variant="primary"
+            onClick={onClose}
+            className="inline-flex items-center gap-1.5 !px-5 !py-2 text-xs"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>VOLTAR AO EDITOR</span>
+          </Button>
         </div>
       </div>
     </div>
