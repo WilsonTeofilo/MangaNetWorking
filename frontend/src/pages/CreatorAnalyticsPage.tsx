@@ -28,6 +28,7 @@ import { CreatorRealtimeSidebar } from '../components/analytics/CreatorRealtimeS
 import { CreatorRetentionCurve } from '../components/analytics/CreatorRetentionCurve';
 import { FinanceRow, StatCard } from '../components/analytics/StatCard';
 import { PERIODS, useCreatorAnalyticsData } from '../components/analytics/useCreatorAnalyticsData';
+import { FEATURE_FLAGS } from '../config/featureFlags';
 
 /**
  * Análises do canal do criador — no espírito do Studio (visão geral do conteúdo,
@@ -259,18 +260,20 @@ export function CreatorAnalyticsPage() {
                   </Win>
                 </div>
 
-                <Win title="FINANCEIRO DA JANELA">
-                  <dl className="grid gap-3 font-body text-sm sm:grid-cols-2">
-                    <FinanceRow label="Doações" value={brl(Number(data.netDonationsBrl))} />
-                    <FinanceRow label="Membros" value={brl(Number(data.netMembershipsBrl))} />
-                    <FinanceRow label="Saques" value={brl(Number(data.netWithdrawalsBrl))} />
-                    <FinanceRow label="Saldo disponível" value={brl(Number(data.walletBalanceBrl))} highlight />
-                  </dl>
-                  <p className="mt-3 font-body text-[11px] text-[var(--mn-mute)]">
-                    Somente lançamentos reais do ledger financeiro. Nenhuma receita é estimada a
-                    partir de visualizações.
-                  </p>
-                </Win>
+                {FEATURE_FLAGS.creatorMonetization && (
+                  <Win title="FINANCEIRO DA JANELA">
+                    <dl className="grid gap-3 font-body text-sm sm:grid-cols-2">
+                      <FinanceRow label="Doações" value={brl(Number(data.netDonationsBrl))} />
+                      <FinanceRow label="Membros" value={brl(Number(data.netMembershipsBrl))} />
+                      <FinanceRow label="Saques" value={brl(Number(data.netWithdrawalsBrl))} />
+                      <FinanceRow label="Saldo disponível" value={brl(Number(data.walletBalanceBrl))} highlight />
+                    </dl>
+                    <p className="mt-3 font-body text-[11px] text-[var(--mn-mute)]">
+                      Somente lançamentos reais do ledger financeiro. Nenhuma receita é estimada a
+                      partir de visualizações.
+                    </p>
+                  </Win>
+                )}
               </>
             ) : (
               <CreatorDetailedWorksList works={works} />
