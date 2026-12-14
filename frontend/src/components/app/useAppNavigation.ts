@@ -190,6 +190,11 @@ export function useAppNavigation() {
       setPublicProfileUsername(state.profileUsername || '');
 
       if (state.workSlug) {
+        if (state.workSlug === selectedWork?.slug && state.chapterNumber == null) {
+          setReadingChapter(null);
+          setReadingStartPage(undefined);
+          return;
+        }
         workApi
           .getWorkBySlug(state.workSlug)
           .then((dto) => {
@@ -214,7 +219,7 @@ export function useAppNavigation() {
 
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [currentTab]);
+  }, [currentTab, selectedWork?.slug]);
 
   useEffect(() => {
     const onOpenWork = (event: Event) => {
@@ -225,6 +230,7 @@ export function useAppNavigation() {
         .then((dto) => {
           setCurrentTab('feed');
           setSelectedWork(mapWorkDetailsToWork(dto));
+          window.history.pushState({ tab: 'feed', workSlug: slug }, '', window.location.pathname);
           setReadingChapter(null);
           setReadingStartPage(undefined);
         })

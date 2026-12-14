@@ -5,6 +5,7 @@ import { userApi, ReadingProgressDto } from '../../api/authApi';
 import { mapChapterSummary, mapVolumeSummary } from '../../utils/apiMappers';
 import { useAuth } from '../../context/AuthContext';
 import { offlineStorage } from '../../services/offlineStorage';
+import { ApiError } from '../../api/client';
 
 export interface UseWorkDetailDataProps {
   work: Work;
@@ -53,6 +54,8 @@ export function useWorkDetailData({
     }
     try {
       setDownloadingChapterId(chapter.id);
+      // O leitor é uma rota lazy. Carregue seu módulo enquanto ainda há conexão.
+      await import('../../pages/ReaderPage');
       await offlineStorage.downloadChapterOffline(chapter.id, work.id, accountId);
     } catch (err: unknown) {
       setOfflineError(err instanceof Error ? err.message : 'Falha ao baixar capítulo para leitura offline.');
@@ -104,17 +107,21 @@ export function useWorkDetailData({
         setWorkLikes(Number(dto.totalLikes ?? 0));
         setFavoritesCount(Number(dto.totalFavorites ?? 0));
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (!active) return;
+        const saved = error instanceof ApiError ? [] : offlineStorage.getOfflineChapters(accountId);
+        const available = work.chapters?.filter(chapter =>
+          saved.some(item => item.workId === work.id && item.chapterId === chapter.id)
+        ) ?? [];
         setChaptersError(true);
-        setRealChapters([]);
+        setRealChapters(available);
         setRealVolumes([]);
       });
 
     return () => {
       active = false;
     };
-  }, [work.slug]);
+  }, [work.slug, work.id, work.chapters, accountId]);
 
   const isFavorited = user.favorites.includes(work.id);
 
