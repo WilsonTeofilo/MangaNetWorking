@@ -1,5 +1,19 @@
 # ROADMAP DE FASES — MangaNetWorking
 
+## 14/12/2026 — Experiência de leitura e publicação em develop
+
+Estado dos commits 3eef8fb a 305ed8f. Os diagnósticos e planos anteriores permanecem abaixo como histórico.
+
+| Frente | Alterações e verificações |
+|---|---|
+| UX-01 a UX-03 | Mangá com validação antes do envio, ordenação e ampliação das páginas. Light novel com inserção de blocos, estimativa de leitura e prévia móvel. Salvamento local ao sair do editor, recuperação de texto, notas, volume, data e capa já enviada. Arquivos ainda locais precisam ser selecionados novamente. |
+| UX-04 e UX-05 | Histórico do workspace por obra, formato e aba. Confirmação após salvar, preservação do capítulo privado e validação da data futura ao agendar. |
+| UX-06 e UX-07 | Navegação ao final do capítulo, quatro temas, marcações por conta, ampliação de ilustrações e retorno do foco. |
+| UX-09 e UX-11 | Seletor único de formato no catálogo, retomada pela biblioteca, ajustes de hierarquia e navegação responsiva. |
+| UX-08, UX-10 e UX-12 em validação | Conta de teste local com duas obras criadas via API. No navegador, verificados salvamento local de prosa, retorno aos rascunhos pelo histórico, envio de página de mangá, salvamento privado e reabertura dos dois capítulos para edição. Exclusão da conta de teste com HTTP 200. Chrome local em 320, 375, 768, 1024 e 1440 px. Configurações do leitor sem rolagem horizontal e retorno do foco com Esc. Faltam troca de contas no navegador, leitor de tela, zoom real de 200% e ensaios no Galaxy A10 e PC de primeira geração. |
+
+Build do frontend em cópia do Git aprovado, 192 testes em 38 suítes. O arquivo principal mede 103,85 kB minificado (29,15 kB gzip), além de React, ícones e demais dependências. Editores carregados sob demanda. A pasta local inclui alterações de segurança independentes, com 207 testes do frontend em 42 suítes.
+
 > **Documento único de execução.** Substitui as pastas `backend/tasks/`, `frontend/tasks/` e os relatórios por worker.
 > Estado do repositório conferido em 18/11/2026: branch `develop`, commit-base `79c5e43`, com correções locais ainda **não commitadas**. Onde não houve execução, está marcado **NÃO VERIFICADO**.
 
