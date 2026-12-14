@@ -1,6 +1,10 @@
 ﻿# Smoke Test E2E Automatizado - MangaNetWorking
+param([string]$BaseUrl = "http://localhost:8085")
 $ErrorActionPreference = "Stop"
-$baseUrl = "http://localhost:8085"
+$baseUrl = $BaseUrl.TrimEnd('/')
+if (([uri]$baseUrl).Host -notin @('localhost', '127.0.0.1', '::1')) {
+    throw 'Este smoke cria dados descartaveis e so pode rodar na stack local.'
+}
 
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host "       SMOKE TEST E2E COMPLETO - MANGANETWORKING          " -ForegroundColor Cyan
@@ -11,7 +15,6 @@ $timestamp = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
 # "Address not found" para ninguem.
 $testEmail = "smoke_creator_$timestamp@example.invalid"
 $testPassword = "Smoke safe phrase 2026!"
-$policy = Invoke-RestMethod -Uri "$baseUrl/api/auth/policy" -Method Get
 
 # ---------------------------------------------------------------------------
 # MODO DE E-MAIL: o smoke NUNCA pode disparar mensagem real.
@@ -23,6 +26,18 @@ $policy = Invoke-RestMethod -Uri "$baseUrl/api/auth/policy" -Method Get
 # ---------------------------------------------------------------------------
 $script:mailModeSwitched = $false
 $script:originalMailEnabled = $null
+$script:smokeAuthenticated = $false
+
+function Remove-SmokeAccount {
+    if (-not $script:smokeAuthenticated) { return }
+    try {
+        Invoke-RestMethod -Uri "$baseUrl/api/users/me" -Method Delete -WebSession $webSession | Out-Null
+        $script:smokeAuthenticated = $false
+        Write-Host "[cleanup] Conta descartavel do smoke excluida." -ForegroundColor Green
+    } catch {
+        Write-Host "[cleanup] Nao foi possivel excluir a conta descartavel desta execucao." -ForegroundColor Yellow
+    }
+}
 
 function Get-BackendEnv([string]$name) {
     # Chamadas nativas (docker) escrevem avisos em stderr: com ErrorActionPreference=Stop
@@ -60,8 +75,16 @@ function Set-BackendMailEnabled([bool]$enabled) {
     $ErrorActionPreference = 'Continue'
     try {
         $env:PLATFORM_MAIL_ENABLED = if ($enabled) { 'true' } else { 'false' }
-        docker compose up -d --force-recreate backend 2>&1 | Out-Null
-        Wait-BackendReady | Out-Null
+        docker compose up -d --no-deps --force-recreate --wait backend 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'Nao foi possivel atualizar o backend.' }
+        if ((Get-BackendEnv 'PLATFORM_MAIL_ENABLED') -ne $env:PLATFORM_MAIL_ENABLED) {
+            throw 'O modo de e-mail do container diverge do modo solicitado.'
+        }
+        if (([uri]$baseUrl).Port -eq 5180) {
+            docker compose restart frontend 2>&1 | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw 'Nao foi possivel reconectar o proxy ao backend.' }
+        }
+        if (-not (Wait-BackendReady)) { throw 'Backend indisponivel apos atualizar o modo de e-mail.' }
     } finally {
         $ErrorActionPreference = $previous
     }
@@ -77,6 +100,7 @@ function Restore-MailMode {
 
 # Falha padronizada: devolve o modo de e-mail antes de sair.
 function Fail([string]$message) {
+    Remove-SmokeAccount
     Restore-MailMode
     Write-Host " FALHA ($message)" -ForegroundColor Red
     exit 1
@@ -85,25 +109,41 @@ function Fail([string]$message) {
 # Qualquer erro inesperado (inclusive de uma chamada HTTP que estoura o limite)
 # tambem precisa devolver o modo de e-mail original antes de encerrar.
 trap {
+    $failure = $_
+    $failedAt = $failure.InvocationInfo.ScriptLineNumber
+    $apiMessage = $null
+    try {
+        $errorJson = $failure.ErrorDetails.Message
+        if (-not $errorJson -and $failure.Exception.Response) {
+            $errorReader = New-Object System.IO.StreamReader($failure.Exception.Response.GetResponseStream())
+            $errorJson = $errorReader.ReadToEnd()
+            $errorReader.Dispose()
+        }
+        $apiMessage = ($errorJson | ConvertFrom-Json).message
+    } catch { }
+    Remove-SmokeAccount
     Restore-MailMode
-    Write-Host " ERRO NAO TRATADO: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host " ERRO NAO TRATADO: $($failure.Exception.Message)" -ForegroundColor Red
+    Write-Host " Linha do smoke: $failedAt" -ForegroundColor Red
+    if ($apiMessage) { Write-Host " Resposta: $apiMessage" -ForegroundColor Red }
     exit 1
 }
 
+if (-not (Wait-BackendReady)) { throw 'Backend indisponivel: smoke nao iniciado.' }
+$policy = Invoke-RestMethod -Uri "$baseUrl/api/auth/policy" -Method Get
 $mailHost = Get-BackendEnv 'MAIL_HOST'
 $mailEnabled = Get-BackendEnv 'PLATFORM_MAIL_ENABLED'
+if ($mailEnabled -notin @('true', 'false') -or ($mailEnabled -eq 'true' -and -not $mailHost)) {
+    throw 'Modo de e-mail da stack Compose local nao confirmado. Smoke cancelado antes do cadastro.'
+}
 $script:originalMailEnabled = $mailEnabled
 $usesRealSmtp = ($mailEnabled -ne 'false') `
-    -and [bool]$mailHost `
-    -and ($mailHost -ne 'mailpit') `
-    -and ($mailHost -notlike '*localhost*') `
-    -and ($mailHost -notlike '127.0.0.1*') `
-    -and ($mailHost -notlike '*.invalid')
+    -and ($mailHost -ne 'mailpit')
 
 if ($usesRealSmtp) {
     Write-Host "[mail] SMTP real detectado ($mailHost): o smoke roda com o Dev Outbox para nao enviar e-mail de verdade." -ForegroundColor Yellow
-    Set-BackendMailEnabled $false
     $script:mailModeSwitched = $true
+    Set-BackendMailEnabled $false
     Write-Host "[mail] Dev Outbox ativo (PLATFORM_MAIL_ENABLED=false)." -ForegroundColor Green
 }
 
@@ -173,7 +213,17 @@ $regBody = @{
     birthDate = "1995-07-20"
 } | ConvertTo-Json
 
-$regResp = Invoke-RestMethod -Uri "$baseUrl/api/auth/register" -Method Post -Body $regBody -ContentType "application/json"
+$registrationDeadline = (Get-Date).AddMinutes(11)
+while ($true) {
+    try {
+        $regResp = Invoke-RestMethod -Uri "$baseUrl/api/auth/register" -Method Post -Body $regBody -ContentType "application/json; charset=utf-8"
+        break
+    } catch {
+        if ([int]$_.Exception.Response.StatusCode -ne 429 -or (Get-Date) -ge $registrationDeadline) { throw }
+        Write-Host "`n[otp] Limite ativo: aguardando 60 s antes de repetir o cadastro descartavel." -ForegroundColor Yellow
+        Start-Sleep -Seconds 60
+    }
+}
 if ($regResp.status -ne "2FA_REQUIRED") {
     Fail "Esperado status 2FA_REQUIRED, recebido: $($regResp.status)"
 }
@@ -199,6 +249,7 @@ if ($authResp.status -ne "AUTHENTICATED") {
     Fail "Status esperado AUTHENTICATED, recebido: $($authResp.status)"
 }
 $creatorId = $authResp.user.creatorId
+$script:smokeAuthenticated = $true
 Write-Host " SUCESSO (Usuário: $($authResp.user.name), Creator ID: $creatorId)" -ForegroundColor Green
 
 # 5. Consulta de Identidade Segura (/api/auth/me)
@@ -212,22 +263,24 @@ if (-not $meResp.isCreator) {
 }
 Write-Host " SUCESSO (isCreator: $($meResp.isCreator), Handle: $($meResp.creatorHandle))" -ForegroundColor Green
 
-# 6. Step-Up 2FA em Ação Crítica: Alteração de Chave PIX
-Write-Host "[6/12] Testando Step-Up 2FA para atualização de chave PIX..." -NoNewline
-# O mesmo OTP de LOGIN não autoriza troca de PIX. Aguarda o cooldown da emissão do cadastro.
-Start-Sleep -Seconds 61
-$null = Invoke-RestMethod -Uri "$baseUrl/api/auth/2fa/request" -Method Post -WebSession $webSession
-
-$pixOtp = Get-LatestOtp $testEmail
-
+# 6. A flag financeira deve bloquear PIX, inclusive sem OTP valido.
+# O fluxo Step-Up permanece coberto pela suite backend; nao o ativamos neste smoke.
+Write-Host "[6/12] Testando bloqueio do PIX desativado..." -NoNewline
 $pixBody = @{
     pixKey = "chave.pix.$timestamp@banco.com"
     pixKeyType = "EMAIL"
-    twoFactorCode = $pixOtp
+    twoFactorCode = "000000"
 } | ConvertTo-Json
 
-$pixResp = Invoke-RestMethod -Uri "$baseUrl/api/creators/pix-key" -Method Put -Body $pixBody -ContentType "application/json" -WebSession $webSession
-Write-Host " SUCESSO (Chave PIX atualizada com Step-Up 2FA)" -ForegroundColor Green
+try {
+    Invoke-RestMethod -Uri "$baseUrl/api/creators/pix-key" -Method Put -Body $pixBody -ContentType "application/json" -WebSession $webSession | Out-Null
+    Fail "PIX nao deveria aceitar mutacao no modelo financeiro desativado"
+} catch {
+    if ([int]$_.Exception.Response.StatusCode -ne 410) {
+        Fail "Esperado HTTP 410 no PIX desativado"
+    }
+}
+Write-Host " SUCESSO (PIX permanece desativado, HTTP 410; nenhuma mutacao financeira)" -ForegroundColor Green
 
 # 7. Upload de Imagem Real com Validação de Magic Bytes
 Write-Host "[7/12] Realizando upload de imagem PNG com magic bytes válidos..." -NoNewline
@@ -287,22 +340,54 @@ Write-Host " SUCESSO (Work ID: $workId, Slug: $($workResp.slug))" -ForegroundCol
 
 # 9. Publicação de Capítulo e Proteção via ChapterFileAccessGuard
 Write-Host "[9/12] Publicando capítulo e vinculando páginas..." -NoNewline
+# REGULAR exige 14 paginas publicadas; cada upload tem nome proprio no storage real.
+$chapterPages = @(1..14 | ForEach-Object {
+    $pageUpload = Invoke-RestMethod -Uri $uploadUrl -Method Post -Body ([byte[]]$bodyBytes) -ContentType "multipart/form-data; boundary=$boundary" -WebSession $webSession
+    $pageUpload.url
+})
 $chapBody = @{
     chapterNumber = 1
     title = "Capítulo 1 - Genesis"
     coverUrl = $coverUrl
-    pages = @($coverUrl)
+    pages = $chapterPages
     publicReleaseAt = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ss")
 } | ConvertTo-Json
 
-$chapResp = Invoke-RestMethod -Uri "$baseUrl/api/works/$workId/chapters" -Method Post -Body $chapBody -ContentType "application/json" -WebSession $webSession
-Write-Host " SUCESSO (Capítulo #1 criado com páginas vinculadas)" -ForegroundColor Green
-
-# 10. Endpoint financeiro desativado deve responder HTTP 410 Gone
-Write-Host "[10/12] Confirmando bloqueio de endpoint financeiro desativado (HTTP 410)..." -NoNewline
-$pixBody = @{ pixKey = "12345678909" } | ConvertTo-Json
+$chapResp = Invoke-RestMethod -Uri "$baseUrl/api/works/$workId/chapters" -Method Post -Body $chapBody -ContentType "application/json; charset=utf-8" -WebSession $webSession
+# A mesma fixture valida privacidade e beta via proxy, sem tocar em obras reais.
+$privateBody = @{ visibility = 'PRIVATE' } | ConvertTo-Json
+$null = Invoke-RestMethod -Uri "$baseUrl/api/works/$workId/chapters/1/visibility" -Method Patch -Body $privateBody -ContentType 'application/json' -WebSession $webSession
 try {
-    Invoke-RestMethod -Uri "$baseUrl/api/creators/pix-key" -Method Put -Body $pixBody -ContentType "application/json" -WebSession $webSession
+    Invoke-WebRequest -Uri "$baseUrl$($chapterPages[0])" -UseBasicParsing | Out-Null
+    Fail 'Storage privado acessivel anonimamente'
+} catch {
+    if ([int]$_.Exception.Response.StatusCode -ne 403) { Fail 'Storage privado deveria retornar 403' }
+}
+$beta = Invoke-RestMethod -Uri "$baseUrl/api/works/$workId/chapters/1/beta-token" -Method Post -WebSession $webSession
+$rawBeta = $beta.readerUrl.Substring('/read-beta/'.Length)
+$betaChapter = Invoke-RestMethod -Uri "$baseUrl/api/beta-reader/$rawBeta" -Method Get
+$betaPages = $betaChapter.pagesJson | ConvertFrom-Json
+if ($betaPages.Count -ne 14 -or -not $betaPages[0].StartsWith("/api/beta-reader/$rawBeta/files/")) {
+    Fail 'Beta nao forneceu URLs restritas ao token'
+}
+$betaImage = Invoke-WebRequest -Uri "$baseUrl$($betaPages[0])" -UseBasicParsing
+if ($betaImage.Headers['Content-Type'] -notlike 'image/png*' -or $betaImage.Headers['Cache-Control'] -notlike '*no-store*') {
+    Fail 'Imagem beta sem MIME/cache esperado'
+}
+if (([byte[]]$betaImage.Content).Length -eq 0 -or ([byte[]]$betaImage.Content)[0] -ne 0x89) { Fail 'Imagem beta sem bytes PNG' }
+$null = Invoke-RestMethod -Uri "$baseUrl/api/works/$workId/beta-tokens/$($beta.tokenId)" -Method Delete -WebSession $webSession
+try {
+    Invoke-WebRequest -Uri "$baseUrl$($betaPages[0])" -UseBasicParsing | Out-Null
+    Fail 'Imagem beta acessivel apos revogacao'
+} catch {
+    if ([int]$_.Exception.Response.StatusCode -ne 404) { Fail 'Token revogado deveria retornar 404' }
+}
+Write-Host " SUCESSO (14 paginas reais, PRIVATE=403, beta com bytes/no-store e revogacao=404)" -ForegroundColor Green
+
+# 10. VIP desativado nao deve oferecer assinatura.
+Write-Host "[10/12] Confirmando bloqueio do VIP desativado (HTTP 410)..." -NoNewline
+try {
+    Invoke-RestMethod -Uri "$baseUrl/api/vip/pix/status" -Method Get -WebSession $webSession
     Fail "Endpoint financeiro desativado não deveria aceitar mutação!"
 } catch {
     if ($_.Exception.Response.StatusCode.value__ -ne 410) {
@@ -325,6 +410,7 @@ Write-Host " SUCESSO (JSON estruturado exportado: $($exportResp.email))" -Foregr
 # 12. Direito ao Esquecimento LGPD & Revogação Imediata de Sessão
 Write-Host "[12/12] Executando exclusão e anonimização de conta (Art. 18, VI)..." -NoNewline
 Invoke-RestMethod -Uri "$baseUrl/api/users/me" -Method Delete -WebSession $webSession
+$script:smokeAuthenticated = $false
 
 # Verificar se a sessão foi revogada imediatamente
 try {
