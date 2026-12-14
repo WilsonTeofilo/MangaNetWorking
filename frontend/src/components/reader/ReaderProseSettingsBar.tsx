@@ -56,7 +56,7 @@ export function ReaderProseSettingsBar({ settings, onUpdate }: ReaderProseSettin
               type="button"
               onClick={close}
               aria-label="Fechar configuração de leitura"
-              className="text-[var(--mn-mute)] hover:text-[var(--mn-paper)]"
+              className="p-2 text-[var(--mn-mute)] hover:text-[var(--mn-paper)]"
             >
               <X size={14} />
             </button>
