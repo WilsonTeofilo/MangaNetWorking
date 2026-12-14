@@ -309,7 +309,7 @@ export function NovelBlockEditorStep({
             />
 
             {/* Inserção Rápida entre blocos */}
-            <NovelInlineInsertBar index={index} addBlockAt={addBlockAt} />
+            {index < blocks.length - 1 && <NovelInlineInsertBar index={index} addBlockAt={addBlockAt} />}
           </React.Fragment>
         ))}
       </div>

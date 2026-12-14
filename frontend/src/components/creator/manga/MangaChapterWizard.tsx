@@ -1,4 +1,5 @@
-import { Check, ChevronLeft, ChevronRight, Pencil, RotateCcw, X, ZoomIn } from 'lucide-react';
+import { ProseImageLightbox } from '../../reader/ProseImageLightbox';
+import { Check, ChevronLeft, ChevronRight, Pencil, RotateCcw } from 'lucide-react';
 import { Button } from '../../ui/Button';
 import { ImageCropper } from '../../common/ImageCropper';
 import { storageApi } from '../../../api/storageApi';
@@ -249,28 +250,11 @@ export function MangaChapterWizard(props: UseMangaChapterEditorProps) {
 
       {/* Preview ampliada da página */}
       {editor.preview && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Pré-visualização da página ${editor.pages.findIndex((item) => item.key === editor.preview?.key) + 1}`}
-          className="fixed inset-0 z-[120] bg-black/85 flex items-center justify-center p-6"
-          onClick={() => editor.setPreview(null)}
-        >
-          <div className="relative max-h-full overflow-auto" onClick={(event) => event.stopPropagation()}>
-            <img src={editor.preview.previewUrl} alt="Página ampliada" className="max-h-[80vh] object-contain" />
-            <button
-              type="button"
-              onClick={() => editor.setPreview(null)}
-              className="absolute top-2 right-2 p-2 bg-[var(--mn-ink)] border-2 border-[var(--mn-paper)] text-[var(--mn-paper)]"
-              aria-label="Fechar pré-visualização"
-            >
-              <X size={16} />
-            </button>
-            <p className="mt-2 font-pixel text-xs uppercase text-[var(--mn-paper)] flex items-center gap-1">
-              <ZoomIn size={12} /> Pág {editor.pages.findIndex((item) => item.key === editor.preview?.key) + 1}
-            </p>
-          </div>
-        </div>
+        <ProseImageLightbox
+          src={editor.preview.previewUrl}
+          alt={'Página ' + (editor.pages.findIndex(item => item.key === editor.preview?.key) + 1) + ' de ' + editor.pages.length}
+          onClose={() => editor.setPreview(null)}
+        />
       )}
     </div>
   );
