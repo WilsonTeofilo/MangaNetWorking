@@ -112,7 +112,7 @@ export function CreatorWorkspacePage({
       const url = new URL(window.location.href);
       if (url.searchParams.get('aba') !== querySlug) {
         url.searchParams.set('aba', querySlug);
-        window.history.replaceState({ workspaceTab: initial.tab }, '', url.pathname + url.search);
+        window.history.replaceState({ tab: 'creator-dashboard', workspaceTab: initial.tab }, '', url.pathname + url.search);
       }
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -130,7 +130,8 @@ export function CreatorWorkspacePage({
       const querySlug = TAB_TO_QUERY[nextTab] || 'visao-geral';
       const url = new URL(window.location.href);
       url.searchParams.set('aba', querySlug);
-      window.history.pushState({ workspaceTab: nextTab }, '', url.pathname + url.search);
+      url.searchParams.delete('secao');
+      window.history.pushState({ tab: 'creator-dashboard', workspaceTab: nextTab }, '', url.pathname + url.search);
     }
   };
 

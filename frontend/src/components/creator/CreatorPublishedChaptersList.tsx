@@ -52,7 +52,7 @@ export function CreatorPublishedChaptersList({
           Capítulos ({chapters.length})
         </p>
         {chaptersLoading && (
-          <span className="font-pixel text-[10px] uppercase text-[var(--mn-mute)]">
+          <span className="font-pixel text-xs uppercase text-[var(--mn-mute)]">
             carregando...
           </span>
         )}
@@ -80,27 +80,27 @@ export function CreatorPublishedChaptersList({
                   #{chapter.chapterNumber}
                 </span>
                 {chapter.visibility === 'PRIVATE' && (
-                  <span className="border-2 border-[var(--mn-yellow)] text-[var(--mn-yellow)] font-pixel text-[10px] uppercase px-1.5 py-0.5">
+                  <span className="border-2 border-[var(--mn-yellow)] text-[var(--mn-yellow)] font-pixel text-xs uppercase px-1.5 py-0.5">
                     PRIVADO (BETA)
                   </span>
                 )}
                 <span>{chapter.title}</span>
                 {workFormat === 'LIGHT_NOVEL' ? (
-                  <span className="font-pixel text-[10px] uppercase text-[var(--mn-mute)]">
+                  <span className="font-pixel text-xs uppercase text-[var(--mn-mute)]">
                     {chapter.chapterType ? CHAPTER_TYPE_LABEL[chapter.chapterType] : 'PROSA'}
                   </span>
                 ) : (
-                  <span className="font-pixel text-[10px] uppercase text-[var(--mn-mute)]">
+                  <span className="font-pixel text-xs uppercase text-[var(--mn-mute)]">
                     MANGÁ
                   </span>
                 )}
                 {currentVol && (
-                  <span className="px-1.5 py-0.5 border border-[var(--mn-line)] font-pixel text-[10px] uppercase text-[var(--mn-mute)]">
+                  <span className="px-1.5 py-0.5 border border-[var(--mn-line)] font-pixel text-xs uppercase text-[var(--mn-mute)]">
                     VOL. #{currentVol.volumeNumber}
                   </span>
                 )}
-                {chapter.releaseDate && new Date(chapter.releaseDate).getTime() > Date.now() && (
-                  <span className="font-pixel text-[10px] uppercase text-[var(--mn-ok)]">
+                {chapter.visibility !== 'PRIVATE' && chapter.releaseDate && new Date(chapter.releaseDate).getTime() > Date.now() && (
+                  <span className="font-pixel text-xs uppercase text-[var(--mn-ok)]">
                     PROGRAMADO PARA {new Date(chapter.releaseDate).toLocaleDateString('pt-BR')}
                   </span>
                 )}
