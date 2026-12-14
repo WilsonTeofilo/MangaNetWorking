@@ -191,6 +191,7 @@ export function CreatorChaptersPage() {
             loadingChapterNumber={data.loadingChapterNumber}
             onMoveChapterVolume={(ch, volId) => void data.handleMoveChapterVolume(ch, volId)}
             onEditChapter={(ch) => {
+              setReceipt(null);
               setDraftStorageKey(null);
               void data.handleEditChapter(ch);
             }}
@@ -217,7 +218,7 @@ export function CreatorChaptersPage() {
               </Button>
             </div>
           )}
-          {receipt ? (
+          {receipt && !editing ? (
             <div className="border-2 border-[var(--mn-ok)] p-4 space-y-3">
               <p role="status">{receipt}</p>
               <Button variant="primary" disabled={data.chaptersLoading} onClick={() => setReceipt(null)}>
@@ -225,31 +226,31 @@ export function CreatorChaptersPage() {
               </Button>
             </div>
           ) : (
-          <Suspense fallback={<p role="status">Carregando editor…</p>}>
-            <ChapterPublishWizard
-              key={
-                editing
-                  ? `${selectedWork.id}-edicao-${editing.chapterNumber ?? 'rascunho'}-${draftStorageKey ?? 'inline'}`
-                  : `${selectedWork.id}-novo`
-              }
-              workId={selectedWork.id}
-              workTitle={selectedWork.title}
-              workFormat={selectedWork.format}
-              publicationType={selectedWork.publicationType ?? 'SERIALIZED'}
-              nextChapterNumber={editing?.chapterNumber ?? data.suggestedNextChapterNumber}
-              draft={editing}
-              draftStorageKey={draftStorageKey}
-              existingChapterNumbers={data.allExistingChapterNumbers}
-              volumes={data.volumes}
-              onPublished={(message) => {
-                if (workSection !== 'chapters') navigate(selectedWork.id, 'chapters');
-                else if (editing) closeEditing();
-                setReceipt(message);
-                data.triggerReload();
-                data.reloadWorks();
-              }}
-            />
-          </Suspense>
+            <Suspense fallback={<p role="status">Carregando editor…</p>}>
+              <ChapterPublishWizard
+                key={
+                  editing
+                    ? `${selectedWork.id}-edicao-${editing.chapterNumber ?? 'rascunho'}-${draftStorageKey ?? 'inline'}`
+                    : `${selectedWork.id}-novo`
+                }
+                workId={selectedWork.id}
+                workTitle={selectedWork.title}
+                workFormat={selectedWork.format}
+                publicationType={selectedWork.publicationType ?? 'SERIALIZED'}
+                nextChapterNumber={editing?.chapterNumber ?? data.suggestedNextChapterNumber}
+                draft={editing}
+                draftStorageKey={draftStorageKey}
+                existingChapterNumbers={data.allExistingChapterNumbers}
+                volumes={data.volumes}
+                onPublished={(message) => {
+                  if (workSection !== 'chapters') navigate(selectedWork.id, 'chapters');
+                  else if (editing) closeEditing();
+                  setReceipt(message);
+                  data.triggerReload();
+                  data.reloadWorks();
+                }}
+              />
+            </Suspense>
           )}
         </div>
       )}

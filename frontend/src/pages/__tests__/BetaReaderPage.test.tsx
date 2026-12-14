@@ -5,6 +5,10 @@ import { BetaReaderPage } from '../BetaReaderPage';
 import { betaReaderApi } from '../../api/betaReaderApi';
 import { ApiError } from '../../api/client';
 
+vi.mock('../../context/AuthContext', () => ({
+  useAuth: () => ({ user: { uid: 'guest' }, isAuthenticated: false }),
+}));
+
 vi.mock('../../api/betaReaderApi', () => ({
   betaReaderApi: {
     listTokens: vi.fn(),
