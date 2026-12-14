@@ -21,7 +21,7 @@ export function NovelWizardAlerts({
         <div className="border-2 border-[var(--mn-yellow)] bg-[var(--mn-yellow)]/10 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-body">
           <span className="text-[var(--mn-paper)] flex items-center gap-2">
             <RotateCcw className="w-4 h-4 text-[var(--mn-yellow)] shrink-0" />
-            Rascunho não salvo encontrado de {new Date(recoverable.savedAt).toLocaleTimeString('pt-BR')}.
+            Rascunho local de {new Date(recoverable.savedAt).toLocaleTimeString('pt-BR')}.
           </span>
           <div className="flex items-center gap-2">
             <button
@@ -43,13 +43,13 @@ export function NovelWizardAlerts({
       )}
 
       {error && (
-        <div className="border-2 border-[var(--mn-red)] bg-[var(--mn-red)]/10 p-3 text-xs font-body text-[var(--mn-red)] flex items-center gap-2">
+        <div role="alert" className="border-2 border-[var(--mn-red)] bg-[var(--mn-red)]/10 p-3 text-sm font-body text-[var(--mn-paper)] flex items-center gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0" /> {error}
         </div>
       )}
 
       {success && (
-        <div className="border-2 border-[var(--mn-ok)] bg-[var(--mn-ok)]/10 p-3 text-xs font-body text-[var(--mn-ok)]">
+        <div role="status" className="border-2 border-[var(--mn-ok)] bg-[var(--mn-ok)]/10 p-3 text-xs font-body text-[var(--mn-ok)]">
           {success}
         </div>
       )}

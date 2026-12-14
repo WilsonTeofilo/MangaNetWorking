@@ -12,6 +12,7 @@ interface NovelPublishStepProps {
   onChangeVisibility: (visibility: ChapterVisibility) => void;
   onPublish: () => void;
   canPublish: boolean;
+  blockingReasons?: string[];
 }
 
 export function NovelPublishStep({
@@ -23,12 +24,13 @@ export function NovelPublishStep({
   onChangeVisibility,
   onPublish,
   canPublish,
+  blockingReasons = [],
 }: NovelPublishStepProps) {
   const isPrivate = visibility === 'PRIVATE';
 
   return (
     <div className="space-y-6 max-w-2xl">
-      <div className="border-2 border-[var(--mn-line)] bg-[var(--mn-ink)] p-6 space-y-4">
+      <div className="border-2 border-[var(--mn-line)] bg-[var(--mn-ink)] p-3 sm:p-6 space-y-4">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 border-2 border-[var(--mn-yellow)] bg-[var(--mn-yellow)]/10 flex items-center justify-center text-[var(--mn-yellow)]">
             <Sparkles className="w-5 h-5" />
@@ -39,14 +41,14 @@ export function NovelPublishStep({
                 ? 'SALVAR ATUALIZAÇÕES DO CAPÍTULO'
                 : isPrivate
                   ? 'SALVAR CAPÍTULO PRIVADO (BETA)'
-                  : 'TUDO PRONTO PARA PUBLICAR'}
+                  : 'CONFIRMAR PUBLICAÇÃO'}
             </h3>
-            <p className="text-xs font-body text-[var(--mn-mute)]">
+            <p className="text-sm font-body text-[var(--mn-mute)]">
               {isPrivate
                 ? 'Este capítulo ficará restrito a você e aos links de Beta Reader até ser tornado público.'
                 : isEditing
                   ? 'Os comentários, curtidas e visualizações acumuladas deste capítulo serão preservados intactos.'
-                  : 'Seus seguidores receberão notificação na central interna assim que o capítulo for liberado.'}
+                  : 'Confira a visibilidade e o horário antes de confirmar.'}
             </p>
           </div>
         </div>
@@ -58,14 +60,14 @@ export function NovelPublishStep({
           showProseRelaxedNotice
         />
 
-        <div className="border-t border-[var(--mn-line)] pt-4 text-xs font-body text-[var(--mn-mute)] space-y-2">
+        {canPublish && <div className="border-t border-[var(--mn-line)] pt-4 text-sm font-body text-[var(--mn-mute)] space-y-2">
           <p className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-[var(--mn-ok)] shrink-0" />
-            <span>Documento de blocos formatado e sanitizado pelo servidor</span>
+            <span>Seu texto chega ao leitor com a formatação que você escreveu</span>
           </p>
           <p className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-[var(--mn-ok)] shrink-0" />
-            <span>Validação de caracteres e ilustrações autorizadas</span>
+            <span>{isPrivate ? 'Estrutura validada para revisão privada' : 'Texto e ilustrações dentro dos limites de publicação'}</span>
           </p>
           <p className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-[var(--mn-ok)] shrink-0" />
@@ -84,7 +86,7 @@ export function NovelPublishStep({
               )}
             </span>
           </p>
-        </div>
+        </div>}
       </div>
 
       <div className="flex items-center justify-end gap-3 pt-2">
@@ -92,31 +94,44 @@ export function NovelPublishStep({
           variant="primary"
           onClick={onPublish}
           disabled={busy || !canPublish}
-          className="!text-lg !px-8 inline-flex items-center gap-2"
+          className="!text-base !px-4 inline-flex items-center gap-2"
         >
           {busy ? (
             <>
               <Loader2 className="w-5 h-5 animate-spin" />
               <span>SALVANDO NO SERVIDOR...</span>
             </>
-          ) : isEditing ? (
-            'SALVAR ALTERAÇÕES'
+
           ) : isPrivate ? (
             'SALVAR PRIVADO (BETA)'
           ) : isScheduled ? (
             'AGENDAR LANÇAMENTO'
           ) : (
-            'PUBLICAR AGORA'
+            isEditing ? 'SALVAR ALTERAÇÕES PÚBLICAS' : 'PUBLICAR AGORA'
           )}
         </Button>
       </div>
 
       {!canPublish && (
-        <div className="p-3 bg-[var(--mn-red)]/10 border border-[var(--mn-red)] text-xs font-body text-[var(--mn-red)] flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4 shrink-0" />
-          <span>
-            Existem pendências editoriais ou de título para publicação pública. Volte às etapas anteriores para corrigir ou selecione Privado (Beta Reader).
-          </span>
+        <div
+          role="alert"
+          className="p-3 bg-[var(--mn-red)]/10 border-2 border-[var(--mn-red)] text-sm font-body text-[var(--mn-red)] space-y-1.5"
+        >
+          <p className="flex items-center gap-2 font-bold uppercase tracking-wide">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            Antes de salvar, revise os itens abaixo
+          </p>
+          <ul className="space-y-1 pl-6 list-disc">
+            {blockingReasons.length > 0 ? (
+              blockingReasons.map((reason) => <li key={reason}>{reason}</li>)
+            ) : (
+              <li>Volte às etapas anteriores e revise os dados do capítulo.</li>
+            )}
+          </ul>
+          {!isPrivate && <p className="pt-1 text-[var(--mn-paper)]">
+            Você também pode salvar como <strong>Privado (Beta Reader)</strong> para continuar
+            revisando sem publicar.
+          </p>}
         </div>
       )}
     </div>

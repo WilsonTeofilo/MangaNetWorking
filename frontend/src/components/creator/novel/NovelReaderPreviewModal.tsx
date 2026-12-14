@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, MessageSquare, Terminal, X } from 'lucide-react';
 import { EditorBlock, getSeparatorGlyph } from './novelEditorTypes';
+import { ProseImageLightbox } from '../../reader/ProseImageLightbox';
 import { ProseInlineRenderer } from '../../reader/ProseInlineRenderer';
 import { Button } from '../../ui/Button';
 
@@ -21,21 +22,24 @@ export function NovelReaderPreviewModal({
   authorNoteBottom,
   onClose,
 }: NovelReaderPreviewModalProps) {
+  const [mobile, setMobile] = useState(false);
+  const [image, setImage] = useState<{ src: string; alt: string } | null>(null);
+  const modal = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (!isOpen) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
-      }
+    const node = modal.current;
+    const opener = document.activeElement;
+    node?.showModal?.();
+    return () => {
+      node?.close?.();
+      if (opener instanceof HTMLElement) opener.focus();
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
   return (
-    <div
+    <dialog ref={modal} onCancel={onClose}
       role="dialog"
       aria-modal="true"
       aria-label="Prévia do leitor"
@@ -44,13 +48,13 @@ export function NovelReaderPreviewModal({
           onClose();
         }
       }}
-      className="fixed inset-0 z-50 bg-black/90 flex flex-col p-4 sm:p-6 overflow-y-auto cursor-pointer"
+      className="fixed inset-0 z-50 w-full h-full m-0 max-w-none max-h-none text-[var(--mn-paper)] overscroll-contain bg-black/90 flex flex-col p-4 sm:p-6 overflow-y-auto cursor-pointer"
     >
       <div
         onClick={(e) => e.stopPropagation()}
         className="max-w-2xl mx-auto w-full bg-[var(--mn-ink)] border-2 border-[var(--mn-line)] p-5 sm:p-8 space-y-6 cursor-default shadow-[8px_8px_0_rgba(0,0,0,0.65)] my-auto"
       >
-        <div className="sticky top-0 z-10 -mx-5 -mt-5 sm:-mx-8 sm:-mt-8 px-5 sm:px-8 py-3 bg-[var(--mn-ink)]/95 backdrop-blur border-b-2 border-[var(--mn-line)] flex items-center justify-between gap-3">
+        <div className="sticky top-0 z-10 -mx-5 -mt-5 sm:-mx-8 sm:-mt-8 px-5 sm:px-8 py-3 bg-[var(--mn-ink)]/95 backdrop-blur border-b-2 border-[var(--mn-line)] flex items-center justify-between flex-wrap gap-2">
           <Button
             type="button"
             variant="ghost"
@@ -60,9 +64,10 @@ export function NovelReaderPreviewModal({
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             <span>VOLTAR AO EDITOR</span>
           </Button>
-          <span className="font-pixel text-[11px] text-[var(--mn-yellow)] uppercase">
-            PRÉVIA DO LEITOR
-          </span>
+          <button type="button" aria-pressed={mobile} onClick={() => setMobile(!mobile)}
+            className="hidden sm:block min-h-10 font-semibold text-[var(--mn-yellow)]">
+            {mobile ? 'Largura normal' : 'Simular celular'}
+          </button>
           <button
             type="button"
             onClick={onClose}
@@ -73,7 +78,7 @@ export function NovelReaderPreviewModal({
           </button>
         </div>
 
-        <div className="space-y-4 font-serif text-lg leading-relaxed text-[var(--mn-paper)]">
+        <div style={{ maxWidth: mobile ? '343px' : undefined }} className="mx-auto break-words space-y-4 font-serif text-lg leading-relaxed text-[var(--mn-paper)]">
           <h1 className="font-display text-3xl mb-6">{chapterTitle}</h1>
 
           {authorNoteTop && authorNoteTop.trim().length > 0 && (
@@ -113,19 +118,10 @@ export function NovelReaderPreviewModal({
               )}
 
               {b.type === 'illustration' && b.previewUrl && (
-                <figure className="my-6 text-center">
-                  <img
-                    src={b.previewUrl}
-                    alt={b.altText}
-                    style={{ maxWidth: `${b.width}%` }}
-                    className="mx-auto rounded-[2px] max-h-[70vh]"
-                  />
-                  {b.altText && (
-                    <figcaption className="text-xs font-body text-[var(--mn-mute)] mt-2">
-                      {b.altText}
-                    </figcaption>
-                  )}
-                </figure>
+                <ProseInlineRenderer
+                  block={{ type: 'illustration', src: b.previewUrl, altText: b.altText, content: { width: b.width } }}
+                  onImageClick={(src, alt) => setImage({ src, alt })}
+                />
               )}
 
               {b.type === 'separator' && (
@@ -161,6 +157,7 @@ export function NovelReaderPreviewModal({
           </Button>
         </div>
       </div>
-    </div>
+      {image && <ProseImageLightbox {...image} onClose={() => setImage(null)} />}
+    </dialog>
   );
 }

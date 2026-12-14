@@ -1,3 +1,4 @@
+import { chapterSchedule } from '../chapterSchedule';
 import { storageApi } from '../../../api/storageApi';
 import { VolumeSummaryDto, workApi } from '../../../api/workApi';
 import type { ChapterVisibility } from '../../../types';
@@ -145,6 +146,7 @@ export interface SubmitLightNovelChapterParams {
   chapterType: ChapterType;
   blocksDto: ChapterBlocksDto;
   releaseDate: string;
+  originalDate?: string | null;
   authorNoteTop: string;
   authorNoteBottom: string;
   visibility: ChapterVisibility;
@@ -169,6 +171,8 @@ export async function submitLightNovelChapter(
     params.onCoverUploaded(uploaded.url);
   }
 
+  const timing = chapterSchedule(params.releaseDate, params.visibility, params.originalDate);
+  if (timing.error) throw new Error(timing.error);
   const blocksPayload = JSON.stringify(params.blocksDto);
   const effectiveReleaseAt = params.releaseDate ? params.releaseDate : toBackendLocalDateTime();
   const trimmedNoteTop = params.authorNoteTop.trim();

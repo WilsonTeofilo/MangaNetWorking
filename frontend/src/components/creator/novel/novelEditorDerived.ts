@@ -95,11 +95,13 @@ export function computeNovelEditorDerived({
 
   const titleValid = !titleError && !typeError;
   const hasAnyContent = totalChars > 0 || illustrationCount > 0;
+  // Rascunho privado pode ficar abaixo do mínimo público; publicação exige a
+  // política editorial do tipo escolhido (o servidor revalida na publicação).
   const canProceedToPublish =
     blocks.length > 0 &&
     !volumeQuota.volumeQuotaExceeded &&
     structureErrors.length === 0 &&
-    (visibility === 'PRIVATE' || editorial.valid || hasAnyContent);
+    (visibility === 'PRIVATE' ? hasAnyContent : editorial.valid);
 
   const maxStep = isEditing ? 4 : !titleValid ? 1 : !canProceedToPublish ? 2 : 4;
 

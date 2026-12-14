@@ -1,3 +1,4 @@
+import { ChapterVisibilitySelector } from './ChapterVisibilitySelector';
 import { useLightNovelEditor } from './novel/useLightNovelEditor';
 import { NovelWizardHeader } from './novel/NovelWizardHeader';
 import { NovelWizardAlerts } from './novel/NovelWizardAlerts';
@@ -20,8 +21,9 @@ interface LightNovelChapterWizardProps {
   editingNumber?: number | null;
   draft?: import('./novel/novelEditorTypes').ChapterDraft | null;
   onSaved?: () => void;
-  onPublished?: () => void;
+  onPublished?: (message: string) => void;
   onCancel?: () => void;
+  draftStorageKey?: string | null;
 }
 
 export function LightNovelChapterWizard({
@@ -35,11 +37,12 @@ export function LightNovelChapterWizard({
   onSaved,
   onPublished,
   onCancel,
+  draftStorageKey,
 }: LightNovelChapterWizardProps) {
   const effectiveEditingNumber = editingNumber ?? draft?.chapterNumber ?? null;
-  const handleSaved = () => {
+  const handleSaved = (message: string) => {
     onSaved?.();
-    onPublished?.();
+    onPublished?.(message);
   };
 
   const editor = useLightNovelEditor({
@@ -50,15 +53,23 @@ export function LightNovelChapterWizard({
     existingChapterNumbers,
     volumes,
     onSaved: handleSaved,
+    storageKeyOverride: draftStorageKey ?? null,
   });
 
   const isEditing = effectiveEditingNumber !== null && effectiveEditingNumber !== undefined;
-  const canPublish =
-    !editor.titleError &&
-    !editor.typeError &&
-    editor.structureErrors.length === 0 &&
-    (editor.visibility === 'PRIVATE' || editor.editorial.valid) &&
-    !editor.uploading;
+  const publishBlockingReasons: string[] = [];
+  if (editor.scheduleError) publishBlockingReasons.push(editor.scheduleError);
+  if (editor.titleError) publishBlockingReasons.push(editor.titleError);
+  if (editor.typeError) publishBlockingReasons.push(editor.typeError);
+  if (editor.structureErrors.length > 0) publishBlockingReasons.push(...editor.structureErrors);
+  if (editor.uploading) publishBlockingReasons.push('Aguarde o envio das ilustrações terminar.');
+  if (editor.visibility !== 'PRIVATE' && !editor.editorial.valid) {
+    for (const message of editor.editorial.errors) {
+      if (!publishBlockingReasons.includes(message)) publishBlockingReasons.push(message);
+    }
+  }
+  const uniqueBlockingReasons = Array.from(new Set(publishBlockingReasons));
+  const canPublish = uniqueBlockingReasons.length === 0;
 
   return (
     <div className="space-y-6">
@@ -148,8 +159,15 @@ export function LightNovelChapterWizard({
           />
         )}
 
+        {editor.step === 2 && !editor.zenMode && (
+          <ChapterVisibilitySelector value={editor.visibility} onChange={editor.setVisibility}
+            disabled={editor.busy} showProseRelaxedNotice />
+        )}
+
         {editor.step === 3 && (
           <NovelReviewStep
+            privateChapter={editor.visibility === 'PRIVATE'}
+            scheduleError={editor.scheduleError}
             chapterTitle={editor.chapterTitle}
             chapterType={editor.chapterType}
             totalChars={editor.totalChars}
@@ -182,15 +200,20 @@ export function LightNovelChapterWizard({
             onChangeVisibility={editor.setVisibility}
             onPublish={editor.handlePublish}
             canPublish={canPublish}
+            blockingReasons={uniqueBlockingReasons}
           />
         )}
       </div>
 
       {/* 4. Rodapé de Navegação do Wizard */}
+      <div role="status" className="text-sm text-[var(--mn-mute)]">
+        {editor.busy ? 'Salvando no servidor…' : editor.dirty && !editor.autosaveError ? 'Salvando neste dispositivo…' : null}
+        {editor.coverFile && !editor.coverUrl && ' A capa selecionada precisa ser reenviada se você sair antes de salvar no servidor.'}
+      </div>
       <NovelWizardFooter
         currentStep={editor.step}
         maxStep={editor.maxStep}
-        savedAt={editor.savedAt}
+        savedAt={editor.dirty ? null : editor.savedAt}
         autosaveError={editor.autosaveError}
         onGoToStep={editor.goToStep}
         onCancel={onCancel}

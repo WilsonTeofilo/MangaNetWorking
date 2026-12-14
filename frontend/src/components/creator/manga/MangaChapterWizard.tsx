@@ -7,7 +7,7 @@ import { useMangaChapterEditor, UseMangaChapterEditorProps } from './useMangaCha
 import { MangaUploadStep } from './MangaUploadStep';
 import { MangaOrganizeStep } from './MangaOrganizeStep';
 import { MangaCoverStep } from './MangaCoverStep';
-import { MangaReviewStep } from './MangaReviewStep';
+import { MangaReviewStep, MangaTypePicker } from './MangaReviewStep';
 import { MangaPublishStep } from './MangaPublishStep';
 
 export function MangaChapterWizard(props: UseMangaChapterEditorProps) {
@@ -16,11 +16,11 @@ export function MangaChapterWizard(props: UseMangaChapterEditorProps) {
   return (
     <div className="space-y-6">
       {editor.isEditing ? (
-        <p className="flex flex-wrap items-center gap-2 border-2 border-[var(--mn-ok)] bg-[var(--mn-ok)]/15 px-3 py-2 font-pixel text-[11px] uppercase text-[var(--mn-ok)]">
+        <p className="flex flex-wrap items-center gap-2 border-2 border-[var(--mn-ok)] bg-[var(--mn-ok)]/15 px-3 py-2 font-pixel text-xs uppercase text-[var(--mn-ok)]">
           <Pencil size={13} /> MODO EDIÇÃO · capítulo {props.draft?.chapterNumber} de “{props.workTitle}” — todas as etapas liberadas
         </p>
       ) : (
-        <p className="font-pixel text-[11px] uppercase text-[var(--mn-mute)]">
+        <p className="font-pixel text-xs uppercase text-[var(--mn-mute)]">
           Publicando em <span className="text-[var(--mn-yellow)]">{props.workTitle}</span> · capítulo {editor.effectiveChapterNumber} · mangá (páginas)
         </p>
       )}
@@ -33,7 +33,7 @@ export function MangaChapterWizard(props: UseMangaChapterEditorProps) {
               <RotateCcw className="w-4 h-4 text-[var(--mn-yellow)] shrink-0" />
               Metadados de capítulo não publicado recuperados de {new Date(editor.recoverable.savedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}. Restaurar?
             </span>
-            <p className="text-[11px] text-[var(--mn-mute)]">
+            <p className="text-xs text-[var(--mn-mute)]">
               Apenas título, data, tipo de capítulo e visibilidade. As páginas precisam ser reenviadas.
             </p>
           </div>
@@ -59,18 +59,17 @@ export function MangaChapterWizard(props: UseMangaChapterEditorProps) {
       {/* Autosave honesto: metadados sim, páginas não */}
       {!editor.isEditing && (
         <div className="space-y-1">
-          <p className="font-body text-[11px] text-[var(--mn-mute)]">
-            O rascunho automático guarda só os metadados (título, data, tipo e visibilidade). As
-            páginas ficam na memória do navegador: se recarregar a página, envie-as de novo.
+          <p className="font-body text-xs text-[var(--mn-mute)]">
+            Título, data, tipo e visibilidade ficam neste dispositivo. Ao sair, reenvie as páginas.
           </p>
           {editor.autosaveError ? (
-            <p role="alert" className="font-body text-[11px] text-[var(--mn-red)]">
+            <p role="alert" className="font-body text-xs text-[var(--mn-red)]">
               {editor.autosaveError}
             </p>
           ) : (
-            editor.savedAt && (
-              <p className="font-pixel text-[10px] uppercase text-[var(--mn-mute)]">
-                Metadados salvos às {editor.savedAt.toLocaleTimeString('pt-BR')}
+            !editor.dirty && editor.savedAt && (
+              <p className="font-pixel text-xs uppercase text-[var(--mn-mute)]">
+                Metadados salvos neste dispositivo às {editor.savedAt.toLocaleTimeString('pt-BR')}
               </p>
             )
           )}
@@ -79,7 +78,7 @@ export function MangaChapterWizard(props: UseMangaChapterEditorProps) {
 
       {/* Checklist de publicação */}
       <nav aria-label="Etapas de publicação do capítulo" className="border-2 border-[var(--mn-line)] bg-[var(--mn-ink-2)] p-4">
-        <ol className="grid sm:grid-cols-5 gap-2">
+        <ol className="grid grid-cols-3 lg:grid-cols-5 gap-1">
           {MANGA_WIZARD_STEPS.map((item) => {
             const state = editor.checklist.find((entry) => entry.id === item.id);
             const active = editor.step === item.id;
@@ -88,21 +87,22 @@ export function MangaChapterWizard(props: UseMangaChapterEditorProps) {
               <li key={item.id}>
                 <button
                   type="button"
+                  aria-current={active ? 'step' : undefined}
                   disabled={locked}
                   onClick={() => editor.goToStep(item.id)}
-                  className={`w-full text-left p-2.5 border-2 transition-all ${
+                  className={`w-full h-full text-left p-1.5 sm:p-2.5 border-2 transition-all ${
                     active
                       ? 'border-[var(--mn-yellow)] bg-[var(--mn-ink)] shadow-[2px_2px_0_var(--mn-yellow)]'
                       : locked
-                        ? 'border-[var(--mn-line)] opacity-40 cursor-not-allowed'
+                        ? 'border-[var(--mn-line)] opacity-70 cursor-not-allowed'
                         : 'border-[var(--mn-line)] hover:border-[var(--mn-paper)]'
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-pixel text-[11px] uppercase text-[var(--mn-mute)]">{item.id}.</span>
+                    <span className="font-pixel text-xs uppercase text-[var(--mn-mute)]">{item.id}.</span>
                     {state?.ok && <Check size={14} className="text-[var(--mn-ok)]" />}
                   </div>
-                  <p className="font-display text-xs text-[var(--mn-paper)] uppercase mt-1 truncate">{item.label}</p>
+                  <p className="font-display text-xs text-[var(--mn-paper)] uppercase mt-1">{item.label}</p>
                 </button>
               </li>
             );
@@ -110,8 +110,12 @@ export function MangaChapterWizard(props: UseMangaChapterEditorProps) {
         </ol>
       </nav>
 
+      {editor.dirty && !editor.isEditing && !editor.autosaveError && <p role="status">Salvando metadados neste dispositivo…</p>}
       {/* ETAPA 1 — Upload */}
       {editor.step === 1 && (
+        <>
+        <MangaTypePicker chapterType={editor.chapterType} setChapterType={editor.setChapterType}
+          publicationType={props.publicationType} prologueTaken={editor.prologueTaken} />
         <MangaUploadStep
           pages={editor.pages}
           dragging={editor.dragging}
@@ -121,6 +125,7 @@ export function MangaChapterWizard(props: UseMangaChapterEditorProps) {
           chapterType={editor.chapterType}
           pageCount={editor.pages.length}
         />
+        </>
       )}
 
       {/* ETAPA 2 — Organizar páginas */}
@@ -159,7 +164,7 @@ export function MangaChapterWizard(props: UseMangaChapterEditorProps) {
       {editor.step === 4 && (
         <MangaReviewStep
           workTitle={props.workTitle}
-          nextChapterNumber={props.nextChapterNumber}
+          nextChapterNumber={editor.effectiveChapterNumber}
           chapterTitle={editor.chapterTitle}
           setChapterTitle={editor.setChapterTitle}
           chapterType={editor.chapterType}
@@ -176,6 +181,8 @@ export function MangaChapterWizard(props: UseMangaChapterEditorProps) {
       {/* ETAPA 5 — Publicar */}
       {editor.step === 5 && (
         <MangaPublishStep
+          issue={editor.issue}
+          scheduled={editor.scheduled}
           workTitle={props.workTitle}
           releaseDate={editor.releaseDate}
           isEditing={editor.isEditing}
@@ -187,7 +194,7 @@ export function MangaChapterWizard(props: UseMangaChapterEditorProps) {
       )}
 
       {/* Navegação entre etapas */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Button
           type="button"
           variant="ghost"
@@ -196,12 +203,12 @@ export function MangaChapterWizard(props: UseMangaChapterEditorProps) {
         >
           <ChevronLeft size={14} /> VOLTAR
         </Button>
-        <span className="font-pixel text-[11px] uppercase text-[var(--mn-mute)]">
+        <span className="font-pixel text-xs uppercase text-[var(--mn-mute)]">
           Etapa {editor.step} de 5
         </span>
         <Button
           type="button"
-          variant="ghost"
+          variant="primary"
           onClick={() => editor.goToStep(editor.step + 1)}
           disabled={editor.step >= editor.maxStep}
         >
@@ -259,7 +266,7 @@ export function MangaChapterWizard(props: UseMangaChapterEditorProps) {
             >
               <X size={16} />
             </button>
-            <p className="mt-2 font-pixel text-[11px] uppercase text-[var(--mn-paper)] flex items-center gap-1">
+            <p className="mt-2 font-pixel text-xs uppercase text-[var(--mn-paper)] flex items-center gap-1">
               <ZoomIn size={12} /> Pág {editor.pages.findIndex((item) => item.key === editor.preview?.key) + 1}
             </p>
           </div>

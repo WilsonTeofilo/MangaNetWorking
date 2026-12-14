@@ -176,7 +176,7 @@ describe('ChapterVisibility (TASK-LN-06)', () => {
       expect(onChange).toHaveBeenCalledWith('PRIVATE');
     });
 
-    it('exibe aviso de trava flexibilizada quando value === PRIVATE e showProseRelaxedNotice=true, e oculta quando PUBLISHED', () => {
+    it('exibe aviso de rascunho privado abaixo do mínimo quando value === PRIVATE e showProseRelaxedNotice=true, e oculta quando PUBLISHED', () => {
       mount(
         <ChapterVisibilitySelector
           value="PRIVATE"
@@ -187,7 +187,7 @@ describe('ChapterVisibility (TASK-LN-06)', () => {
 
       const note = container.querySelector('[role="note"]');
       expect(note).not.toBeNull();
-      expect(note?.textContent).toMatch(/trava de mínimo de caracteres fica\s+flexibilizada/i);
+      expect(note?.textContent).toMatch(/abaixo do tamanho mínimo/i);
 
       act(() => {
         root.render(

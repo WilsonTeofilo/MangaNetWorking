@@ -35,14 +35,14 @@ export const CHAPTER_TYPE_LABEL: Record<ChapterType, string> = {
 };
 
 export const CHAPTER_TYPE_HINT: Record<ChapterType, string> = {
-  REGULAR: '1.000–30.000 chars (6k–18k rec.)',
+  REGULAR: '1.000–30.000 caracteres (6.000–18.000 recomendado)',
   DEBUT: 'Capítulo inicial de estreia',
-  PROLOGUE: 'Mín. 300 chars · Cap. 0',
-  FRONTISPIECE: '1+ ilustração · 0 chars mín.',
-  INTERLUDE: 'Mín. 300 chars · cena paralela',
-  EPILOGUE: 'Mín. 300 chars · encerramento',
-  AFTERWORD: 'Mín. 300 chars · notas finais',
-  SPECIAL: 'Mín. 300 chars · extra',
+  PROLOGUE: 'Mín. 300 caracteres · Cap. 0',
+  FRONTISPIECE: '1+ ilustração · texto opcional',
+  INTERLUDE: 'Mín. 300 caracteres · cena paralela',
+  EPILOGUE: 'Mín. 300 caracteres · encerramento',
+  AFTERWORD: 'Mín. 300 caracteres · notas finais',
+  SPECIAL: 'Mín. 300 caracteres · extra',
   ONESHOT_CHAPTER: 'Capítulo único da obra',
 };
 

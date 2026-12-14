@@ -5,6 +5,8 @@ import { Button } from '../../ui/Button';
 interface MangaPublishStepProps {
   workTitle: string;
   releaseDate: string;
+  scheduled?: boolean;
+  issue?: string | null;
   isEditing?: boolean;
   visibility: ChapterVisibility;
   onChangeVisibility: (visibility: ChapterVisibility) => void;
@@ -15,6 +17,7 @@ interface MangaPublishStepProps {
 export function MangaPublishStep({
   workTitle,
   releaseDate,
+  scheduled, issue,
   isEditing = false,
   visibility,
   onChangeVisibility,
@@ -42,7 +45,7 @@ export function MangaPublishStep({
           <>
             O capítulo entra na obra <strong className="text-[var(--mn-paper)]">{workTitle}</strong> e fica
             disponível no catálogo
-            {releaseDate ? ' na data escolhida.' : ' imediatamente.'}
+            {issue ? ' após validação.' : scheduled ? ' em ' + new Date(releaseDate).toLocaleString('pt-BR') : ' imediatamente.'}
           </>
         )}
       </p>
@@ -53,16 +56,13 @@ export function MangaPublishStep({
         disabled={busy}
       />
 
-      <Button onClick={publish} disabled={busy} variant="primary" className="!px-6">
+      {issue && <p role="alert" className="text-sm text-[var(--mn-yellow)]">{issue}</p>}
+      <Button onClick={publish} disabled={busy || Boolean(issue)} variant="primary" className="!px-6">
         {busy
           ? 'SALVANDO...'
-          : isEditing
-            ? 'SALVAR ALTERAÇÕES'
-            : isPrivate
-              ? 'SALVAR PRIVADO (BETA)'
-              : releaseDate
-                ? 'AGENDAR CAPÍTULO'
-                : 'PUBLICAR CAPÍTULO'}
+          : isPrivate ? 'SALVAR PRIVADO (BETA)'
+          : scheduled ? 'AGENDAR CAPÍTULO'
+          : isEditing ? 'SALVAR ALTERAÇÕES PÚBLICAS' : 'PUBLICAR CAPÍTULO'}
       </Button>
     </section>
   );

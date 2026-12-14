@@ -241,6 +241,17 @@ describe('useMangaChapterEditor', () => {
     unmount();
   });
 
+  it('impede envio público incompleto e permite revisão privada', async () => {
+    const { result, unmount } = renderHook(() => useMangaChapterEditor(defaultProps));
+    act(() => result.current.addPages([new File(['img'], 'page.jpg', { type: 'image/jpeg' })]));
+    await act(async () => { await result.current.publish(); });
+    expect(result.current.error).toContain('14');
+    expect(storageApi.uploadBatch).not.toHaveBeenCalled();
+    act(() => result.current.setVisibility('PRIVATE'));
+    expect(result.current.issue).toBeNull();
+    unmount();
+  });
+
   it('preserva páginas e exibe erro quando uploadBatch falha na publicação', async () => {
     vi.mocked(storageApi.uploadBatch).mockRejectedValueOnce(new Error('Falha de rede no upload'));
 
@@ -249,6 +260,7 @@ describe('useMangaChapterEditor', () => {
     Object.defineProperty(pageFile, 'size', { value: 2048 });
 
     act(() => {
+      result.current.setVisibility('PRIVATE');
       result.current.setChapterTitle('Capítulo Teste');
       result.current.addPages([pageFile]);
     });

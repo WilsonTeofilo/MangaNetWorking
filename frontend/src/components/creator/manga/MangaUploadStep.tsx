@@ -1,3 +1,4 @@
+import { MAX_PAGE_FILE_SIZE_BYTES } from './mangaEditorTypes';
 import { RefObject } from 'react';
 import { Image as ImageIcon, Upload } from 'lucide-react';
 import { Button } from '../../ui/Button';
@@ -41,14 +42,14 @@ export function MangaUploadStep({
           setDragging(false);
           addPages(event.dataTransfer.files, true);
         }}
-        className={`border-2 border-dashed p-8 text-center transition-colors ${
+        className={`border-2 border-dashed p-3 sm:p-8 text-center transition-colors ${
           dragging ? 'border-[var(--mn-yellow)] bg-[var(--mn-ink)]' : 'border-[var(--mn-line)]'
         }`}
       >
         <ImageIcon size={28} className="mx-auto text-[var(--mn-mute)]" />
         <p className="font-display text-sm text-[var(--mn-paper)] uppercase mt-2">Arraste as páginas aqui</p>
-        <p className="font-body text-xs text-[var(--mn-mute)]">
-          JPG, PNG ou WebP · Mínimo {min} · Máximo {max} páginas por capítulo · até 15 MB por arquivo
+        <p className="font-body text-sm text-[var(--mn-mute)]">
+          JPG, PNG ou WebP · Mínimo {min} · Máximo {max} páginas por capítulo · até {MAX_PAGE_FILE_SIZE_BYTES / 1024 / 1024} MB por arquivo. Para revisão privada, basta uma página.
         </p>
         <Button type="button" variant="ghost" className="mt-3" onClick={() => pagesInputRef.current?.click()}>
           <Upload size={14} /> ESCOLHER PÁGINAS
@@ -66,7 +67,7 @@ export function MangaUploadStep({
         />
       </div>
       {pageCount > 0 && (
-        <p className="font-pixel text-[11px] uppercase text-[var(--mn-mute)]">
+        <p className="font-pixel text-sm uppercase text-[var(--mn-mute)]">
           {pageCount} de {max} página(s) selecionada(s)
         </p>
       )}
