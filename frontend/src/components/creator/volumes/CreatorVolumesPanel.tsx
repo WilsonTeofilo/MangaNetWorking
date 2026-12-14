@@ -10,6 +10,7 @@ import {
 import { VolumeSummaryDto, workApi } from '../../../api/workApi';
 import { storageApi } from '../../../api/storageApi';
 import { Button } from '../../ui/Button';
+import { ConfirmModal } from '../../ui/ConfirmModal';
 import { ImageCropper } from '../../common/ImageCropper';
 import { VolumeCreateForm } from './VolumeCreateForm';
 
@@ -43,6 +44,7 @@ export function CreatorVolumesPanel({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [volumePendingComplete, setVolumePendingComplete] = useState<VolumeSummaryDto | null>(null);
 
   const newCoverInputRef = useRef<HTMLInputElement | null>(null);
   const editCoverInputRef = useRef<HTMLInputElement | null>(null);
@@ -126,20 +128,20 @@ export function CreatorVolumesPanel({
     }
   };
 
-  const handleCompleteVolume = async (vol: VolumeSummaryDto) => {
-    if (
-      !window.confirm(
-        `Finalizar "Vol. #${vol.volumeNumber} — ${vol.title}"? Capítulos existentes continuam editáveis.`
-      )
-    ) {
-      return;
-    }
+  const handleCompleteVolume = (vol: VolumeSummaryDto) => {
+    setVolumePendingComplete(vol);
+  };
+
+  const confirmCompleteVolume = async () => {
+    if (!volumePendingComplete) return;
+    const vol = volumePendingComplete;
     setBusyId(vol.id);
     setError(null);
     setFeedback(null);
     try {
       await workApi.completeVolume(workId, vol.id);
       setFeedback(`Vol. #${vol.volumeNumber} marcado como finalizado.`);
+      setVolumePendingComplete(null);
       onVolumesChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não foi possível finalizar o volume.');
@@ -387,7 +389,7 @@ export function CreatorVolumesPanel({
                         <Button
                           variant="ghost"
                           disabled={busyId === vol.id}
-                          onClick={() => void handleCompleteVolume(vol)}
+                          onClick={() => handleCompleteVolume(vol)}
                           className="!px-3 !py-1.5 text-xs text-[var(--mn-ok)]"
                           title="Finalizar volume (capítulos existentes continuam editáveis)"
                         >
@@ -421,6 +423,21 @@ export function CreatorVolumesPanel({
           onConfirm={handleCropConfirmed}
         />
       )}
+
+      <ConfirmModal
+        open={volumePendingComplete !== null}
+        title="Finalizar Volume"
+        description={
+          volumePendingComplete
+            ? `Finalizar "Vol. #${volumePendingComplete.volumeNumber} — ${volumePendingComplete.title}"? Capítulos existentes continuam editáveis.`
+            : ''
+        }
+        confirmLabel={busyId ? 'FINALIZANDO...' : 'FINALIZAR VOLUME'}
+        tone="warning"
+        busy={Boolean(busyId)}
+        onConfirm={() => void confirmCompleteVolume()}
+        onCancel={() => setVolumePendingComplete(null)}
+      />
     </div>
   );
 }

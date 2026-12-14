@@ -412,8 +412,9 @@ class ChapterApplicationServiceTest {
     }
 
     @Test
-    @DisplayName("Deve bloquear leitura de capítulo em Early Access para usuário que não é membro")
+    @DisplayName("Deve bloquear leitura de capítulo em Early Access para usuário que não é membro quando monetização está ativa")
     void shouldBlockEarlyAccessChapterForNonMember() {
+        chapterService.configureMonetizationFlag(true);
         ChapterEntity ch = new ChapterEntity();
         ch.setId(UUID.randomUUID());
         ch.setWork(work);
@@ -432,6 +433,28 @@ class ChapterApplicationServiceTest {
         assertThrows(AccessDeniedException.class, () ->
                 chapterService.readChapter("cronicas-de-cyberpunk", 5, nonMemberUserId)
         );
+    }
+
+    @Test
+    @DisplayName("Com monetização desligada, capítulo agendado não consulta clube de membros e responde como não liberado")
+    void shouldTreatEarlyAccessAsScheduledReleaseWhenMonetizationDisabled() {
+        ChapterEntity ch = new ChapterEntity();
+        ch.setId(UUID.randomUUID());
+        ch.setWork(work);
+        ch.setChapterNumber(5);
+        ch.setTitle("Capítulo Agendado");
+        ch.setPublicReleaseAt(LocalDateTime.now().plusDays(7));
+
+        when(workRepository.findBySlug("cronicas-de-cyberpunk")).thenReturn(Optional.of(work));
+        when(chapterRepository.findByWorkIdAndChapterNumber(workId, 5)).thenReturn(Optional.of(ch));
+
+        UUID readerUserId = UUID.randomUUID();
+
+        assertThrows(ResourceNotFoundException.class, () ->
+                chapterService.readChapter("cronicas-de-cyberpunk", 5, readerUserId)
+        );
+        verify(membershipRepository, never()).existsBySubscriberIdAndCreatorIdAndStatusAndExpiresAtAfter(
+                any(), any(), any(), any());
     }
 
     @Test
@@ -743,6 +766,96 @@ class ChapterApplicationServiceTest {
         assertThrows(IllegalArgumentException.class, () ->
                 chapterService.updateChapter(creatorId, workId, 1, updateDto));
         verify(chapterRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Servidor revalida o mínimo pelo tipo: PROLOGUE #0 aceita 350 chars, REGULAR #1 com o mesmo texto é rejeitado")
+    void shouldValidateChapterMinimumByTypeOnCreate() {
+        work.setFormat(WorkFormat.LIGHT_NOVEL);
+        work.setStatus(WorkStatus.DRAFT);
+        work.setTotalChapters(0);
+
+        String blocks350 = "{\"version\":1,\"blocks\":[{\"type\":\"text\",\"content\":{\"text\":\""
+                + "x".repeat(350) + "\"}}]}";
+
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+        when(chapterRepository.findByWorkIdAndChapterNumber(workId, 0)).thenReturn(Optional.empty());
+        when(chapterRepository.save(any(ChapterEntity.class))).thenAnswer(inv -> {
+            ChapterEntity saved = inv.getArgument(0);
+            saved.setId(UUID.randomUUID());
+            return saved;
+        });
+        when(workRepository.save(any(WorkEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ChapterSummaryDto prologue = chapterService.createChapter(creatorId, workId,
+                new CreateChapterRequestDto(
+                        0, "Prólogo", null, List.of(), LocalDateTime.now(),
+                        ChapterFormat.PROSE, ChapterType.PROLOGUE, null, blocks350,
+                        null, null, null, ChapterVisibility.PUBLISHED
+                ));
+
+        assertEquals(ChapterType.PROLOGUE, prologue.chapterType());
+        assertEquals(0, prologue.chapterNumber());
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
+                chapterService.createChapter(creatorId, workId, new CreateChapterRequestDto(
+                        1, "Capítulo 1", null, List.of(), LocalDateTime.now(),
+                        ChapterFormat.PROSE, ChapterType.REGULAR, null, blocks350,
+                        null, null, null, ChapterVisibility.PUBLISHED
+                )));
+        assertTrue(ex.getMessage().contains("pelo menos 1000"));
+        verify(chapterRepository, times(1)).save(any(ChapterEntity.class));
+    }
+
+    @Test
+    @DisplayName("Edição de mangá/prosa preserva PRIVATE explícito ou omitido, sem publicação nem notificação")
+    void shouldKeepPrivateChapterOnOrdinaryEdit() {
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+        when(chapterRepository.save(any(ChapterEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(workRepository.save(any(WorkEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+        String blocks = "{\"version\":2,\"blocks\":[{\"type\":\"text\",\"content\":{\"text\":\"Rascunho privado ainda curto\"}}]}";
+
+        for (ChapterFormat format : ChapterFormat.values()) {
+            work.setFormat(format == ChapterFormat.PROSE ? WorkFormat.LIGHT_NOVEL : WorkFormat.MANGA);
+            for (boolean explicitVisibility : List.of(true, false)) {
+                work.setStatus(WorkStatus.DRAFT);
+                ChapterEntity privateChapter = chapter(1, LocalDateTime.now());
+                privateChapter.setFormat(format);
+                privateChapter.setChapterType(ChapterType.REGULAR);
+                privateChapter.setVisibility(ChapterVisibility.PRIVATE);
+                when(chapterRepository.findByWorkIdAndChapterNumber(workId, 1))
+                        .thenReturn(Optional.of(privateChapter));
+                UpdateChapterRequestDto dto = new UpdateChapterRequestDto(
+                        "Revisão privada", null,
+                        format == ChapterFormat.PROSE ? List.of() : List.of("/api/storage/11111111-1111-1111-1111-111111111111.jpg"),
+                        null, format, ChapterType.REGULAR, LocalDateTime.now(),
+                        format == ChapterFormat.PROSE ? blocks : null, null, null,
+                        explicitVisibility ? ChapterVisibility.PRIVATE : null);
+
+                ChapterSummaryDto result = chapterService.updateChapter(creatorId, workId, 1, dto);
+
+                assertEquals(ChapterVisibility.PRIVATE, result.visibility());
+                assertEquals(ChapterVisibility.PRIVATE, privateChapter.getVisibility());
+                assertEquals(WorkStatus.DRAFT, work.getStatus());
+                assertEquals(0, work.getTotalChapters());
+            }
+        }
+        verifyNoInteractions(notificationService, eventPublisher);
+    }
+
+    @Test
+    @DisplayName("Outro autor não pode editar nem publicar capítulo privado")
+    void shouldRejectChapterUpdateFromAnotherAuthor() {
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+        UpdateChapterRequestDto dto = new UpdateChapterRequestDto(
+                "Publicação indevida", null, List.of(), null, ChapterFormat.PROSE,
+                ChapterType.REGULAR, LocalDateTime.now(), null, null, null, ChapterVisibility.PUBLISHED);
+
+        assertThrows(AccessDeniedException.class,
+                () -> chapterService.updateChapter(UUID.randomUUID(), workId, 1, dto));
+
+        verify(workRepository, never()).save(any());
+        verifyNoInteractions(chapterRepository, notificationService, eventPublisher);
     }
 
     @Test

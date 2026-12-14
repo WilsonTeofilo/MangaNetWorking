@@ -33,7 +33,7 @@ export function CartoonTitle({
         return (
           <span
             key={`word-${wordIndex}`}
-            className="inline-flex items-center shadow-[3px_3px_0_#000000] sm:shadow-[5px_5px_0_#000000]"
+            className="inline-flex max-w-full flex-wrap items-center shadow-[3px_3px_0_#000000] sm:shadow-[5px_5px_0_#000000]"
             aria-hidden="true"
           >
             {letters.map((char, charIndex) => {

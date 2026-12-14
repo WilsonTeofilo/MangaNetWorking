@@ -40,7 +40,7 @@ export function ChapterVisibilitySelector({
 }: ChapterVisibilitySelectorProps) {
   return (
     <fieldset className="space-y-3" disabled={disabled}>
-      <legend className="font-pixel text-[11px] uppercase tracking-wider text-[var(--mn-yellow)]">
+      <legend className="font-body text-sm font-semibold uppercase tracking-wider text-[var(--mn-yellow)]">
         Visibilidade do capítulo
       </legend>
 
@@ -76,7 +76,7 @@ export function ChapterVisibilitySelector({
                     {option.title}
                   </span>
                   <span
-                    className={`px-1.5 py-0.5 border font-pixel text-[9px] uppercase ${
+                    className={`px-1.5 py-0.5 border font-body text-xs uppercase ${
                       selected
                         ? 'border-[var(--mn-yellow)] text-[var(--mn-yellow)]'
                         : 'border-[var(--mn-line)] text-[var(--mn-mute)]'
@@ -85,7 +85,7 @@ export function ChapterVisibilitySelector({
                     {option.badge}
                   </span>
                 </div>
-                <p className="font-body text-xs text-[var(--mn-mute)] leading-relaxed">
+                <p className="font-body text-sm text-[var(--mn-mute)] leading-relaxed">
                   {option.description}
                 </p>
               </div>
@@ -101,9 +101,9 @@ export function ChapterVisibilitySelector({
         >
           <Info size={16} className="text-[var(--mn-yellow)] shrink-0 mt-0.5" aria-hidden="true" />
           <span>
-            Em <strong>Privado (Beta Reader)</strong>, a trava de mínimo de caracteres fica
-            flexibilizada até você promover o capítulo para Público — a validação final continua
-            garantida pelo servidor.
+            Em <strong>Privado (Beta Reader)</strong>, você pode salvar o capítulo mesmo que ele
+            ainda esteja abaixo do tamanho mínimo. Ele só aparece no catálogo quando você escolher
+            Público e o capítulo estiver completo.
           </span>
         </div>
       )}

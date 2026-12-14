@@ -5,7 +5,7 @@ import {
   CHAPTER_TYPE_HINT,
   CHAPTER_TYPE_LABEL,
 } from './novelEditorTypes';
-import { ChapterType } from '../../../utils/proseEditorialPolicy';
+import { ChapterType, PROSE_EDITORIAL_POLICY } from '../../../utils/proseEditorialPolicy';
 import { VolumeSummaryDto } from '../../../api/workApi';
 import { Field } from '../../ui/Field';
 import { ImageCropper } from '../../common/ImageCropper';
@@ -62,9 +62,50 @@ export function NovelDetailsStep({
   onCropConfirmed,
 }: NovelDetailsStepProps) {
   const isEditing = editingNumber !== null && editingNumber !== undefined;
+  const typeLimitLabel =
+    chapterType === 'FRONTISPIECE'
+      ? 'texto opcional (0 caracteres) e pelo menos 1 ilustração'
+      : `${(chapterType === 'REGULAR'
+          ? PROSE_EDITORIAL_POLICY.minimum
+          : PROSE_EDITORIAL_POLICY.specialMinimum
+        ).toLocaleString('pt-BR')} a ${PROSE_EDITORIAL_POLICY.maximum.toLocaleString('pt-BR')} caracteres visíveis`;
 
   return (
     <div className="space-y-6 max-w-3xl">
+      {/* 3. Título do Capítulo */}
+      <div>
+        <Field
+          label="TÍTULO DO CAPÍTULO"
+          value={chapterTitle}
+          onChange={(e) => {
+            setChapterTitle(e.target.value);
+            markDirty();
+          }}
+          placeholder="Ex: O despertar da cicatriz"
+          error={titleError ?? undefined}
+          required
+        />
+        <p
+          className={`text-xs font-body mt-1 ${
+            !isEditing && chapterType === 'PROLOGUE' && prologueTaken
+              ? 'text-[var(--mn-red)]'
+              : 'text-[var(--mn-mute)]'
+          }`}
+        >
+          {isEditing
+            ? `Editando capítulo #${editingNumber}`
+            : chapterType === 'PROLOGUE'
+              ? prologueTaken
+                ? 'Capítulo 0 já existe nesta obra — escolha outro tipo ou edite o prólogo existente.'
+                : 'Será indexado como Capítulo 0'
+              : `Será indexado como Capítulo ${nextChapterNumber}`}
+        </p>
+      </div>
+
+      <details className="group border border-[var(--mn-line)] p-4 space-y-4" open={Boolean(typeError || releaseDate || coverPreview || chapterType !== 'REGULAR')}>
+        <summary className="cursor-pointer font-semibold text-[var(--mn-yellow)]">
+          {CHAPTER_TYPE_LABEL[chapterType]} · Tipo, volume, data e capa
+        </summary>
       {/* 1. Tipo de Capítulo */}
       <div>
         <label className="block font-body text-xs font-semibold text-[var(--mn-mute)] uppercase tracking-wider mb-2">
@@ -78,7 +119,8 @@ export function NovelDetailsStep({
               <button
                 key={t}
                 type="button"
-                aria-disabled={isPrologueBlocked}
+                disabled={isPrologueBlocked}
+                aria-pressed={selected}
                 onClick={() => {
                   setChapterType(t);
                   markDirty();
@@ -104,6 +146,14 @@ export function NovelDetailsStep({
             );
           })}
         </div>
+        <p
+          role="note"
+          className="mt-2 border-2 border-[var(--mn-line)] bg-[var(--mn-ink)] px-3 py-2 text-xs font-body text-[var(--mn-mute)]"
+        >
+          Limite para <strong className="text-[var(--mn-paper)]">{CHAPTER_TYPE_LABEL[chapterType]}</strong>:{' '}
+          <strong className="text-[var(--mn-yellow)]">{typeLimitLabel}</strong>. Trocar o tipo não apaga
+          o que você já escreveu — só atualiza o limite exigido.
+        </p>
         {(typeError || (prologueTaken && chapterType === 'PROLOGUE')) && (
           <p
             role="alert"
@@ -147,36 +197,6 @@ export function NovelDetailsStep({
         </div>
       )}
 
-      {/* 3. Título do Capítulo */}
-      <div>
-        <Field
-          label="TÍTULO DO CAPÍTULO"
-          value={chapterTitle}
-          onChange={(e) => {
-            setChapterTitle(e.target.value);
-            markDirty();
-          }}
-          placeholder="Ex: O despertar da cicatriz"
-          error={titleError ?? undefined}
-          required
-        />
-        <p
-          className={`text-xs font-body mt-1 ${
-            !isEditing && chapterType === 'PROLOGUE' && prologueTaken
-              ? 'text-[var(--mn-red)]'
-              : 'text-[var(--mn-mute)]'
-          }`}
-        >
-          {isEditing
-            ? `Editando capítulo #${editingNumber}`
-            : chapterType === 'PROLOGUE'
-              ? prologueTaken
-                ? 'Capítulo 0 já existe nesta obra — escolha outro tipo ou edite o prólogo existente.'
-                : 'Será indexado como Capítulo 0'
-              : `Será indexado como Capítulo ${nextChapterNumber}`}
-        </p>
-      </div>
-
       {/* 4. Agendamento Opcional */}
       <div>
         <Field
@@ -189,7 +209,7 @@ export function NovelDetailsStep({
           }}
         />
         <p className="text-xs font-body text-[var(--mn-mute)] mt-1">
-          Deixe vazio ou com horário atual para publicar imediatamente. Se no futuro, ficará agendado para membros/público.
+          Deixe vazio para publicar agora ou escolha uma data futura para agendar.
         </p>
       </div>
 
@@ -198,14 +218,14 @@ export function NovelDetailsStep({
         <label className="block font-body text-xs font-semibold text-[var(--mn-mute)] uppercase tracking-wider mb-2">
           CAPA DO CAPÍTULO (OPCIONAL)
         </label>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           {coverPreview ? (
             <div className="relative border-2 border-[var(--mn-line)] w-28 h-40 overflow-hidden bg-black group">
               <img src={coverPreview} alt="Capa" className="w-full h-full object-cover" />
               <button
                 type="button"
                 onClick={onOpenCrop}
-                className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 flex items-center justify-center font-display text-xs uppercase tracking-wider text-[var(--mn-paper)] transition-opacity"
+                className="absolute inset-0 bg-black/60 opacity-100 sm:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 flex items-center justify-center font-display text-xs uppercase tracking-wider text-[var(--mn-paper)] transition-opacity"
               >
                 Reajustar
               </button>
@@ -257,6 +277,7 @@ export function NovelDetailsStep({
         />
       </div>
 
+      </details>
       {/* Modal de Crop de Capa */}
       {cropOpen && coverPreview && (
         <ImageCropper

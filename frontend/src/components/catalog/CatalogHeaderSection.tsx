@@ -21,7 +21,7 @@ export function CatalogHeaderSection({ filters, data, onApply }: CatalogHeaderSe
       <div className="mn-container space-y-6">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div className="space-y-1.5">
-            <span className="font-pixel text-[11px] tracking-widest text-[var(--mn-yellow)] font-bold block uppercase">
+            <span className="font-pixel text-xs tracking-widest text-[var(--mn-yellow)] font-bold block uppercase">
               EDITORIAL INDEPENDENTE
             </span>
             <h1 className="font-display text-3xl sm:text-5xl md:text-6xl text-[var(--mn-paper)] leading-none uppercase tracking-tight">
@@ -59,9 +59,9 @@ export function CatalogHeaderSection({ filters, data, onApply }: CatalogHeaderSe
         </div>
 
         {/* Eixo 1: formato e tipo de publicação. Sempre visíveis, integrados e harmônicos */}
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pt-1">
+        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 pt-1">
           <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-            <span className="font-pixel text-[11px] uppercase tracking-wider text-[var(--mn-mute)]">
+            <span className="font-pixel text-xs uppercase tracking-wider text-[var(--mn-mute)]">
               FORMATO:
             </span>
             <FormatSwitcher
@@ -78,7 +78,7 @@ export function CatalogHeaderSection({ filters, data, onApply }: CatalogHeaderSe
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-            <span className="font-pixel text-[11px] uppercase tracking-wider text-[var(--mn-mute)]">
+            <span className="font-pixel text-xs uppercase tracking-wider text-[var(--mn-mute)]">
               PUBLICAÇÃO:
             </span>
             <div
@@ -95,7 +95,7 @@ export function CatalogHeaderSection({ filters, data, onApply }: CatalogHeaderSe
                     aria-pressed={active}
                     onClick={() => onApply({ tipoPublicacao: option.value, page: 0 })}
                     className={[
-                      'flex-1 sm:flex-none inline-flex items-center justify-center px-4 py-2 font-pixel text-[11px] uppercase tracking-wide transition-colors cursor-pointer',
+                      'flex-1 sm:flex-none inline-flex items-center justify-center px-1 sm:px-3 py-2 font-body text-sm uppercase tracking-wide transition-colors cursor-pointer',
                       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mn-yellow)]',
                       active
                         ? 'bg-[var(--mn-yellow)] text-[var(--mn-ink)] font-bold shadow-[inset_0_0_0_1px_var(--mn-ink)]'

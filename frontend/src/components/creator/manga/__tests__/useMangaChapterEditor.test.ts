@@ -241,6 +241,17 @@ describe('useMangaChapterEditor', () => {
     unmount();
   });
 
+  it('impede envio público incompleto e permite revisão privada', async () => {
+    const { result, unmount } = renderHook(() => useMangaChapterEditor(defaultProps));
+    act(() => result.current.addPages([new File(['img'], 'page.jpg', { type: 'image/jpeg' })]));
+    await act(async () => { await result.current.publish(); });
+    expect(result.current.error).toContain('14');
+    expect(storageApi.uploadBatch).not.toHaveBeenCalled();
+    act(() => result.current.setVisibility('PRIVATE'));
+    expect(result.current.issue).toBeNull();
+    unmount();
+  });
+
   it('preserva páginas e exibe erro quando uploadBatch falha na publicação', async () => {
     vi.mocked(storageApi.uploadBatch).mockRejectedValueOnce(new Error('Falha de rede no upload'));
 
@@ -249,6 +260,7 @@ describe('useMangaChapterEditor', () => {
     Object.defineProperty(pageFile, 'size', { value: 2048 });
 
     act(() => {
+      result.current.setVisibility('PRIVATE');
       result.current.setChapterTitle('Capítulo Teste');
       result.current.addPages([pageFile]);
     });
@@ -261,5 +273,63 @@ describe('useMangaChapterEditor', () => {
     expect(result.current.pages).toHaveLength(1);
     expect(result.current.busy).toBe(false);
     unmount();
+  });
+
+  it('autosave de metadados: invalida snapshot obsoleto, persiste só metadados e expõe falha de storage', () => {
+    vi.useFakeTimers();
+    const draftKey = `mn:manga-draft:user-manga-1:work-manga-100`;
+    localStorage.setItem(
+      draftKey,
+      JSON.stringify({
+        chapterTitle: 'Rascunho Antigo',
+        releaseDate: '',
+        chapterType: 'REGULAR',
+        visibility: 'PUBLISHED',
+        savedAt: new Date().toISOString(),
+      })
+    );
+
+    const { result, unmount } = renderHook(() => useMangaChapterEditor(defaultProps));
+    expect(result.current.recoverable).not.toBeNull();
+
+    const pageFile = new File(['fake-image-bytes'], 'pagina-secreta.jpg', { type: 'image/jpeg' });
+    Object.defineProperty(pageFile, 'size', { value: 1024 });
+
+    act(() => {
+      result.current.setChapterTitle('Metadados Novos');
+      result.current.addPages([pageFile]);
+    });
+
+    // Editar descarta o aviso de restauração do mount.
+    expect(result.current.recoverable).toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(1200);
+    });
+
+    expect(result.current.savedAt).not.toBeNull();
+    expect(result.current.autosaveError).toBeNull();
+
+    const stored = JSON.parse(localStorage.getItem(draftKey) as string);
+    expect(stored.chapterTitle).toBe('Metadados Novos');
+    // Honestidade do rascunho: páginas nunca vão para o localStorage.
+    expect(JSON.stringify(stored)).not.toContain('pagina-secreta.jpg');
+    expect(stored.pages).toBeUndefined();
+
+    // Falha de escrita deve ser visível, não silenciosa.
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    act(() => {
+      result.current.setChapterTitle('Falha de Storage');
+    });
+    act(() => {
+      vi.advanceTimersByTime(1200);
+    });
+    expect(result.current.autosaveError).toMatch(/rascunho local/i);
+    spy.mockRestore();
+
+    unmount();
+    vi.useRealTimers();
   });
 });

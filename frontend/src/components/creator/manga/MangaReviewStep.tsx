@@ -34,6 +34,57 @@ interface MangaReviewStepProps {
   coverFile: File | null;
 }
 
+export function MangaTypePicker({ chapterType, setChapterType, publicationType, prologueTaken }:
+  Pick<MangaReviewStepProps, 'chapterType' | 'setChapterType' | 'publicationType' | 'prologueTaken'>) {
+  const isOneShot = publicationType === 'ONE_SHOT';
+  const chapterTypeOptions = availableChapterTypes(publicationType);
+  return (
+      <div>
+        <label className="block font-body text-xs font-semibold text-[var(--mn-mute)] uppercase tracking-wider mb-2">
+          TIPO DE CAPÍTULO
+        </label>
+        {isOneShot ? (
+          <div className="p-3 border-2 border-[var(--mn-yellow)] bg-[var(--mn-ink)] text-[var(--mn-paper)]">
+            <div className="font-display text-sm uppercase text-[var(--mn-yellow)]">One-Shot</div>
+            <div className="text-xs font-body mt-1 text-[var(--mn-mute)]">
+              {CHAPTER_TYPE_DESC.ONESHOT_CHAPTER}
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+            {chapterTypeOptions.map((t) => {
+              const disabled = t === 'PROLOGUE' && prologueTaken;
+              const selected = chapterType === t;
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  aria-pressed={selected}
+                  disabled={disabled}
+                  onClick={() => setChapterType(t)}
+                  className={`p-2 sm:p-3 border-2 text-left transition-all ${
+                    selected
+                      ? 'border-[var(--mn-yellow)] bg-[var(--mn-yellow)] text-black font-bold shadow-[2px_2px_0_var(--mn-paper)]'
+                      : disabled
+                        ? 'border-[var(--mn-line)] opacity-40 cursor-not-allowed bg-[var(--mn-ink-2)] text-[var(--mn-mute)]'
+                        : 'border-[var(--mn-line)] bg-[var(--mn-ink)] text-[var(--mn-paper)] hover:border-[var(--mn-paper)]'
+                  }`}
+                >
+                  <div className="font-display text-sm uppercase">{CHAPTER_TYPE_LABEL[t]}</div>
+                  <div className="hidden sm:block text-xs font-body mt-1">{CHAPTER_TYPE_DESC[t]}</div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {!isOneShot && prologueTaken && chapterType === 'PROLOGUE' && (
+          <p className="text-xs font-body text-[var(--mn-red)] mt-1.5">Esta obra já possui um prólogo.</p>
+        )}
+      </div>
+
+  );
+}
+
 export function MangaReviewStep({
   workTitle,
   nextChapterNumber,
@@ -49,55 +100,12 @@ export function MangaReviewStep({
   coverFile,
 }: MangaReviewStepProps) {
   const displayChapterNumber = chapterType === 'PROLOGUE' ? 0 : nextChapterNumber;
-  const isOneShot = publicationType === 'ONE_SHOT';
-  const chapterTypeOptions = availableChapterTypes(publicationType);
 
   return (
     <section className="border-2 border-[var(--mn-line)] bg-[var(--mn-ink-2)] p-5 space-y-5">
       <h3 className="font-display text-xl text-[var(--mn-paper)] uppercase">Revise antes de publicar</h3>
 
-      {/* Seletor de Tipo de Capítulo */}
-      <div>
-        <label className="block font-body text-xs font-semibold text-[var(--mn-mute)] uppercase tracking-wider mb-2">
-          TIPO DE CAPÍTULO
-        </label>
-        {isOneShot ? (
-          <div className="p-3 border-2 border-[var(--mn-yellow)] bg-[var(--mn-ink)] text-[var(--mn-paper)]">
-            <div className="font-display text-sm uppercase text-[var(--mn-yellow)]">One-Shot</div>
-            <div className="text-xs font-body mt-1 text-[var(--mn-mute)]">
-              {CHAPTER_TYPE_DESC.ONESHOT_CHAPTER}
-            </div>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {chapterTypeOptions.map((t) => {
-              const disabled = t === 'PROLOGUE' && prologueTaken;
-              const selected = chapterType === t;
-              return (
-                <button
-                  key={t}
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => setChapterType(t)}
-                  className={`p-3 border-2 text-left transition-all ${
-                    selected
-                      ? 'border-[var(--mn-yellow)] bg-[var(--mn-yellow)] text-black font-bold shadow-[2px_2px_0_var(--mn-paper)]'
-                      : disabled
-                        ? 'border-[var(--mn-line)] opacity-40 cursor-not-allowed bg-[var(--mn-ink-2)] text-[var(--mn-mute)]'
-                        : 'border-[var(--mn-line)] bg-[var(--mn-ink)] text-[var(--mn-paper)] hover:border-[var(--mn-paper)]'
-                  }`}
-                >
-                  <div className="font-display text-sm uppercase">{CHAPTER_TYPE_LABEL[t]}</div>
-                  <div className="text-xs font-body mt-1 opacity-80">{CHAPTER_TYPE_DESC[t]}</div>
-                </button>
-              );
-            })}
-          </div>
-        )}
-        {!isOneShot && prologueTaken && chapterType === 'PROLOGUE' && (
-          <p className="text-xs font-body text-[var(--mn-red)] mt-1.5">Esta obra já possui um prólogo.</p>
-        )}
-      </div>
+      <MangaTypePicker {...{ chapterType, setChapterType, publicationType, prologueTaken }} />
 
       <Field
         label="TÍTULO DO CAPÍTULO"
@@ -116,8 +124,8 @@ export function MangaReviewStep({
           onChange={(event) => setReleaseDate(event.target.value)}
           className="w-full bg-[var(--mn-ink-2)] border-2 border-[var(--mn-line)] px-3 py-2 font-body text-sm text-[var(--mn-paper)] focus:border-[var(--mn-paper)] focus:shadow-[3px_3px_0_var(--mn-yellow)] outline-none"
         />
-        <p className="font-pixel text-[11px] uppercase text-[var(--mn-mute)]">
-          Sem data: publica agora. Com data: fica agendado (e o autor pode mudar depois).
+        <p className="font-body text-sm text-[var(--mn-mute)]">
+          Deixe em branco para publicar agora ou escolha uma data futura.
         </p>
       </div>
 

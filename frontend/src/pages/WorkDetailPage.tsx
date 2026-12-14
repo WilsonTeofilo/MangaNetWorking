@@ -1,5 +1,6 @@
 ﻿import { Work, Chapter } from '../types';
 import { useWorkDetailData } from '../components/work/useWorkDetailData';
+import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { WorkDetailHero } from '../components/work/WorkDetailHero';
 import { WorkChapterList } from '../components/work/WorkChapterList';
 import { WorkCreatorSidebar } from '../components/work/WorkCreatorSidebar';
@@ -44,7 +45,12 @@ export function WorkDetailPage({
     handleChapterClick,
     offlineChapterIds,
     downloadingChapterId,
+    offlineError,
+    offlinePendingRemoval,
+    removingOffline,
     handleDownloadOffline,
+    cancelRemoveOffline,
+    confirmRemoveOffline,
   } = useWorkDetailData({ work, onOpenChapter, onRequireAuth });
 
   return (
@@ -89,6 +95,14 @@ export function WorkDetailPage({
       />
 
       {/* 3. Grade de Conteúdo: Lista de Capítulos + Sidebar do Autor */}
+      {offlineError && (
+        <p
+          role="alert"
+          className="border-2 border-[var(--mn-red)] bg-[var(--mn-ink-2)] px-4 py-3 font-body text-xs text-[var(--mn-paper)]"
+        >
+          {offlineError}
+        </p>
+      )}
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-8 items-start">
         <WorkChapterList
           work={work}
@@ -107,6 +121,21 @@ export function WorkDetailPage({
 
         <WorkCreatorSidebar work={work} creator={creator} onOpenPublicProfile={onOpenPublicProfile} />
       </div>
+
+      <ConfirmModal
+        open={offlinePendingRemoval !== null}
+        title="Remover Capítulo Offline"
+        description={
+          offlinePendingRemoval
+            ? `Deseja remover o capítulo #${offlinePendingRemoval.number} do armazenamento offline?`
+            : ''
+        }
+        confirmLabel={removingOffline ? 'REMOVENDO...' : 'REMOVER'}
+        tone="warning"
+        busy={removingOffline}
+        onConfirm={() => void confirmRemoveOffline()}
+        onCancel={cancelRemoveOffline}
+      />
     </div>
   );
 }

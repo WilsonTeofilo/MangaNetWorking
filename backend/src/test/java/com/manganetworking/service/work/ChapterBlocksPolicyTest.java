@@ -239,6 +239,31 @@ class ChapterBlocksPolicyTest {
     }
 
     @Test
+    @DisplayName("PROLOGUE aceita 350 caracteres, mas os mesmos blocos como REGULAR são rejeitados (bloqueio de troca de tipo)")
+    void prologueMinimumCannotBeBypassedBySwitchingTypeToRegular() {
+        String text = "x".repeat(350);
+        String json = container(new ChapterBlockDto.TextBlock("text",
+                new ChapterBlockDto.TextBlock.TextContent(text)));
+
+        assertDoesNotThrow(() ->
+                ChapterBlocksPolicy.validateChapter(json, com.manganetworking.domain.enums.ChapterType.PROLOGUE));
+        assertDoesNotThrow(() ->
+                ChapterBlocksPolicy.validateDraftChapter(json, com.manganetworking.domain.enums.ChapterType.REGULAR));
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
+                ChapterBlocksPolicy.validateChapter(json, com.manganetworking.domain.enums.ChapterType.REGULAR));
+        assertTrue(ex.getMessage().contains("pelo menos 1000"));
+        assertTrue(ex.getMessage().contains("encontrados: 350"));
+
+        String belowPrologueMinimum = container(new ChapterBlockDto.TextBlock("text",
+                new ChapterBlockDto.TextBlock.TextContent("x".repeat(299))));
+        IllegalArgumentException below = assertThrows(IllegalArgumentException.class, () ->
+                ChapterBlocksPolicy.validateChapter(belowPrologueMinimum,
+                        com.manganetworking.domain.enums.ChapterType.PROLOGUE));
+        assertTrue(below.getMessage().contains("Prólogo precisa ter pelo menos 300"));
+    }
+
+    @Test
     @DisplayName("SystemBoxBlock sanitiza title/text contra XSS e soma text na contagem de caracteres")
     void validatesAndSanitizesSystemBoxBlock() throws Exception {
         ChapterBlockDto.TextBlock tb = new ChapterBlockDto.TextBlock("text",

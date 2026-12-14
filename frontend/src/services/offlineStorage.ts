@@ -1,4 +1,4 @@
-import { mobileOfflineApi, OfflineDownloadManifestDto } from '../api/mobileOfflineApi';
+import { mobileOfflineApi } from '../api/mobileOfflineApi';
 
 export interface OfflineChapterMeta {
   chapterId: string;
@@ -12,115 +12,139 @@ export interface OfflineChapterMeta {
   expiresAt: string;
 }
 
-const CACHE_NAME = 'manganetworking-offline-v1';
-const STORAGE_KEY = 'mn_offline_chapters_meta';
+export const OFFLINE_CACHE_PREFIX = 'manganetworking-offline-v2:';
+export const OFFLINE_META_PREFIX = 'mn:offline:v2:';
+const deletedAccounts = new Set<string>();
+const pendingDownloads = new Map<string, Set<Promise<OfflineChapterMeta>>>();
+const accountKey = (accountId: string) => encodeURIComponent(accountId);
+const cacheName = (accountId: string) => OFFLINE_CACHE_PREFIX + accountKey(accountId);
+const metaKey = (accountId: string) => OFFLINE_META_PREFIX + accountKey(accountId);
+
+function available(accountId?: string | null): accountId is string {
+  if (!accountId || accountId === 'guest' || deletedAccounts.has(accountId)) return false;
+  try {
+    return localStorage.getItem(`mn:deleted-account:${accountKey(accountId)}`) === null;
+  } catch { return false; }
+}
+
+function pageUrl(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  try {
+    const url = new URL(value, window.location.origin);
+    return url.origin === window.location.origin
+      && /^\/api\/(storage|uploads)\/[A-Za-z0-9_-]+\.(png|jpe?g|webp)$/i.test(url.pathname);
+  } catch { return false; }
+}
+
+function validMeta(value: unknown): value is OfflineChapterMeta {
+  if (!value || typeof value !== 'object') return false;
+  const item = value as OfflineChapterMeta;
+  return typeof item.chapterId === 'string' && typeof item.workId === 'string'
+    && typeof item.workTitle === 'string' && typeof item.chapterTitle === 'string'
+    && Number.isInteger(item.chapterNumber) && Array.isArray(item.pages)
+    && item.pages.length > 0 && item.pages.length <= 300 && item.pages.every(pageUrl)
+    && Date.parse(item.expiresAt) > Date.now();
+}
+
+function notify() {
+  window.dispatchEvent(new CustomEvent('offline-storage-updated'));
+}
 
 export const offlineStorage = {
-  getOfflineChapters(): OfflineChapterMeta[] {
+  getOfflineChapters(accountId?: string | null): OfflineChapterMeta[] {
+    if (!available(accountId)) return [];
     try {
-      const data = localStorage.getItem(STORAGE_KEY);
-      return data ? JSON.parse(data) : [];
-    } catch {
-      return [];
-    }
+      const parsed: unknown = JSON.parse(localStorage.getItem(metaKey(accountId)) ?? '[]');
+      return Array.isArray(parsed) ? parsed.filter(validMeta) : [];
+    } catch { return []; }
   },
 
-  isChapterOffline(chapterId: string): boolean {
-    const list = this.getOfflineChapters();
-    return list.some((c) => c.chapterId === chapterId);
+  isChapterOffline(chapterId: string, accountId?: string | null): boolean {
+    return this.getOfflineChapters(accountId).some(c => c.chapterId === chapterId);
   },
 
-  async downloadChapterOffline(chapterId: string, workId: string): Promise<OfflineChapterMeta> {
-    // 1. Obter manifesto autorizado do backend (validação de VIP no servidor)
-    const manifest: OfflineDownloadManifestDto = await mobileOfflineApi.getDownloadManifest(chapterId);
-
-    // 2. Abrir CacheStorage do navegador
-    if (!('caches' in window)) {
-      throw new Error('Navegador não suporta CacheStorage offline.');
-    }
-    const cache = await caches.open(CACHE_NAME);
-
-    // 3. Baixar cada página e armazenar no cache
-    if (manifest.pages.length === 0) {
-      throw new Error('Este capítulo não possui páginas disponíveis para download offline.');
-    }
-
-    let failedPages = 0;
-    for (const pageUrl of manifest.pages) {
-      try {
-        const response = await fetch(pageUrl, { credentials: 'include' });
-        if (response.ok) {
-          await cache.put(pageUrl, response);
-        } else {
-          failedPages += 1;
+  downloadChapterOffline(chapterId: string, workId: string, accountId?: string | null): Promise<OfflineChapterMeta> {
+    if (!available(accountId)) return Promise.reject(new Error('Entre na sua conta para baixar capítulos.'));
+    const owner = accountId;
+    const download = async (): Promise<OfflineChapterMeta> => {
+      const manifest = await mobileOfflineApi.getDownloadManifest(chapterId);
+      const meta: OfflineChapterMeta = {
+        chapterId: manifest.chapterId, workId, workTitle: manifest.workTitle,
+        chapterNumber: manifest.chapterNumber, chapterTitle: manifest.chapterTitle,
+        pages: manifest.pages, totalPages: manifest.pages.length,
+        downloadedAt: new Date().toISOString(), expiresAt: manifest.offlineLicenseExpiresAt,
+      };
+      if (meta.chapterId !== chapterId || !validMeta(meta)) throw new Error('Manifesto offline inválido ou expirado.');
+      if (!('caches' in window)) throw new Error('Navegador não suporta leitura offline.');
+      const cache = await caches.open(cacheName(owner));
+      for (const url of meta.pages) {
+        const response = await fetch(url, { credentials: 'include', cache: 'no-store' });
+        if (!response.ok || !response.headers.get('content-type')?.startsWith('image/')) {
+          throw new Error('Não foi possível baixar todas as páginas. Tente novamente.');
         }
-      } catch (err) {
-        failedPages += 1;
-        console.warn(`[OFFLINE] Falha ao baixar página individual: ${pageUrl}`, err);
+        if (!available(owner) || Date.parse(meta.expiresAt) <= Date.now()) throw new Error('Download offline cancelado.');
+        await cache.put(url, response);
       }
-    }
-
-    // Não gravar metadados de um download incompleto: o usuário acharia que está offline
-    // e o leitor falharia no meio do capítulo.
-    if (failedPages > 0) {
-      throw new Error(
-        `Não foi possível baixar ${failedPages} de ${manifest.pages.length} páginas. ` +
-        'Verifique a conexão e tente novamente.'
-      );
-    }
-
-    // 4. Salvar metadados do capítulo baixado
-    const meta: OfflineChapterMeta = {
-      chapterId: manifest.chapterId,
-      workId,
-      workTitle: manifest.workTitle,
-      chapterNumber: manifest.chapterNumber,
-      chapterTitle: manifest.chapterTitle,
-      pages: manifest.pages,
-      totalPages: manifest.pages.length,
-      downloadedAt: new Date().toISOString(),
-      expiresAt: manifest.offlineLicenseExpiresAt,
+      if (!available(owner)) throw new Error('Download offline cancelado.');
+      const existing = this.getOfflineChapters(owner).filter(c => c.chapterId !== chapterId);
+      localStorage.setItem(metaKey(owner), JSON.stringify([...existing, meta]));
+      notify();
+      return meta;
     };
-
-    const existing = this.getOfflineChapters().filter((c) => c.chapterId !== chapterId);
-    existing.push(meta);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(existing));
-
-    // Notificar UI de atualização
-    window.dispatchEvent(new CustomEvent('offline-storage-updated', { detail: { chapterId } }));
-
-    return meta;
+    const promise = download();
+    const pending = pendingDownloads.get(owner) ?? new Set<Promise<OfflineChapterMeta>>();
+    pending.add(promise);
+    pendingDownloads.set(owner, pending);
+    const done = () => { pending.delete(promise); if (!pending.size) pendingDownloads.delete(owner); };
+    void promise.then(done, done);
+    return promise;
   },
 
-  async removeOfflineChapter(chapterId: string): Promise<void> {
-    const list = this.getOfflineChapters();
-    const target = list.find((c) => c.chapterId === chapterId);
-
+  async removeOfflineChapter(chapterId: string, accountId?: string | null): Promise<void> {
+    if (!available(accountId)) return;
+    const list = this.getOfflineChapters(accountId);
+    const target = list.find(c => c.chapterId === chapterId);
     if (target && 'caches' in window) {
-      const cache = await caches.open(CACHE_NAME);
-      for (const pageUrl of target.pages) {
-        await cache.delete(pageUrl);
-      }
+      const cache = await caches.open(cacheName(accountId));
+      for (const url of target.pages) await cache.delete(url);
     }
-
-    const updated = list.filter((c) => c.chapterId !== chapterId);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-
-    window.dispatchEvent(new CustomEvent('offline-storage-updated', { detail: { chapterId } }));
+    localStorage.setItem(metaKey(accountId), JSON.stringify(list.filter(c => c.chapterId !== chapterId)));
+    notify();
   },
 
-  async getOfflinePageBlobUrl(pageUrl: string): Promise<string | null> {
-    if (!('caches' in window)) return null;
+  async getOfflinePageBlobUrl(page: string, accountId?: string | null): Promise<string | null> {
+    if (!available(accountId) || !pageUrl(page) || !('caches' in window)) return null;
+    const license = this.getOfflineChapters(accountId).find(c => c.pages.includes(page));
+    if (!license) return null;
     try {
-      const cache = await caches.open(CACHE_NAME);
-      const match = await cache.match(pageUrl);
-      if (match) {
-        const blob = await match.blob();
-        return URL.createObjectURL(blob);
+      const cache = await caches.open(cacheName(accountId));
+      const response = await cache.match(page);
+      if (!response?.ok || !response.headers.get('content-type')?.startsWith('image/')) return null;
+      const blob = await response.blob();
+      if (!available(accountId) || Date.parse(license.expiresAt) <= Date.now()) return null;
+      return URL.createObjectURL(blob);
+    } catch { return null; }
+  },
+
+  /** Somente após confirmação da exclusão no servidor. */
+  async clearAccountData(accountId: string): Promise<boolean> {
+    if (!accountId || accountId === 'guest') return false;
+    deletedAccounts.add(accountId);
+    let complete = true;
+    try { localStorage.setItem(`mn:deleted-account:${accountKey(accountId)}`, '1'); } catch { complete = false; }
+    await Promise.allSettled([...(pendingDownloads.get(accountId) ?? [])]);
+    const prefixes = [`mn:ln-draft:${accountId}:`, `mn:manga-draft:${accountId}:`,
+      `mn:prose-marks-v2:${accountKey(accountId)}:`];
+    try {
+      const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));
+      for (const key of keys) {
+        if (key && (key === metaKey(accountId) || prefixes.some(prefix => key.startsWith(prefix)))) {
+          try { localStorage.removeItem(key); } catch { complete = false; }
+        }
       }
-    } catch {
-      return null;
-    }
-    return null;
+    } catch { complete = false; }
+    try { if ('caches' in window) await caches.delete(cacheName(accountId)); } catch { complete = false; }
+    notify();
+    return complete;
   },
 };

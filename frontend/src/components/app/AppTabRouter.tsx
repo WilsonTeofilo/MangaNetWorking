@@ -134,7 +134,13 @@ export function AppTabRouter({
             );
 
           case 'creator-dashboard':
-            return <CreatorDashboardPage onOpenPublicProfile={onOpenPublicProfile} />;
+            return (
+              <CreatorDashboardPage
+                onOpenAccountProfile={() => {
+                  onSwitchTab('account');
+                }}
+              />
+            );
 
           case 'creator-works':
             return (

@@ -8,7 +8,7 @@ export function Marquee({
     'NOVO CAPÍTULO DISPONÍVEL',
     'SEASON 01 ATIVA',
     'APOIE O MANGÁ INDEPENDENTE',
-    'MONETIZAÇÃO DIRETA',
+    'PREMIAÇÃO SEMESTRAL',
     'LEIA OBRAS ORIGINAIS',
     'SEM PIRATARIA',
   ],

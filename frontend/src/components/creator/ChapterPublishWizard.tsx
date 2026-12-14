@@ -1,9 +1,11 @@
-import { LightNovelChapterWizard } from './LightNovelChapterWizard';
-import { MangaChapterWizard } from './manga/MangaChapterWizard';
+import { lazy } from 'react';
 import type { ChapterDraft } from './LightNovelChapterWizard';
 import type { VolumeSummaryDto } from '../../api/workApi';
 import type { WorkPublicationType } from '../../types';
 import { useAuth } from '../../context/AuthContext';
+
+const MangaChapterWizard = lazy(() => import('./manga/MangaChapterWizard').then(m => ({ default: m.MangaChapterWizard })));
+const LightNovelChapterWizard = lazy(() => import('./LightNovelChapterWizard').then(m => ({ default: m.LightNovelChapterWizard })));
 
 export type { ChapterDraft };
 
@@ -20,7 +22,9 @@ export interface ChapterPublishWizardProps {
   /** Volumes cadastrados da obra (para seleção e medidor de ilustrações). */
   volumes?: VolumeSummaryDto[];
   /** Publicou/editou: o painel recarrega a lista de capítulos. */
-  onPublished?: () => void;
+  onPublished?: (message: string) => void;
+  /** Chave do rascunho local aberto pela biblioteca (autosave grava nela). */
+  draftStorageKey?: string | null;
 }
 
 /**

@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { storageApi } from '../../../api/storageApi';
 import {
   EditorBlock,
+  illustrationSrc,
   newIllustrationBlock,
   newTextBlock,
 } from './novelEditorTypes';
@@ -98,15 +99,18 @@ export function useNovelBlockActions({
       try {
         const uploaded = await storageApi.uploadFile(file);
         updateBlock(blockKey, (b) =>
-          b.type === 'illustration'
+          b.type === 'illustration' && b.previewUrl === localPreview
             ? { ...b, fileId: uploaded.filename, previewUrl: uploaded.url, uploading: false }
             : b
         );
       } catch (err) {
         updateBlock(blockKey, (b) =>
-          b.type === 'illustration' ? { ...b, uploading: false } : b
+          b.type === 'illustration' && b.previewUrl === localPreview
+            ? { ...b, previewUrl: b.fileId ? illustrationSrc(b.fileId) : undefined, uploading: false } : b
         );
         setError(err instanceof Error ? err.message : 'Falha ao enviar a ilustração.');
+      } finally {
+        URL.revokeObjectURL(localPreview);
       }
     },
     [addBlockAt, setBlocks, setDirty, setError, updateBlock]

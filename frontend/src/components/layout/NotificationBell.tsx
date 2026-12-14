@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Bell, CheckCheck, Trash2 } from 'lucide-react';
 import { notificationApi, NotificationDto } from '../../api/notificationApi';
 import { useAuth } from '../../context/AuthContext';
+import { ConfirmModal } from '../ui/ConfirmModal';
 
 function formatDate(iso: string | null): string {
   if (!iso) return '';
@@ -31,6 +32,8 @@ export function NotificationBell() {
   const [error, setError] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [page, setPage] = useState(0);
+  const [confirmClearReadOpen, setConfirmClearReadOpen] = useState(false);
+  const [clearingRead, setClearingRead] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -111,13 +114,20 @@ export function NotificationBell() {
     }
   };
 
-  const clearRead = async () => {
-    if (!window.confirm('Limpar todas as notificações já lidas? As não lidas permanecem.')) return;
+  const clearRead = () => {
+    setConfirmClearReadOpen(true);
+  };
+
+  const confirmClearRead = async () => {
+    setClearingRead(true);
     try {
       await notificationApi.clearRead();
       setItems((current) => current.filter((item) => !item.read));
+      setConfirmClearReadOpen(false);
     } catch {
       setError('Não foi possível limpar as notificações lidas.');
+    } finally {
+      setClearingRead(false);
     }
   };
 
@@ -236,6 +246,17 @@ export function NotificationBell() {
           )}
         </div>
       )}
+
+      <ConfirmModal
+        open={confirmClearReadOpen}
+        title="Limpar Notificações Lidas"
+        description="Limpar todas as notificações já lidas? As não lidas permanecem."
+        confirmLabel={clearingRead ? 'LIMPANDO...' : 'LIMPAR LIDAS'}
+        tone="warning"
+        busy={clearingRead}
+        onConfirm={() => void confirmClearRead()}
+        onCancel={() => setConfirmClearReadOpen(false)}
+      />
     </div>
   );
 }

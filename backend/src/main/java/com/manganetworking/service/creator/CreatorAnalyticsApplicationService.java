@@ -60,7 +60,7 @@ public class CreatorAnalyticsApplicationService {
     private final EngagementEventMongoRepository engagementEventRepository;
     private final FinancialLedgerRepository financialLedgerRepository;
     private final CreatorAnalyticsSeriesAggregator seriesAggregator;
-    private boolean creatorMonetizationEnabled = true;
+    private boolean creatorMonetizationEnabled = false;
 
     public CreatorAnalyticsApplicationService(
             CreatorRepository creatorRepository,

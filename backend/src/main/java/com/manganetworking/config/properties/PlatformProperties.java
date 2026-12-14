@@ -34,6 +34,7 @@ public class PlatformProperties {
     private BigDecimal vipPrice = new BigDecimal("23.00");
 
     private Membership membership = new Membership();
+    private Monetization monetization = new Monetization();
     private Ads ads = new Ads();
     private Security security = new Security();
     private Storage storage = new Storage();
@@ -66,7 +67,9 @@ public class PlatformProperties {
                 + (ads != null ? ads.getPlatformSharePercentage() : null)
                 + ") não somam 1.00. O split usa apenas os percentuais configurados.";
 
-        if (isProduction()) {
+        boolean monetizationActive = monetization != null
+                && (monetization.isCreatorEnabled() || monetization.isVipEnabled());
+        if (isProduction() && monetizationActive) {
             throw new IllegalStateException("[SEGURANÇA FINANCEIRA] " + message);
         }
         log.warn("[CONFIG] {}", message);
@@ -96,6 +99,17 @@ public class PlatformProperties {
 
     public void setEnvironment(Environment environment) {
         this.environment = environment;
+    }
+
+    public static class Monetization {
+        private boolean creatorEnabled = false;
+        private boolean vipEnabled = false;
+
+        public boolean isCreatorEnabled() { return creatorEnabled; }
+        public void setCreatorEnabled(boolean creatorEnabled) { this.creatorEnabled = creatorEnabled; }
+
+        public boolean isVipEnabled() { return vipEnabled; }
+        public void setVipEnabled(boolean vipEnabled) { this.vipEnabled = vipEnabled; }
     }
 
     public static class Membership {
@@ -227,6 +241,9 @@ public class PlatformProperties {
 
     public Membership getMembership() { return membership; }
     public void setMembership(Membership membership) { this.membership = membership; }
+
+    public Monetization getMonetization() { return monetization; }
+    public void setMonetization(Monetization monetization) { this.monetization = monetization; }
 
     public Ads getAds() { return ads; }
     public void setAds(Ads ads) { this.ads = ads; }

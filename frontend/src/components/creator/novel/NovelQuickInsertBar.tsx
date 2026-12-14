@@ -14,35 +14,35 @@ interface NovelInlineInsertBarProps {
 
 export function NovelInlineInsertBar({ index, addBlockAt }: NovelInlineInsertBarProps) {
   return (
-    <div className="flex flex-wrap items-center justify-center gap-2 opacity-40 hover:opacity-100 transition-opacity py-1">
+    <div className="flex flex-wrap items-center justify-center gap-2 py-1">
       <span className="font-pixel text-[12px] uppercase text-[var(--mn-mute)]">
         + INSERIR:
       </span>
       <button
         type="button"
         onClick={() => addBlockAt(index, newTextBlock())}
-        className="px-2.5 py-1 border border-[var(--mn-line)] bg-[var(--mn-ink)] font-display text-xs uppercase tracking-wider text-[var(--mn-paper)] hover:border-[var(--mn-yellow)]"
+        className="px-2.5 min-h-10 border border-[var(--mn-line)] bg-[var(--mn-ink)] font-display text-xs uppercase tracking-wider text-[var(--mn-paper)] hover:border-[var(--mn-yellow)]"
       >
         + PARÁGRAFO
       </button>
       <button
         type="button"
         onClick={() => addBlockAt(index, newIllustrationBlock())}
-        className="px-2.5 py-1 border border-[var(--mn-line)] bg-[var(--mn-ink)] font-display text-xs uppercase tracking-wider text-[var(--mn-paper)] hover:border-[var(--mn-yellow)]"
+        className="px-2.5 min-h-10 border border-[var(--mn-line)] bg-[var(--mn-ink)] font-display text-xs uppercase tracking-wider text-[var(--mn-paper)] hover:border-[var(--mn-yellow)]"
       >
         + ILUSTRAÇÃO
       </button>
       <button
         type="button"
         onClick={() => addBlockAt(index, newSystemBoxBlock())}
-        className="px-2.5 py-1 border border-[var(--mn-line)] bg-[var(--mn-ink)] font-display text-xs uppercase tracking-wider text-[var(--mn-yellow)] hover:border-[var(--mn-yellow)]"
+        className="px-2.5 min-h-10 border border-[var(--mn-line)] bg-[var(--mn-ink)] font-display text-xs uppercase tracking-wider text-[var(--mn-yellow)] hover:border-[var(--mn-yellow)]"
       >
         + SISTEMA RPG
       </button>
       <button
         type="button"
         onClick={() => addBlockAt(index, newSeparatorBlock())}
-        className="px-2.5 py-1 border border-[var(--mn-line)] bg-[var(--mn-ink)] font-display text-xs uppercase tracking-wider text-[var(--mn-paper)] hover:border-[var(--mn-yellow)]"
+        className="px-2.5 min-h-10 border border-[var(--mn-line)] bg-[var(--mn-ink)] font-display text-xs uppercase tracking-wider text-[var(--mn-paper)] hover:border-[var(--mn-yellow)]"
       >
         + SEPARADOR
       </button>

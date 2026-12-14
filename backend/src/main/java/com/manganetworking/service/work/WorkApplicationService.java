@@ -1,5 +1,6 @@
 package com.manganetworking.service.work;
 
+import com.manganetworking.config.exception.AccessDeniedException;
 import com.manganetworking.config.exception.ResourceNotFoundException;
 import com.manganetworking.domain.enums.ChapterType;
 import com.manganetworking.domain.enums.ChapterVisibility;
@@ -194,6 +195,17 @@ public class WorkApplicationService {
         WorkEntity work = workAccessGuard.requireOwnedWork(
                 creatorId, workId, "Apenas o autor da obra pode alterá-la.");
 
+        if (work.getStatus() == WorkStatus.ARCHIVED_LGPD) {
+            throw new AccessDeniedException("Obras arquivadas por exclusão de conta não podem ser editadas.");
+        }
+        WorkStatus targetStatus = work.getStatus();
+        if (dto.status() != null && !dto.status().isBlank()) {
+            if (work.getStatus() == WorkStatus.SUSPENDED) {
+                throw new AccessDeniedException("Apenas a moderação pode alterar o estado de uma obra suspensa.");
+            }
+            targetStatus = parseAuthorEditableStatus(dto.status());
+        }
+
         if (dto.format() != null && dto.format() != work.getFormat()) {
             if (dto.format() == WorkFormat.LIGHT_NOVEL && work.getPublicationType() == WorkPublicationType.ONE_SHOT) {
                 throw new IllegalArgumentException("Light Novels suportam apenas publicação seriada (SERIALIZED).");
@@ -213,9 +225,7 @@ public class WorkApplicationService {
         if (dto.genres() != null && !dto.genres().isEmpty()) {
             work.setGenres(new ArrayList<>(dto.genres()));
         }
-        if (dto.status() != null && !dto.status().isBlank()) {
-            work.setStatus(parseAuthorEditableStatus(dto.status()));
-        }
+        work.setStatus(targetStatus);
 
         WorkEntity saved = workRepository.save(work);
         publishFeedSync(saved.getId(), "atualizacao");

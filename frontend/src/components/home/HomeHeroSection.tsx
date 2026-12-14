@@ -49,9 +49,11 @@ export function HomeHeroSection({
     [heroIndex, onSetHeroIndex]
   );
 
+  const [paused, setPaused] = useState(() => typeof window !== 'undefined' &&
+    Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches));
   // Carrossel automático fluido de 6 segundos, pausado quando a aba está oculta
   useEffect(() => {
-    if (heroWorks.length <= 1) return;
+    if (paused || heroWorks.length <= 1) return;
 
     let timer: number | undefined;
     const schedule = () => {
@@ -76,7 +78,7 @@ export function HomeHeroSection({
       window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [heroIndex, heroWorks.length, handleNextSlide]);
+  }, [heroIndex, heroWorks.length, handleNextSlide, paused]);
 
   if (!currentHero) {
     return (
@@ -108,13 +110,13 @@ export function HomeHeroSection({
       <div className="absolute top-0 right-0 w-96 h-full bg-[var(--mn-yellow)]/5 -skew-x-12 pointer-events-none" />
       <div className="absolute inset-0 mn-halftone pointer-events-none opacity-10" />
 
-      <div className="mn-container relative z-10 grid grid-cols-1 lg:grid-cols-[1.3fr_1fr] gap-8 items-center">
+      <div className="mn-container relative z-10 grid grid-cols-1 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-8 items-center">
         {/* Bloco de conteúdo com transição horizontal de carrossel estilo MangaPlus */}
-        <div key={`content-${currentHero.id}`} className={`space-y-5 ${slideAnimClass}`}>
+        <div key={`content-${currentHero.id}`} className={`min-w-0 space-y-5 ${slideAnimClass}`}>
           <div className="flex items-center gap-3 flex-wrap">
             {/* Destaque Neon com bobbing suave e respiração de brilho */}
-            <div className="inline-flex items-center gap-1.5 bg-black border-2 border-[var(--mn-yellow)] px-3 py-1 shadow-[3px_3px_0_#000000] mn-motion-bob">
-              <span className="font-pixel text-[12px] tracking-widest uppercase font-bold text-[var(--mn-yellow)] mn-motion-neon">
+            <div className="inline-flex items-center gap-1.5 bg-black border-2 border-[var(--mn-yellow)] px-3 py-1 shadow-[3px_3px_0_#000000]">
+              <span className="font-pixel text-[12px] tracking-widest uppercase font-bold text-[var(--mn-yellow)]">
                 ✦ DESTAQUE AGORA ✦
               </span>
             </div>
@@ -181,36 +183,38 @@ export function HomeHeroSection({
                   key={heroIndex}
                   className="w-full h-full bg-[var(--mn-yellow)] origin-left"
                   style={{
-                    animation: 'mn-progress-fill 6s linear forwards',
+                    animation: paused ? 'none' : 'mn-progress-fill 6s linear forwards',
                   }}
                 />
               </div>
 
               {/* Indicadores e controles de navegação */}
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {heroWorks.map((_, idx) => (
                   <button
                     key={idx}
                     onClick={() => handleSelectIndex(idx)}
                     aria-label={`Destaque ${idx + 1}`}
-                    className={`w-3.5 h-3.5 border-2 transition-all cursor-pointer ${
+                    className={`w-6 h-6 border-2 transition-all cursor-pointer ${
                       heroIndex === idx
                         ? 'border-[var(--mn-yellow)] bg-[var(--mn-yellow)]'
                         : 'border-[var(--mn-line)] bg-transparent hover:border-[var(--mn-paper)]'
                     }`}
                   />
                 ))}
-                <div className="flex gap-1.5 ml-3">
+                <button type="button" className="min-h-10 px-2 text-sm text-[var(--mn-yellow)] underline underline-offset-4"
+                  onClick={() => setPaused(!paused)}>{paused ? 'Retomar destaques' : 'Pausar destaques'}</button>
+                <div className="flex gap-1.5">
                   <button
                     onClick={handlePrevSlide}
-                    className="w-7 h-7 border-2 border-[var(--mn-line)] bg-[var(--mn-ink)] text-[var(--mn-paper)] flex items-center justify-center font-bold hover:border-[var(--mn-yellow)] hover:text-[var(--mn-yellow)] transition-colors cursor-pointer"
+                    className="w-10 h-10 border-2 border-[var(--mn-line)] bg-[var(--mn-ink)] text-[var(--mn-paper)] flex items-center justify-center font-bold hover:border-[var(--mn-yellow)] hover:text-[var(--mn-yellow)] transition-colors cursor-pointer"
                     aria-label="Anterior"
                   >
                     <ChevronLeft size={16} />
                   </button>
                   <button
                     onClick={handleNextSlide}
-                    className="w-7 h-7 border-2 border-[var(--mn-line)] bg-[var(--mn-ink)] text-[var(--mn-paper)] flex items-center justify-center font-bold hover:border-[var(--mn-yellow)] hover:text-[var(--mn-yellow)] transition-colors cursor-pointer"
+                    className="w-10 h-10 border-2 border-[var(--mn-line)] bg-[var(--mn-ink)] text-[var(--mn-paper)] flex items-center justify-center font-bold hover:border-[var(--mn-yellow)] hover:text-[var(--mn-yellow)] transition-colors cursor-pointer"
                     aria-label="Próximo"
                   >
                     <ChevronRight size={16} />
@@ -227,12 +231,13 @@ export function HomeHeroSection({
           <div
             className="absolute w-56 sm:w-64 aspect-[2/3] border-2 border-[var(--mn-line)] bg-[var(--mn-ink-3)] -rotate-3 translate-x-4 translate-y-3 pointer-events-none opacity-80"
           />
-          <div
+          <button type="button"
+            aria-label={'Abrir obra ' + currentHero.title}
             onClick={() => onSelectWork(currentHero)}
-            className="relative w-56 sm:w-64 aspect-[2/3] border-2 border-[var(--mn-yellow)] shadow-[8px_8px_0_var(--mn-yellow)] mn-motion-cover hover:rotate-0 transition-transform duration-150 cursor-pointer overflow-hidden z-10"
+            className="relative w-56 sm:w-64 aspect-[2/3] border-2 border-[var(--mn-yellow)] shadow-[8px_8px_0_var(--mn-yellow)]  hover:rotate-0 transition-transform duration-150 cursor-pointer overflow-hidden z-10"
           >
             <Cover src={currentHero.coverUrl} title={currentHero.title} aspectRatio="2/3" dropShadow={false} priority />
-          </div>
+          </button>
         </div>
       </div>
     </section>

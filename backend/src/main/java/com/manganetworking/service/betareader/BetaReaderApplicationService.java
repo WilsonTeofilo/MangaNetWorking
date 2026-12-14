@@ -1,5 +1,11 @@
 package com.manganetworking.service.betareader;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.manganetworking.util.StorageFileNames;
 import com.manganetworking.config.exception.BetaTokenExpiredException;
 import com.manganetworking.config.exception.BetaTokenLimitExceededException;
 import com.manganetworking.config.exception.ResourceNotFoundException;
@@ -36,6 +42,8 @@ public class BetaReaderApplicationService {
     private static final int TOKEN_BYTE_LENGTH = 32;
     private static final Pattern VALID_TOKEN_PATTERN = Pattern.compile("^[A-Za-z0-9_-]{32,128}$");
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+    private static final ObjectMapper MEDIA_JSON = new ObjectMapper();
+    private static final Pattern IMAGE_FILENAME = Pattern.compile("[A-Za-z0-9][A-Za-z0-9_-]*\\.(?i:png|jpe?g|webp)");
 
     private final BetaReaderTokenRepository betaReaderTokenRepository;
     private final WorkAccessGuard workAccessGuard;
@@ -117,6 +125,31 @@ public class BetaReaderApplicationService {
 
     @Transactional(readOnly = true)
     public ChapterReadResponseDto readChapterWithToken(String rawToken) {
+        ChapterEntity chapter = requireChapterWithToken(rawToken);
+        ChapterReadResponseDto dto = ChapterApplicationService.buildChapterReadResponseDto(
+                chapter.getWork(), chapter, false, false);
+        return new ChapterReadResponseDto(dto.locked(), dto.chapterId(), dto.workTitle(), dto.chapterNumber(),
+                dto.chapterTitle(), betaMediaJson(dto.pagesJson(), false, rawToken), dto.likes(), dto.likedByMe(),
+                dto.authorHandle(), dto.authorId(), dto.supportEnabled(), dto.membershipPriceBrl(), dto.format(),
+                dto.content(), betaMediaJson(dto.blocksJson(), true, rawToken), dto.chapterType(),
+                dto.authorNoteTop(), dto.authorNoteBottom(), dto.visibility());
+    }
+
+    /** O token autoriza apenas referências atuais do próprio capítulo, nunca o storage inteiro. */
+    @Transactional(readOnly = true)
+    public void requireChapterFileAccess(String rawToken, String filename) {
+        ChapterEntity chapter = requireChapterWithToken(rawToken);
+        if (filename == null || !IMAGE_FILENAME.matcher(filename).matches()) {
+            throw new ResourceNotFoundException("Imagem não encontrada.");
+        }
+        boolean page = mediaReferences(chapter.getPagesJson(), false).stream()
+                .anyMatch(reference -> filename.equals(StorageFileNames.fromPageToken(reference.asText())));
+        boolean illustration = mediaReferences(chapter.getBlocksJson(), true).stream()
+                .anyMatch(reference -> filename.equals(StorageFileNames.fromPageToken(reference.asText())));
+        if (!page && !illustration) throw new ResourceNotFoundException("Imagem não encontrada.");
+    }
+
+    private ChapterEntity requireChapterWithToken(String rawToken) {
         if (rawToken == null || !VALID_TOKEN_PATTERN.matcher(rawToken).matches()) {
             throw new ResourceNotFoundException("Link de Beta Reader não encontrado.");
         }
@@ -131,11 +164,63 @@ public class BetaReaderApplicationService {
 
         ChapterEntity chapter = tokenEntity.getChapter();
         WorkEntity work = chapter.getWork();
-        if (work.getStatus() == WorkStatus.ARCHIVED_LGPD) {
+        // O link autoriza revisão privada, mas nunca contorna moderação ou exclusão LGPD.
+        if (work.getStatus() == WorkStatus.SUSPENDED || work.getStatus() == WorkStatus.ARCHIVED_LGPD) {
             throw new ResourceNotFoundException("Obra não encontrada.");
         }
 
-        return ChapterApplicationService.buildChapterReadResponseDto(work, chapter, false, false);
+        return chapter;
+    }
+
+    private static JsonNode readMediaJson(String json) {
+        try {
+            return MEDIA_JSON.readTree(json);
+        } catch (JsonProcessingException exception) {
+            throw new ResourceNotFoundException("Conteúdo do capítulo indisponível.");
+        }
+    }
+
+    private static List<JsonNode> mediaReferences(String json, boolean blocks) {
+        if (json == null || json.isBlank()) return List.of();
+        JsonNode root = readMediaJson(json);
+        if (!blocks) {
+            if (!root.isArray()) return List.of();
+            List<JsonNode> pages = new java.util.ArrayList<>();
+            root.forEach(pages::add);
+            return pages;
+        }
+        List<JsonNode> illustrations = new java.util.ArrayList<>();
+        for (JsonNode block : root.path("blocks")) {
+            if ("illustration".equals(block.path("type").asText())) {
+                illustrations.add(block.path("content").path("fileId"));
+            }
+        }
+        return illustrations;
+    }
+
+    private static String betaMediaJson(String json, boolean blocks, String token) {
+        if (json == null || json.isBlank()) return json;
+        JsonNode root = readMediaJson(json);
+        if (blocks) {
+            for (JsonNode block : root.path("blocks")) {
+                if ("illustration".equals(block.path("type").asText())
+                        && block.path("content") instanceof ObjectNode content && content.hasNonNull("fileId")) {
+                    content.put("fileId", betaMediaUrl(token, content.path("fileId").asText()));
+                }
+            }
+        } else if (root instanceof ArrayNode pages) {
+            for (int i = 0; i < pages.size(); i++) pages.set(i, MEDIA_JSON.getNodeFactory()
+                    .textNode(betaMediaUrl(token, pages.get(i).asText())));
+        }
+        return root.toString();
+    }
+
+    private static String betaMediaUrl(String token, String reference) {
+        String filename = StorageFileNames.fromPageToken(reference);
+        if (filename == null || !IMAGE_FILENAME.matcher(filename).matches()) {
+            throw new ResourceNotFoundException("Imagem não encontrada.");
+        }
+        return "/api/beta-reader/" + token + "/files/" + filename;
     }
 
     static String sha256Hex(String rawToken) {

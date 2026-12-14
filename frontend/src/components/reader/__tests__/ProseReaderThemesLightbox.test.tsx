@@ -8,6 +8,10 @@ import { ProseImageLightbox } from '../ProseImageLightbox';
 import { ProseReaderView } from '../ProseReaderView';
 import { DEFAULT_PROSE_SETTINGS, ProseBlock } from '../readerTypes';
 
+vi.mock('../../../context/AuthContext', () => ({
+  useAuth: () => ({ user: { uid: 'guest' }, isAuthenticated: false }),
+}));
+
 describe('TASK-LN-07: Temas de leitura, Lightbox e Cabeçalho de ritmo', () => {
   let container: HTMLDivElement;
   let root: Root | null = null;

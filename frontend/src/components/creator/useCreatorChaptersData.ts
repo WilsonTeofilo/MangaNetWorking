@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { workApi, CreatorWorkSummaryDto, VolumeSummaryDto } from '../../api/workApi';
 import type { ChapterVisibility } from '../../types';
 import { ChapterDraft } from './ChapterPublishWizard';
@@ -24,6 +24,7 @@ export function useCreatorChaptersData() {
       ? new URLSearchParams(window.location.search).get('obra') || ''
       : '';
   const [selectedWorkId, setSelectedWorkId] = useState<string>(urlWorkId);
+  const editRequest = useRef(0);
   const [chapters, setChapters] = useState<PublishedChapterRow[]>([]);
   const [chaptersLoading, setChaptersLoading] = useState(false);
   const [volumes, setVolumes] = useState<VolumeSummaryDto[]>([]);
@@ -33,6 +34,8 @@ export function useCreatorChaptersData() {
   const [editing, setEditing] = useState<ChapterDraft | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
   const [togglingVisibilityId, setTogglingVisibilityId] = useState<string | null>(null);
+  const [chapterPendingDelete, setChapterPendingDelete] = useState<PublishedChapterRow | null>(null);
+  const [deletingChapter, setDeletingChapter] = useState(false);
 
   const reloadWorks = () => {
     workApi
@@ -57,12 +60,17 @@ export function useCreatorChaptersData() {
   const selectedWork = works.find((work) => work.id === selectedWorkId) || null;
 
   useEffect(() => {
+    editRequest.current++;
+    setLoadingChapterNumber(null);
+    setChapterPendingDelete(null);
     if (!selectedWork) {
       setChapters([]);
       setVolumes([]);
       return;
     }
     let active = true;
+    setChapters([]);
+    setVolumes([]);
     setChaptersLoading(true);
     setVolumesLoading(true);
 
@@ -79,7 +87,7 @@ export function useCreatorChaptersData() {
           format: ch.format,
           chapterType: ch.chapterType ?? null,
           volumeId: ch.volumeId ?? null,
-          visibility: ch.visibility ?? 'PUBLISHED',
+          visibility: ch.visibility ?? 'PRIVATE',
         }));
         setChapters(rows);
         if (Array.isArray(work.volumes)) setVolumes(work.volumes);
@@ -108,10 +116,12 @@ export function useCreatorChaptersData() {
 
   const handleEditChapter = async (chapter: PublishedChapterRow) => {
     if (!selectedWork) return;
+    const request = ++editRequest.current;
     setLoadingChapterNumber(chapter.chapterNumber);
     setError(null);
     try {
       const read = await workApi.readChapter(selectedWork.slug, chapter.chapterNumber);
+      if (request !== editRequest.current) return;
       setEditing({
         id: chapter.id,
         chapterNumber: chapter.chapterNumber,
@@ -125,26 +135,34 @@ export function useCreatorChaptersData() {
         authorNoteTop: read?.authorNoteTop ?? null,
         authorNoteBottom: read?.authorNoteBottom ?? null,
         volumeId: chapter.volumeId ?? null,
+        // A leitura atual prevalece sobre a listagem; ausência de informação nunca publica.
+        visibility: read.visibility ?? chapter.visibility ?? 'PRIVATE',
       });
     } catch (err: unknown) {
+      if (request !== editRequest.current) return;
       setError(
         err instanceof Error
           ? err.message
           : 'Não foi possível carregar os detalhes do capítulo para edição.'
       );
     } finally {
-      setLoadingChapterNumber(null);
+      if (request === editRequest.current) setLoadingChapterNumber(null);
     }
   };
 
-  const removeChapter = async (chapter: PublishedChapterRow) => {
+  const requestDeleteChapter = (chapter: PublishedChapterRow) => {
     if (!selectedWork) return;
-    if (
-      !window.confirm(
-        `Excluir o capítulo #${chapter.chapterNumber}? As páginas dele saem do catálogo.`
-      )
-    )
-      return;
+    setChapterPendingDelete(chapter);
+  };
+
+  const cancelDeleteChapter = () => {
+    if (!deletingChapter) setChapterPendingDelete(null);
+  };
+
+  const confirmDeleteChapter = async () => {
+    if (!selectedWork || !chapterPendingDelete) return;
+    const chapter = chapterPendingDelete;
+    setDeletingChapter(true);
     try {
       await workApi.deleteChapter(selectedWork.id, chapter.chapterNumber);
       setError(null);
@@ -152,10 +170,13 @@ export function useCreatorChaptersData() {
         current.filter((item) => item.chapterNumber !== chapter.chapterNumber)
       );
       setEditing(null);
+      setChapterPendingDelete(null);
       setReloadToken((t) => t + 1);
       reloadWorks();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Não foi possível excluir o capítulo.');
+    } finally {
+      setDeletingChapter(false);
     }
   };
 
@@ -231,7 +252,11 @@ export function useCreatorChaptersData() {
     triggerReload: () => setReloadToken((t) => t + 1),
     reloadWorks,
     handleEditChapter,
-    removeChapter,
+    chapterPendingDelete,
+    deletingChapter,
+    requestDeleteChapter,
+    cancelDeleteChapter,
+    confirmDeleteChapter,
     handleMoveChapterVolume,
     handleToggleVisibility,
     togglingVisibilityId,

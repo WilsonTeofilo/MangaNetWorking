@@ -257,6 +257,59 @@ class BetaReaderApplicationServiceTest {
     }
 
     @Test
+    @DisplayName("Token válido não contorna suspensão/LGPD, mas continua permitindo revisão de rascunho")
+    void shouldEnforceWorkStatusForValidTokenRegardlessOfChapterVisibility() {
+        String rawToken = "abcdefghijklmnopqrstuvwxyz0123456789_-ABCDE";
+        BetaReaderTokenEntity token = new BetaReaderTokenEntity();
+        token.setChapter(chapter);
+        token.setExpiresAt(LocalDateTime.now().plusHours(24));
+        when(betaReaderTokenRepository.findByTokenHash(BetaReaderApplicationService.sha256Hex(rawToken)))
+                .thenReturn(Optional.of(token));
+
+        for (WorkStatus status : WorkStatus.values()) {
+            work.setStatus(status);
+            for (ChapterVisibility visibility : ChapterVisibility.values()) {
+                chapter.setVisibility(visibility);
+                if (status == WorkStatus.SUSPENDED || status == WorkStatus.ARCHIVED_LGPD) {
+                    ResourceNotFoundException error = assertThrows(ResourceNotFoundException.class,
+                            () -> betaReaderService.readChapterWithToken(rawToken), status + "/" + visibility);
+                    assertEquals("Obra não encontrada.", error.getMessage());
+                } else {
+                    ChapterReadResponseDto response = betaReaderService.readChapterWithToken(rawToken);
+                    assertEquals(chapterId, response.chapterId());
+                    assertEquals(visibility, response.visibility());
+                }
+                assertEquals(100L, chapter.getViews());
+            }
+        }
+        verify(betaReaderTokenRepository, never()).save(any());
+        verify(betaReaderTokenRepository, never()).delete(any());
+        verifyNoInteractions(chapterRepository, workRepository);
+    }
+
+    @Test
+    @DisplayName("Após revogação, mesmo token antes válido não permite leitura")
+    void shouldRejectPreviouslyValidRevokedToken() {
+        String rawToken = "abcdefghijklmnopqrstuvwxyz0123456789_-ABCDE";
+        BetaReaderTokenEntity token = new BetaReaderTokenEntity();
+        token.setId(UUID.randomUUID());
+        token.setChapter(chapter);
+        token.setExpiresAt(LocalDateTime.now().plusHours(24));
+        String hash = BetaReaderApplicationService.sha256Hex(rawToken);
+        java.util.concurrent.atomic.AtomicBoolean revoked = new java.util.concurrent.atomic.AtomicBoolean(false);
+        when(betaReaderTokenRepository.findByTokenHash(hash))
+                .thenAnswer(inv -> revoked.get() ? Optional.empty() : Optional.of(token));
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+        when(betaReaderTokenRepository.findByIdAndChapterWorkIdAndCreatorId(token.getId(), workId, creatorId))
+                .thenReturn(Optional.of(token));
+        doAnswer(inv -> { revoked.set(true); return null; }).when(betaReaderTokenRepository).delete(token);
+
+        assertEquals(chapterId, betaReaderService.readChapterWithToken(rawToken).chapterId());
+        betaReaderService.revokeToken(creatorId, workId, token.getId());
+        assertThrows(ResourceNotFoundException.class, () -> betaReaderService.readChapterWithToken(rawToken));
+    }
+
+    @Test
     @DisplayName("Deve lançar BetaTokenExpiredException (410) para token expirado")
     void shouldThrowGoneWhenTokenExpired() {
         String rawToken = "abcdefghijklmnopqrstuvwxyz0123456789_-ABCDE";

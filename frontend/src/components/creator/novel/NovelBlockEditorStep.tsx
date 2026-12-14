@@ -1,3 +1,4 @@
+import { estimateReadingMinutes } from '../../reader/ProseInlineRenderer';
 import React from 'react';
 import {
   AlertTriangle,
@@ -6,7 +7,7 @@ import {
   Minimize2,
   Upload,
 } from 'lucide-react';
-import { EditorBlock } from './novelEditorTypes';
+import { CHAPTER_TYPE_LABEL, EditorBlock } from './novelEditorTypes';
 import { NovelBlockItem } from './NovelBlockItem';
 import { NovelInlineInsertBar, NovelBottomInsertBar } from './NovelQuickInsertBar';
 import { NovelAuthorNoteField } from './NovelAuthorNoteField';
@@ -93,7 +94,11 @@ export function NovelBlockEditorStep({
       ? PROSE_EDITORIAL_POLICY.minimum
       : PROSE_EDITORIAL_POLICY.specialMinimum;
   const targetMax = PROSE_EDITORIAL_POLICY.maximum;
-  const targetMin = isFrontispiece ? 0 : PROSE_EDITORIAL_POLICY.recommendedMinimum;
+  const targetMin = isFrontispiece
+    ? 0
+    : chapterType === 'REGULAR'
+      ? PROSE_EDITORIAL_POLICY.recommendedMinimum
+      : minChars;
   const charPercent = Math.min(100, Math.round((totalChars / targetMax) * 100));
   const volumePercent = Math.min(
     100,
@@ -102,22 +107,29 @@ export function NovelBlockEditorStep({
 
   const editorContent = (
     <div className="space-y-6">
+      {!zenMode && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-[var(--mn-mute)] tabular-nums">
+            <strong className="text-[var(--mn-paper)]">{totalWords.toLocaleString('pt-BR')} palavras</strong>
+            {totalWords > 0 && ' · ≈ ' + estimateReadingMinutes(totalWords) + ' min'}
+          </p>
+          <button type="button" onClick={() => setZenMode(true)}
+            className="inline-flex items-center gap-2 px-3 min-h-10 border-2 border-[var(--mn-line)] font-display text-sm hover:border-[var(--mn-yellow)]">
+            <Maximize2 size={16} /> MODO FOCO
+          </button>
+        </div>
+      )}
+      <details className="space-y-2" open={Boolean(structureErrors.length || totalChars > targetMax)}>
+        <summary className="cursor-pointer text-sm text-[var(--mn-mute)]">
+          {totalChars.toLocaleString('pt-BR')} caracteres · {illustrationCount} ilustrações · Ver limites
+        </summary>
       {/* 1. Barra de Estatísticas da Política Editorial (Contador Duplo + Volume + Modo Foco) */}
       <div className="border-2 border-[var(--mn-line)] bg-[var(--mn-ink)] p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-body">
           {/* Contador Duplo: Palavras em destaque + Caracteres da política */}
           <div className="flex flex-wrap items-center gap-4">
-            <div className="flex items-baseline gap-2 border-r border-[var(--mn-line)] pr-4">
-              <span className="font-pixel text-[11px] text-[var(--mn-mute)] uppercase">
-                PALAVRAS:
-              </span>
-              <span className="font-display text-2xl text-[var(--mn-yellow)] tabular-nums leading-none">
-                {totalWords.toLocaleString('pt-BR')}
-              </span>
-            </div>
-
-            <div className="flex items-baseline gap-2">
-              <span className="font-pixel text-[11px] text-[var(--mn-mute)] uppercase">
+            <div className="flex flex-wrap items-baseline gap-2">
+              <span className="font-pixel text-xs text-[var(--mn-mute)] uppercase">
                 CARACTERES:
               </span>
               <span className="font-bold text-base text-[var(--mn-paper)] tabular-nums">
@@ -127,7 +139,7 @@ export function NovelBlockEditorStep({
                 / {targetMax.toLocaleString('pt-BR')}
                 {isFrontispiece
                   ? ' (mín. 0 · exige 1+ ilustração)'
-                  : ` (mín. ${minChars.toLocaleString('pt-BR')})`}
+                  : ` (mín. ${minChars.toLocaleString('pt-BR')} para ${CHAPTER_TYPE_LABEL[chapterType].toLowerCase()})`}
               </span>
             </div>
           </div>
@@ -165,26 +177,6 @@ export function NovelBlockEditorStep({
             <span className="text-[var(--mn-mute)]">
               BLOCOS: <strong className="text-[var(--mn-paper)] tabular-nums">{blocks.length}</strong>
             </span>
-
-            <button
-              type="button"
-              onClick={() => setZenMode(!zenMode)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 border-2 font-display text-xs uppercase tracking-wider transition-all ${
-                zenMode
-                  ? 'border-[var(--mn-yellow)] bg-[var(--mn-yellow)] text-black font-bold shadow-[2px_2px_0_var(--mn-paper)]'
-                  : 'border-[var(--mn-line)] bg-[var(--mn-ink-2)] text-[var(--mn-paper)] hover:border-[var(--mn-yellow)] hover:text-[var(--mn-yellow)]'
-              }`}
-            >
-              {zenMode ? (
-                <>
-                  <Minimize2 className="w-3.5 h-3.5" /> SAIR DO MODO FOCO
-                </>
-              ) : (
-                <>
-                  <Maximize2 className="w-3.5 h-3.5" /> MODO FOCO
-                </>
-              )}
-            </button>
           </div>
         </div>
 
@@ -211,7 +203,7 @@ export function NovelBlockEditorStep({
         {/* Medidor visual do Volume quando selecionado */}
         {selectedVolume && (
           <div className="space-y-1 pt-1">
-            <div className="flex items-center justify-between text-[11px] font-body text-[var(--mn-mute)]">
+            <div className="flex items-center justify-between text-xs font-body text-[var(--mn-mute)]">
               <span>
                 Cota de ilustrações do <strong className="text-[var(--mn-paper)]">Volume #{selectedVolume.volumeNumber} — {selectedVolume.title}</strong>
               </span>
@@ -242,9 +234,10 @@ export function NovelBlockEditorStep({
                 <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> {err}
               </p>
             ))}
+            {!editorial.valid && <p>Para publicar em público</p>}
             {!editorial.valid &&
               editorial.errors.map((err: string, idx: number) => (
-                <p key={`ed-${idx}`} className="text-[var(--mn-red)] flex items-center gap-1.5">
+                <p key={`ed-${idx}`} className="text-[var(--mn-mute)] flex items-center gap-1.5">
                   <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> {err}
                 </p>
               ))}
@@ -252,7 +245,10 @@ export function NovelBlockEditorStep({
         )}
       </div>
 
+      </details>
       {/* 2. Nota Inicial do Autor (não conta na política editorial) */}
+      <details className="space-y-2" open={Boolean(authorNoteTop)}>
+        <summary className="text-sm text-[var(--mn-mute)] cursor-pointer">Nota inicial do autor (opcional)</summary>
       <NovelAuthorNoteField
         id="ln-author-note-top"
         label="NOTA DO AUTOR — INÍCIO (OPCIONAL)"
@@ -268,36 +264,7 @@ export function NovelBlockEditorStep({
           </>
         }
       />
-
-      {/* 3. Área Dropzone para arquivos soltos diretamente no documento */}
-      <div
-        onDragOver={(e) => {
-          e.preventDefault();
-          setFileDropActive(true);
-        }}
-        onDragLeave={() => setFileDropActive(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setFileDropActive(false);
-          const file = e.dataTransfer.files?.[0];
-          if (
-            file &&
-            (file.type === 'image/jpeg' || file.type === 'image/png' || file.type === 'image/webp')
-          ) {
-            handleIllustrationUpload(file);
-          }
-        }}
-        className={`border-2 border-dashed p-3 transition-colors text-center font-body text-xs ${
-          fileDropActive
-            ? 'border-[var(--mn-yellow)] bg-[var(--mn-yellow)]/10 text-[var(--mn-yellow)]'
-            : 'border-[var(--mn-line)] text-[var(--mn-mute)]'
-        }`}
-      >
-        <Upload className="w-4 h-4 mx-auto mb-1 opacity-70" />
-        <span>
-          Arraste uma imagem (JPEG, PNG ou WebP) para este documento para inserir como ilustração
-        </span>
-      </div>
+      </details>
 
       {/* 4. Lista de Blocos Ordenados */}
       <div className="space-y-4">
@@ -342,7 +309,7 @@ export function NovelBlockEditorStep({
             />
 
             {/* Inserção Rápida entre blocos */}
-            <NovelInlineInsertBar index={index} addBlockAt={addBlockAt} />
+            {index < blocks.length - 1 && <NovelInlineInsertBar index={index} addBlockAt={addBlockAt} />}
           </React.Fragment>
         ))}
       </div>
@@ -350,7 +317,39 @@ export function NovelBlockEditorStep({
       {/* 5. Toolbar Final de Inserção */}
       <NovelBottomInsertBar lastIndex={blocks.length - 1} addBlockAt={addBlockAt} />
 
+      {/* 3. Área Dropzone para arquivos soltos diretamente no documento */}
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          setFileDropActive(true);
+        }}
+        onDragLeave={() => setFileDropActive(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setFileDropActive(false);
+          const file = e.dataTransfer.files?.[0];
+          if (
+            file &&
+            (file.type === 'image/jpeg' || file.type === 'image/png' || file.type === 'image/webp')
+          ) {
+            handleIllustrationUpload(file);
+          }
+        }}
+        className={`hidden md:block border-2 border-dashed p-3 transition-colors text-center font-body text-xs ${
+          fileDropActive
+            ? 'border-[var(--mn-yellow)] bg-[var(--mn-yellow)]/10 text-[var(--mn-yellow)]'
+            : 'border-[var(--mn-line)] text-[var(--mn-mute)]'
+        }`}
+      >
+        <Upload className="w-4 h-4 mx-auto mb-1 opacity-70" />
+        <span>
+          Arraste uma imagem (JPEG, PNG ou WebP) para este documento para inserir como ilustração
+        </span>
+      </div>
+
       {/* 6. Nota Final do Autor (não conta na política editorial) */}
+      <details className="space-y-2" open={Boolean(authorNoteBottom)}>
+        <summary className="text-sm text-[var(--mn-mute)] cursor-pointer">Nota final do autor (opcional)</summary>
       <NovelAuthorNoteField
         id="ln-author-note-bottom"
         label="NOTA DO AUTOR — FINAL (OPCIONAL)"
@@ -362,6 +361,7 @@ export function NovelBlockEditorStep({
         placeholder="Recado após a leitura (ex: teaser do próximo capítulo, agradecimento aos leitores)..."
         helperText="Não entra na contagem de palavras ou caracteres da política editorial."
       />
+      </details>
     </div>
   );
 
@@ -376,7 +376,7 @@ export function NovelBlockEditorStep({
         <div className="sticky top-0 z-10 border-b-2 border-[var(--mn-yellow)] bg-[var(--mn-ink-2)] px-4 sm:px-8 py-3">
           <div className="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
-              <span className="font-pixel text-[11px] uppercase text-[var(--mn-yellow)] block">
+              <span className="font-pixel text-xs uppercase text-[var(--mn-yellow)] block">
                 MODO FOCO · ESC PARA SAIR
               </span>
               <p className="font-display text-lg text-[var(--mn-paper)] uppercase truncate">
@@ -386,7 +386,7 @@ export function NovelBlockEditorStep({
             <div className="flex items-center gap-4">
               <span className="font-body text-xs text-[var(--mn-mute)] tabular-nums hidden sm:inline">
                 <strong className="text-[var(--mn-yellow)]">{totalWords.toLocaleString('pt-BR')}</strong>{' '}
-                palavras · {totalChars.toLocaleString('pt-BR')} chars
+                palavras · {totalChars.toLocaleString('pt-BR')} caracteres
               </span>
               <button
                 type="button"

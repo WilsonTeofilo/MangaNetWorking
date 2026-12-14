@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Check, Copy, Link2, Loader2, ShieldAlert } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Check, Copy, ExternalLink, Link2, Loader2, ShieldAlert } from 'lucide-react';
 import { betaReaderApi } from '../../../api/betaReaderApi';
 import { BetaReaderTokenResponse, BetaReaderTokenSummary, ChapterVisibility } from '../../../types';
 import { Button } from '../../ui/Button';
@@ -41,6 +41,7 @@ export function BetaReaderTokenPanel({ workId, chapters }: BetaReaderTokenPanelP
   const [copied, setCopied] = useState(false);
   const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null);
   const [revokingId, setRevokingId] = useState<string | null>(null);
+  const linkInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     setSelectedChapter((current) => {
@@ -95,14 +96,26 @@ export function BetaReaderTokenPanel({ workId, chapters }: BetaReaderTokenPanelP
   };
 
   const fullCreatedUrl = createdToken ? resolveFullReaderUrl(createdToken.readerUrl) : '';
+  const selectedChapterOption = chapters.find((c) => c.chapterNumber === selectedChapter);
 
   const handleCopy = async () => {
-    if (!fullCreatedUrl || !navigator.clipboard?.writeText) return;
+    if (!fullCreatedUrl) return;
     try {
-      await navigator.clipboard.writeText(fullCreatedUrl);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(fullCreatedUrl);
+      } else {
+        // Fallback para navegadores/contextos sem Clipboard API.
+        const input = linkInputRef.current;
+        if (!input) throw new Error('Campo do link indisponível.');
+        input.focus();
+        input.select();
+        if (!document.execCommand('copy')) throw new Error('Cópia não suportada.');
+      }
       setCopied(true);
     } catch {
-      setError('Não foi possível copiar o link automaticamente.');
+      setError(
+        'Não foi possível copiar automaticamente. Selecione o link no campo acima e copie com Ctrl+C.'
+      );
     }
   };
 
@@ -170,6 +183,13 @@ export function BetaReaderTokenPanel({ workId, chapters }: BetaReaderTokenPanelP
                 </option>
               ))}
             </select>
+            {selectedChapterOption && (
+              <span className="block font-body text-[11px] text-[var(--mn-mute)]">
+                {selectedChapterOption.visibility === 'PRIVATE'
+                  ? 'Capítulo privado: o leitor só consegue abrir por este link.'
+                  : 'Capítulo já público: o link abre o capítulo sem login, útil para revisão fora do app.'}
+              </span>
+            )}
           </label>
 
           <Button
@@ -201,6 +221,7 @@ export function BetaReaderTokenPanel({ workId, chapters }: BetaReaderTokenPanelP
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <input
+              ref={linkInputRef}
               type="text"
               readOnly
               aria-label="Link completo do Beta Reader"
@@ -226,7 +247,19 @@ export function BetaReaderTokenPanel({ workId, chapters }: BetaReaderTokenPanelP
                 </>
               )}
             </Button>
+            <a
+              href={fullCreatedUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 border-2 border-[var(--mn-line)] px-3 py-2 font-pixel text-[11px] uppercase text-[var(--mn-paper)] hover:border-[var(--mn-yellow)] hover:text-[var(--mn-yellow)]"
+            >
+              <ExternalLink size={13} aria-hidden="true" /> ABRIR
+            </a>
           </div>
+          <p className="font-body text-[11px] text-[var(--mn-yellow)]">
+            Copie ou abra o link agora: por segurança, ele não é armazenado e não poderá ser exibido
+            novamente depois que você sair desta tela.
+          </p>
         </div>
       )}
 

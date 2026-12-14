@@ -198,3 +198,17 @@
 .mn-win__body {
   padding: 16px;
 }
+
+/* Mantém o foco fora das barras fixas ao navegar por teclado. */
+:where(button, input, textarea, select, summary, [tabindex]) {
+  scroll-margin-block: 6rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

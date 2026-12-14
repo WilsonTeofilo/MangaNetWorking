@@ -86,11 +86,11 @@ export function NovelBlockItem({
       }`}
     >
       {/* Cabeçalho do Bloco */}
-      <div className="flex items-center justify-between px-3 py-1.5 border-b border-[var(--mn-line)] bg-[var(--mn-ink-2)] text-xs font-body text-[var(--mn-mute)] select-none">
-        <div className="flex items-center gap-2 cursor-grab active:cursor-grabbing">
+      <div className="flex flex-wrap items-center justify-between px-3 py-1.5 border-b border-[var(--mn-line)] bg-[var(--mn-ink-2)] text-xs font-body text-[var(--mn-mute)] select-none">
+        <div className="flex flex-wrap items-center gap-2 cursor-grab active:cursor-grabbing">
           <span className="font-bold text-[var(--mn-paper)] tabular-nums">#{index + 1}</span>
           <span
-            className={`font-pixel text-[12px] uppercase inline-flex items-center gap-1.5 ${
+            className={`font-body font-semibold text-xs uppercase inline-flex items-center gap-1.5 ${
               block.type === 'system_box' ? 'text-[var(--mn-yellow)]' : ''
             }`}
           >
@@ -107,13 +107,13 @@ export function NovelBlockItem({
           {block.type === 'text' && (
             <span className="text-xs text-[var(--mn-mute)] tabular-nums">
               ({countVisibleProseWords(block.text)} palavras ·{' '}
-              {countVisibleProseCharacters(block.text)} chars)
+              {countVisibleProseCharacters(block.text)} caracteres)
             </span>
           )}
           {block.type === 'system_box' && (
             <span className="text-xs text-[var(--mn-mute)] tabular-nums">
               ({countVisibleProseCharacters(block.text)} /{' '}
-              {PROSE_EDITORIAL_POLICY.systemBoxTextMax.toLocaleString('pt-BR')} chars)
+              {PROSE_EDITORIAL_POLICY.systemBoxTextMax.toLocaleString('pt-BR')} caracteres)
             </span>
           )}
         </div>
@@ -124,7 +124,7 @@ export function NovelBlockItem({
             onClick={onMoveUp}
             disabled={index === 0}
             title="Mover para cima"
-            className="p-1 hover:text-[var(--mn-yellow)] disabled:opacity-20"
+            className="p-2.5 hover:text-[var(--mn-yellow)] disabled:opacity-20"
           >
             <ArrowUp className="w-3.5 h-3.5" />
           </button>
@@ -133,7 +133,7 @@ export function NovelBlockItem({
             onClick={onMoveDown}
             disabled={index === totalBlocks - 1}
             title="Mover para baixo"
-            className="p-1 hover:text-[var(--mn-yellow)] disabled:opacity-20"
+            className="p-2.5 hover:text-[var(--mn-yellow)] disabled:opacity-20"
           >
             <ArrowDown className="w-3.5 h-3.5" />
           </button>
@@ -141,7 +141,7 @@ export function NovelBlockItem({
             type="button"
             onClick={onRemove}
             title="Remover bloco"
-            className="p-1 hover:text-[var(--mn-red)] text-[var(--mn-mute)]"
+            className="p-2.5 hover:text-[var(--mn-red)] text-[var(--mn-mute)]"
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>
@@ -174,9 +174,10 @@ export function NovelBlockItem({
               onChange={(e) =>
                 onUpdate((b) => ({ ...(b as TextEditorBlock), text: e.target.value }))
               }
+              aria-label={'Texto do bloco ' + (index + 1)}
               placeholder="Digite os parágrafos da sua cena aqui..."
               rows={Math.max(4, Math.min(20, Math.ceil(block.text.length / 70)))}
-              className="w-full bg-transparent font-body text-base text-[var(--mn-paper)] placeholder:text-[var(--mn-mute)] focus:outline-none resize-y leading-relaxed"
+              className="w-full bg-transparent font-body text-base text-[var(--mn-paper)] placeholder:text-[var(--mn-mute)] focus-visible:outline-2 focus-visible:outline-[var(--mn-yellow)] resize-y leading-relaxed"
             />
           </div>
         )}
@@ -256,85 +257,83 @@ export function NovelBlockItem({
             {block.uploading ? (
               <div className="h-44 border-2 border-dashed border-[var(--mn-yellow)] flex flex-col items-center justify-center gap-2 text-[var(--mn-yellow)] font-body text-xs">
                 <Loader2 className="w-6 h-6 animate-spin" />
-                <span>Enviando ilustração para o servidor seguro...</span>
+                <span>Enviando sua ilustração...</span>
               </div>
             ) : block.previewUrl ? (
-              <div className="flex flex-col sm:flex-row gap-4 items-start">
-                <div className="relative border-2 border-[var(--mn-line)] max-w-xs overflow-hidden bg-black">
-                  <img
-                    src={block.previewUrl}
-                    alt={block.altText || 'Ilustração'}
-                    className="max-h-56 object-contain"
-                  />
+              <>
+              <div className="border-2 border-dashed border-[var(--mn-line)] bg-[var(--mn-ink)] p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-pixel text-[10px] uppercase tracking-wider text-[var(--mn-mute)]">
+                    Prévia de como o leitor verá
+                  </span>
                   <button
                     type="button"
                     onClick={onClickFileInput}
-                    className="absolute top-1 right-1 bg-black/80 text-[var(--mn-paper)] p-1 hover:text-[var(--mn-yellow)]"
+                    className="inline-flex items-center gap-1 border border-[var(--mn-line)] px-2 py-1 font-body text-[11px] text-[var(--mn-paper)] hover:border-[var(--mn-yellow)] hover:text-[var(--mn-yellow)]"
                     title="Trocar arquivo"
                   >
-                    <Upload className="w-3.5 h-3.5" />
+                    <Upload className="w-3 h-3" /> Trocar
                   </button>
                 </div>
-                <div className="flex-1 space-y-2 w-full">
-                  <label className="block text-xs font-body text-[var(--mn-mute)]">
-                    LEGENDA / DESCRIÇÃO DE ACESSIBILIDADE (ALT TEXT)
-                  </label>
-                  <input
-                    type="text"
-                    value={block.altText}
-                    onChange={(e) =>
-                      onUpdate((b) => ({
-                        ...(b as IllustrationEditorBlock),
-                        altText: e.target.value,
-                      }))
-                    }
-                    placeholder="Ex: Yukio encarando a lâmina de Kiraya no pátio"
-                    className="w-full bg-[var(--mn-ink-2)] border border-[var(--mn-line)] px-2.5 py-1.5 text-xs text-[var(--mn-paper)] focus:outline-none focus:border-[var(--mn-yellow)]"
+                <div className="mx-auto w-full max-w-sm border border-[var(--mn-line)] bg-[var(--mn-ink-2)] p-2">
+                  <img
+                    src={block.previewUrl}
+                    alt={block.altText || 'Ilustração'}
+                    style={{ width: `${block.width}%` }}
+                    className="mx-auto block h-auto max-h-56 object-contain"
                   />
-                  <div className="flex items-center gap-2 text-xs font-body text-[var(--mn-mute)] pt-1">
-                    <span>Largura:</span>
+                </div>
+                <p className="text-center font-body text-[11px] text-[var(--mn-mute)]">
+                  Ocupa <strong className="text-[var(--mn-paper)]">{block.width}%</strong> da coluna de
+                  leitura.
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <label className="block text-xs font-body text-[var(--mn-mute)]">
+                  LEGENDA / DESCRIÇÃO DE ACESSIBILIDADE (ALT TEXT)
+                </label>
+                <input
+                  type="text"
+                  value={block.altText}
+                  onChange={(e) =>
+                    onUpdate((b) => ({
+                      ...(b as IllustrationEditorBlock),
+                      altText: e.target.value,
+                    }))
+                  }
+                  placeholder="Ex: Yukio encarando a lâmina de Kiraya no pátio"
+                  className="w-full bg-[var(--mn-ink-2)] border border-[var(--mn-line)] px-2.5 py-1.5 text-xs text-[var(--mn-paper)] focus:outline-none focus:border-[var(--mn-yellow)]"
+                />
+                <div className="flex flex-wrap items-center gap-2 text-xs font-body text-[var(--mn-mute)] pt-1">
+                  <span>Largura no leitor:</span>
+                  {[
+                    { value: 100, label: '100% (cheia)' },
+                    { value: 75, label: '75%' },
+                    { value: 50, label: '50% (compacta)' },
+                  ].map((option) => (
                     <button
+                      key={option.value}
                       type="button"
+                      aria-pressed={block.width === option.value}
                       onClick={() =>
-                        onUpdate((b) => ({ ...(b as IllustrationEditorBlock), width: 100 }))
+                        onUpdate((b) => ({
+                          ...(b as IllustrationEditorBlock),
+                          width: option.value,
+                        }))
                       }
                       className={`px-2 py-0.5 border font-body tabular-nums text-xs ${
-                        block.width === 100
+                        block.width === option.value
                           ? 'border-[var(--mn-yellow)] text-[var(--mn-yellow)] font-bold'
-                          : 'border-[var(--mn-line)]'
+                          : 'border-[var(--mn-line)] hover:border-[var(--mn-paper)]'
                       }`}
                     >
-                      100% (Cheia)
+                      {option.label}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onUpdate((b) => ({ ...(b as IllustrationEditorBlock), width: 75 }))
-                      }
-                      className={`px-2 py-0.5 border font-body tabular-nums text-xs ${
-                        block.width === 75
-                          ? 'border-[var(--mn-yellow)] text-[var(--mn-yellow)] font-bold'
-                          : 'border-[var(--mn-line)]'
-                      }`}
-                    >
-                      75%
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onUpdate((b) => ({ ...(b as IllustrationEditorBlock), width: 50 }))
-                      }
-                      className={`px-2 py-0.5 border font-body tabular-nums text-xs ${
-                        block.width === 50
-                          ? 'border-[var(--mn-yellow)] text-[var(--mn-yellow)] font-bold'
-                          : 'border-[var(--mn-line)]'
-                      }`}
-                    >
-                      50% (Compacta)
-                    </button>
-                  </div>
+                  ))}
                 </div>
               </div>
+              </>
             ) : (
               <div
                 onClick={onClickFileInput}

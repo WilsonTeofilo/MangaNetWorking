@@ -36,7 +36,8 @@ export function BetaReaderTokenList({
 
       {!loading && tokens.length === 0 ? (
         <p className="font-body text-sm text-[var(--mn-mute)] border border-[var(--mn-line)] bg-[var(--mn-ink)] p-3">
-          Nenhum link de Beta Reader ativo ou emitido para esta obra.
+          Nenhum link de Beta Reader ativo ou emitido para esta obra. Gere um link acima e copie-o
+          na hora — por segurança, ele não pode ser exibido novamente depois.
         </p>
       ) : (
         <ul className="space-y-2">

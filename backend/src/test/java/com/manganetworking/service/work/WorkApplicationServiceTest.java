@@ -182,6 +182,67 @@ class WorkApplicationServiceTest {
     }
 
     @Test
+    @DisplayName("Autor não pode retirar suspensão pela edição comum, sem mutação ou evento")
+    void shouldRejectAuthorStatusChangesFromSuspendedWork() {
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+        lenient().when(workRepository.save(any(WorkEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        for (String status : List.of("DRAFT", "ONGOING", "COMPLETED")) {
+            work.setStatus(WorkStatus.SUSPENDED);
+            String originalTitle = work.getTitle();
+            UpdateWorkRequestDto dto = editorialUpdate(status);
+
+            assertThrows(AccessDeniedException.class,
+                    () -> workService.updateWork(creatorId, workId, dto), status);
+
+            assertEquals(WorkStatus.SUSPENDED, work.getStatus());
+            assertEquals(originalTitle, work.getTitle());
+        }
+        verify(workRepository, never()).save(any(WorkEntity.class));
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    @DisplayName("Autor pode corrigir metadados sem alterar a suspensão")
+    void shouldAllowMetadataCorrectionWhileKeepingSuspension() {
+        work.setStatus(WorkStatus.SUSPENDED);
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+        when(workRepository.save(any(WorkEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        WorkDetailsResponseDto result = workService.updateWork(creatorId, workId, editorialUpdate(null));
+
+        assertEquals(WorkStatus.SUSPENDED.name(), result.status());
+        assertEquals("Título atualizado", result.title());
+    }
+
+    @Test
+    @DisplayName("Obra arquivada por LGPD não aceita edição, com ou sem novo estado")
+    void shouldRejectAnyAuthorUpdateOnLgpdArchivedWork() {
+        when(workRepository.findById(workId)).thenReturn(Optional.of(work));
+        lenient().when(workRepository.save(any(WorkEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        work.setStatus(WorkStatus.ARCHIVED_LGPD);
+        String originalTitle = work.getTitle();
+
+        assertThrows(AccessDeniedException.class,
+                () -> workService.updateWork(creatorId, workId, editorialUpdate(null)));
+        for (String status : List.of("DRAFT", "ONGOING", "COMPLETED")) {
+            assertThrows(AccessDeniedException.class,
+                    () -> workService.updateWork(creatorId, workId, editorialUpdate(status)), status);
+        }
+
+        assertEquals(WorkStatus.ARCHIVED_LGPD, work.getStatus());
+        assertEquals(originalTitle, work.getTitle());
+        verify(workRepository, never()).save(any(WorkEntity.class));
+        verifyNoInteractions(eventPublisher);
+    }
+
+    private UpdateWorkRequestDto editorialUpdate(String status) {
+        return new UpdateWorkRequestDto(
+                "Título atualizado", "Sinopse válida com mais de cem caracteres para passar a validação do serviço.",
+                "/api/storage/11111111-1111-1111-1111-111111111111.jpg", null, null, null, status);
+    }
+
+    @Test
     @DisplayName("Obra suspensa cautelarmente não é exposta no detalhe para visitante → 403")
     void shouldHideSuspendedWorkFromPublicDetail() {
         work.setStatus(WorkStatus.SUSPENDED);

@@ -70,18 +70,13 @@ public final class ProseEditorialPolicy {
         }
         int count = visibleCharacterCount(normalizedPlainText);
         if (count < SPECIAL_MIN_VISIBLE_CHARACTERS) {
-            throw new IllegalArgumentException(capitalize(chapterType.name().toLowerCase()) + " precisa ter pelo menos "
+            throw new IllegalArgumentException(ChapterBlocksPolicy.chapterTypeLabel(chapterType) + " precisa ter pelo menos "
                     + SPECIAL_MIN_VISIBLE_CHARACTERS + " caracteres visíveis.");
         }
         if (count > MAX_VISIBLE_CHARACTERS) {
-            throw new IllegalArgumentException(capitalize(chapterType.name().toLowerCase()) + " pode ter no máximo "
+            throw new IllegalArgumentException(ChapterBlocksPolicy.chapterTypeLabel(chapterType) + " pode ter no máximo "
                     + MAX_VISIBLE_CHARACTERS + " caracteres visíveis.");
         }
-    }
-
-    private static String capitalize(String s) {
-        if (s == null || s.isEmpty()) return s;
-        return Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }
 
     public static boolean isShortChapter(String normalizedPlainText) {

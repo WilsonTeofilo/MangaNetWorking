@@ -13,7 +13,7 @@ export function HeaderNav({ currentTab, favoritesCount, onNavigate }: HeaderNavP
       <button
         type="button"
         onClick={() => onNavigate('feed')}
-        className={`px-3 py-1.5 font-display text-sm lg:text-base tracking-wider uppercase transition-all ${
+        className={`px-2 xl:px-3 py-1.5 font-display text-sm xl:text-base tracking-wider uppercase transition-all ${
           currentTab === 'feed'
             ? 'bg-[var(--mn-yellow)] text-[var(--mn-ink)] border-2 border-[var(--mn-ink)] shadow-[3px_3px_0_var(--mn-ink)]'
             : 'text-[var(--mn-paper)] hover:text-[var(--mn-yellow)] border-2 border-transparent'
@@ -25,7 +25,7 @@ export function HeaderNav({ currentTab, favoritesCount, onNavigate }: HeaderNavP
       <button
         type="button"
         onClick={() => onNavigate('works')}
-        className={`px-3 py-1.5 font-display text-sm lg:text-base tracking-wider uppercase transition-all ${
+        className={`px-2 xl:px-3 py-1.5 font-display text-sm xl:text-base tracking-wider uppercase transition-all ${
           currentTab === 'works'
             ? 'bg-[var(--mn-yellow)] text-[var(--mn-ink)] border-2 border-[var(--mn-ink)] shadow-[3px_3px_0_var(--mn-ink)]'
             : 'text-[var(--mn-paper)] hover:text-[var(--mn-yellow)] border-2 border-transparent'
@@ -37,7 +37,7 @@ export function HeaderNav({ currentTab, favoritesCount, onNavigate }: HeaderNavP
       <button
         type="button"
         onClick={() => onNavigate('awards')}
-        className={`px-3 py-1.5 font-display text-sm lg:text-base tracking-wider uppercase transition-all ${
+        className={`px-2 xl:px-3 py-1.5 font-display text-sm xl:text-base tracking-wider uppercase transition-all ${
           currentTab === 'awards'
             ? 'bg-[var(--mn-yellow)] text-[var(--mn-ink)] border-2 border-[var(--mn-ink)] shadow-[3px_3px_0_var(--mn-ink)]'
             : 'text-[var(--mn-paper)] hover:text-[var(--mn-yellow)] border-2 border-transparent'
@@ -49,7 +49,7 @@ export function HeaderNav({ currentTab, favoritesCount, onNavigate }: HeaderNavP
       <button
         type="button"
         onClick={() => onNavigate('about')}
-        className={`px-3 py-1.5 font-display text-sm lg:text-base tracking-wider uppercase transition-all ${
+        className={`px-2 xl:px-3 py-1.5 font-display text-sm xl:text-base tracking-wider uppercase transition-all ${
           currentTab === 'about'
             ? 'bg-[var(--mn-yellow)] text-[var(--mn-ink)] border-2 border-[var(--mn-ink)] shadow-[3px_3px_0_var(--mn-ink)]'
             : 'text-[var(--mn-paper)] hover:text-[var(--mn-yellow)] border-2 border-transparent'
@@ -62,7 +62,7 @@ export function HeaderNav({ currentTab, favoritesCount, onNavigate }: HeaderNavP
         type="button"
         onClick={() => onNavigate('library')}
         aria-label={favoritesCount > 0 ? `Biblioteca (${favoritesCount} obras)` : 'Biblioteca'}
-        className={`px-3 py-1.5 font-display text-sm lg:text-base tracking-wider uppercase flex items-center gap-1.5 transition-all ${
+        className={`px-2 xl:px-3 py-1.5 font-display text-sm xl:text-base tracking-wider uppercase flex items-center gap-1.5 transition-all ${
           currentTab === 'library'
             ? 'bg-[var(--mn-yellow)] text-[var(--mn-ink)] border-2 border-[var(--mn-ink)] shadow-[3px_3px_0_var(--mn-ink)]'
             : 'text-[var(--mn-paper)] hover:text-[var(--mn-yellow)] border-2 border-transparent'

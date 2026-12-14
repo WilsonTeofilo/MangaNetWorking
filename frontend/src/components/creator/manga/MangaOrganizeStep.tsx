@@ -97,7 +97,7 @@ export function MangaOrganizeStep({
         ordem de leitura.
       </p>
 
-      <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+      <ul className="grid grid-cols-1 min-[430px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
         {pages.map((page, index) => (
           <li
             key={page.key}
@@ -106,6 +106,7 @@ export function MangaOrganizeStep({
                 pageRefs.current[page.key] = element;
               }
             }}
+            style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 270px' }}
             draggable
             onDragStart={() => setDragIndex(index)}
             onDragOver={(event) => {
@@ -134,8 +135,9 @@ export function MangaOrganizeStep({
               className="block w-full focus-visible:outline"
               title="Ampliar"
             >
-              <img src={page.previewUrl} alt={`Página ${index + 1}`} loading="lazy" decoding="async" className="w-full h-44 object-cover" />
+              <img src={page.previewUrl} alt={`Página ${index + 1}`} loading="lazy" decoding="async" className="w-full h-44 object-contain" />
             </button>
+            {page.file && <p className="truncate text-sm text-[var(--mn-mute)]" title={page.file.name}>{page.file.name}</p>}
             <div className="flex items-center justify-between">
               <span className="font-pixel text-[11px] uppercase text-[var(--mn-yellow)]">
                 Pág {index + 1}
@@ -147,7 +149,7 @@ export function MangaOrganizeStep({
                 type="button"
                 onClick={() => movePage(index, -1)}
                 disabled={index === 0}
-                className="p-1.5 border border-[var(--mn-line)] text-[var(--mn-paper)] disabled:opacity-40 hover:border-[var(--mn-yellow)]"
+                className="p-2.5 border border-[var(--mn-line)] text-[var(--mn-paper)] disabled:opacity-40 hover:border-[var(--mn-yellow)]"
                 title="Mover para cima"
                 aria-label={`Mover a página ${index + 1} para cima`}
               >
@@ -157,7 +159,7 @@ export function MangaOrganizeStep({
                 type="button"
                 onClick={() => movePage(index, 1)}
                 disabled={index === pages.length - 1}
-                className="p-1.5 border border-[var(--mn-line)] text-[var(--mn-paper)] disabled:opacity-40 hover:border-[var(--mn-yellow)]"
+                className="p-2.5 border border-[var(--mn-line)] text-[var(--mn-paper)] disabled:opacity-40 hover:border-[var(--mn-yellow)]"
                 title="Mover para baixo"
                 aria-label={`Mover a página ${index + 1} para baixo`}
               >
@@ -166,7 +168,7 @@ export function MangaOrganizeStep({
               <button
                 type="button"
                 onClick={() => removePage(page.key)}
-                className="p-1.5 border border-[var(--mn-line)] text-[var(--mn-red)] hover:border-[var(--mn-red)]"
+                className="p-2.5 border border-[var(--mn-line)] text-[var(--mn-red)] hover:border-[var(--mn-red)]"
                 title="Remover página"
                 aria-label={`Remover a página ${index + 1}`}
               >

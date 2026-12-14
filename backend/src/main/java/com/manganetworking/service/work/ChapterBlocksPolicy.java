@@ -167,13 +167,31 @@ public final class ChapterBlocksPolicy {
         }
 
         if (totalVisibleChars < SPECIAL_MIN_VISIBLE_CHARACTERS) {
-            throw new IllegalArgumentException(capitalize(chapterType.name().toLowerCase()) + " precisa ter pelo menos "
+            throw new IllegalArgumentException(chapterTypeLabel(chapterType) + " precisa ter pelo menos "
                     + SPECIAL_MIN_VISIBLE_CHARACTERS + " caracteres visíveis no total (encontrados: " + totalVisibleChars + ").");
         }
         if (totalVisibleChars > MAX_VISIBLE_CHARACTERS_TOTAL) {
-            throw new IllegalArgumentException(capitalize(chapterType.name().toLowerCase()) + " pode ter no máximo "
+            throw new IllegalArgumentException(chapterTypeLabel(chapterType) + " pode ter no máximo "
                     + MAX_VISIBLE_CHARACTERS_TOTAL + " caracteres visíveis no total (encontrados: " + totalVisibleChars + ").");
         }
+    }
+
+    /** Nome editorial em português usado nas mensagens exibidas ao autor. */
+    public static String chapterTypeLabel(ChapterType chapterType) {
+        if (chapterType == null) {
+            return "Conteúdo especial";
+        }
+        return switch (chapterType) {
+            case REGULAR -> "Capítulo regular";
+            case DEBUT -> "Capítulo de estreia";
+            case PROLOGUE -> "Prólogo";
+            case SPECIAL -> "Conteúdo especial";
+            case ONESHOT_CHAPTER -> "One-Shot";
+            case FRONTISPIECE -> "Frontispício";
+            case INTERLUDE -> "Interlúdio";
+            case EPILOGUE -> "Epílogo";
+            case AFTERWORD -> "Posfácio";
+        };
     }
 
     /**
@@ -245,11 +263,6 @@ public final class ChapterBlocksPolicy {
             throw new IllegalArgumentException("Capítulo precisa ter pelo menos um bloco.");
         }
         return container;
-    }
-
-    private static String capitalize(String s) {
-        if (s == null || s.isEmpty()) return s;
-        return Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }
 
     /** Verifica se o capítulo total é curto (aviso, não bloqueia). */

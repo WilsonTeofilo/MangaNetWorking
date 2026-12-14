@@ -97,7 +97,7 @@ export function SafeFormatToolbar({ onApply }: SafeFormatToolbarProps) {
   return (
     <div
       role="toolbar"
-      aria-label="Formatação segura de prosa"
+      aria-label="Formatação de texto"
       className="flex flex-wrap items-center gap-1 pb-2 mb-2 border-b border-[var(--mn-line)]"
     >
       {INLINE_FORMAT_BUTTONS.map((btn) => {
@@ -117,7 +117,7 @@ export function SafeFormatToolbar({ onApply }: SafeFormatToolbarProps) {
         );
       })}
       <span className="ml-2 font-pixel text-[10px] uppercase text-[var(--mn-mute)]">
-        MARCAÇÃO SEGURA (SEM HTML)
+        FORMATAÇÃO DO TEXTO
       </span>
     </div>
   );

@@ -8,7 +8,7 @@ describe('NovelDetailsStep (TASK-LN-04B)', () => {
     (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   });
 
-  it('mostra aviso claro ao tentar escolher PROLOGUE quando capítulo 0 já existe na obra', () => {
+  it('desabilita Prólogo e explica o motivo quando capítulo 0 já existe na obra', () => {
     const setChapterType = vi.fn();
     const markDirty = vi.fn();
     const container = document.createElement('div');
@@ -48,24 +48,14 @@ describe('NovelDetailsStep (TASK-LN-04B)', () => {
     expect(prologueBtn).toBeDefined();
     expect(prologueBtn?.textContent).toContain('Capítulo 0 já existe na obra');
 
+    expect(prologueBtn?.disabled).toBe(true);
+    expect(prologueBtn?.getAttribute('aria-pressed')).toBe('false');
+
     act(() => {
       prologueBtn?.click();
     });
 
-    expect(setChapterType).toHaveBeenCalledWith('PROLOGUE');
-
-    act(() => {
-      root.render(
-        React.createElement(NovelDetailsStep, {
-          ...baseProps,
-          chapterType: 'PROLOGUE',
-        })
-      );
-    });
-
-    const alert = container.querySelector('[role="alert"]');
-    expect(alert).not.toBeNull();
-    expect(alert?.textContent).toMatch(/capítulo 0/i);
+    expect(setChapterType).not.toHaveBeenCalled();
 
     act(() => {
       root.unmount();

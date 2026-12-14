@@ -1,4 +1,5 @@
 package com.manganetworking.service.storage;
+import com.manganetworking.domain.enums.ChapterVisibility;
 import com.manganetworking.domain.enums.WorkStatus;
 
 import com.manganetworking.domain.relational.ChapterEntity;
@@ -101,6 +102,49 @@ class ChapterFileAccessGuardTest {
     }
 
     @Test
+    @DisplayName("Obras ocultas: visitante/terceiro bloqueados; autor/moderação liberados exceto LGPD")
+    void enforcesHiddenWorkPolicyForEveryViewerAndChapterState() {
+        for (WorkStatus status : java.util.List.of(WorkStatus.DRAFT, WorkStatus.SUSPENDED, WorkStatus.ARCHIVED_LGPD)) {
+            work.setStatus(status);
+            for (String viewer : java.util.List.of("anonymous", "other", "author", "moderator")) {
+                SecurityContextHolder.clearContext();
+                if (!viewer.equals("anonymous")) {
+                    authenticateAs(UUID.randomUUID(), viewer.equals("author") ? authorCreatorId : null,
+                            viewer.equals("moderator"));
+                }
+                for (String chapterState : java.util.List.of("public", "private", "scheduled")) {
+                    ChapterEntity chapter = chapterReleasingAt(chapterState.equals("scheduled")
+                            ? LocalDateTime.now().plusDays(2) : LocalDateTime.now().minusDays(2));
+                    chapter.setVisibility(chapterState.equals("private")
+                            ? ChapterVisibility.PRIVATE : ChapterVisibility.PUBLISHED);
+                    chapterFilePointsTo("hidden-page.jpg", chapter);
+
+                    ChapterFileAccessGuard.AccessDecision decision = guard.evaluate("hidden-page.jpg");
+
+                    boolean expected = status != WorkStatus.ARCHIVED_LGPD
+                            && (viewer.equals("author") || viewer.equals("moderator"));
+                    assertEquals(expected, decision.allowed(), status + "/" + viewer + "/" + chapterState);
+                    assertTrue(decision.privateContent());
+                }
+            }
+        }
+        verifyNoInteractions(membershipRepository);
+    }
+
+    @Test
+    @DisplayName("Página associada a obra ausente ou sem status falha fechada")
+    void deniesChapterWithMissingWorkOrStatus() {
+        ChapterEntity chapter = chapterReleasingAt(LocalDateTime.now().minusDays(2));
+        chapter.setWork(null);
+        chapterFilePointsTo("broken-page.jpg", chapter);
+        assertEquals(new ChapterFileAccessGuard.AccessDecision(false, true), guard.evaluate("broken-page.jpg"));
+
+        chapter.setWork(work);
+        work.setStatus(null);
+        assertEquals(new ChapterFileAccessGuard.AccessDecision(false, true), guard.evaluate("broken-page.jpg"));
+    }
+
+    @Test
     @DisplayName("Arquivos que não são página de capítulo (capa/avatar) permanecem públicos e cacheáveis")
     void allowsNonChapterFilesPublicly() {
         when(chapterFileRepository.findByFilename("capa.jpg")).thenReturn(Optional.empty());
@@ -143,8 +187,9 @@ class ChapterFileAccessGuardTest {
     }
 
     @Test
-    @DisplayName("Página de capítulo em early access é negada para anônimo")
+    @DisplayName("Página de capítulo em early access é negada para anônimo quando monetização está ativa")
     void blocksEarlyAccessAnonymously() {
+        guard.configureMonetizationFlag(true);
         chapterFilePointsTo("page.jpg", chapterReleasingAt(LocalDateTime.now().plusDays(5)));
 
         assertFalse(guard.canRead("page.jpg"));
@@ -153,6 +198,7 @@ class ChapterFileAccessGuardTest {
     @Test
     @DisplayName("Página de capítulo em early access é liberada para membro ativo do autor")
     void allowsEarlyAccessForMember() {
+        guard.configureMonetizationFlag(true);
         UUID userId = UUID.randomUUID();
         authenticateAs(userId, null, false);
         chapterFilePointsTo("page.jpg", chapterReleasingAt(LocalDateTime.now().plusDays(5)));
@@ -164,8 +210,9 @@ class ChapterFileAccessGuardTest {
     }
 
     @Test
-    @DisplayName("Página de capítulo em early access é negada para não-membro autenticado")
+    @DisplayName("Página de capítulo em early access é negada para não-membro autenticado quando monetização está ativa")
     void blocksEarlyAccessForNonMember() {
+        guard.configureMonetizationFlag(true);
         UUID userId = UUID.randomUUID();
         authenticateAs(userId, null, false);
         chapterFilePointsTo("page.jpg", chapterReleasingAt(LocalDateTime.now().plusDays(5)));
@@ -179,10 +226,22 @@ class ChapterFileAccessGuardTest {
     @Test
     @DisplayName("Página de early access é liberada para o próprio autor (sem exigir assinatura)")
     void allowsEarlyAccessForAuthor() {
+        guard.configureMonetizationFlag(true);
         authenticateAs(UUID.randomUUID(), authorCreatorId, true);
         chapterFilePointsTo("page.jpg", chapterReleasingAt(LocalDateTime.now().plusDays(5)));
 
         assertTrue(guard.canRead("page.jpg"));
+    }
+
+    @Test
+    @DisplayName("Com monetização desligada, capítulo agendado continua bloqueado sem consultar clube de membros")
+    void doesNotConsultMembershipWhenMonetizationDisabled() {
+        UUID userId = UUID.randomUUID();
+        authenticateAs(userId, null, false);
+        chapterFilePointsTo("page.jpg", chapterReleasingAt(LocalDateTime.now().plusDays(5)));
+
+        assertFalse(guard.canRead("page.jpg"));
+        verifyNoInteractions(membershipRepository);
     }
 
     @Test
@@ -226,6 +285,47 @@ class ChapterFileAccessGuardTest {
         when(chapterRepository.findById(chapterId)).thenReturn(Optional.empty());
 
         ChapterFileAccessGuard.AccessDecision decision = guard.evaluate("page.jpg");
+
+        assertFalse(decision.allowed());
+        assertTrue(decision.privateContent());
+    }
+
+    @Test
+    @DisplayName("Capítulo privado é negado para anônimo e marcado como não-cacheável")
+    void blocksPrivateChapterAnonymously() {
+        ChapterEntity chapter = chapterReleasingAt(LocalDateTime.now().minusDays(2));
+        chapter.setVisibility(ChapterVisibility.PRIVATE);
+        chapterFilePointsTo("private-page.jpg", chapter);
+
+        ChapterFileAccessGuard.AccessDecision decision = guard.evaluate("private-page.jpg");
+
+        assertFalse(decision.allowed());
+        assertTrue(decision.privateContent());
+    }
+
+    @Test
+    @DisplayName("Capítulo privado é liberado para o autor")
+    void allowsPrivateChapterForAuthor() {
+        ChapterEntity chapter = chapterReleasingAt(LocalDateTime.now().minusDays(2));
+        chapter.setVisibility(ChapterVisibility.PRIVATE);
+        authenticateAs(UUID.randomUUID(), authorCreatorId, false);
+        chapterFilePointsTo("private-page.jpg", chapter);
+
+        ChapterFileAccessGuard.AccessDecision decision = guard.evaluate("private-page.jpg");
+
+        assertTrue(decision.allowed());
+        assertTrue(decision.privateContent());
+    }
+
+    @Test
+    @DisplayName("Capítulo privado é negado para usuário autenticado não-autor")
+    void blocksPrivateChapterForNonAuthor() {
+        ChapterEntity chapter = chapterReleasingAt(LocalDateTime.now().minusDays(2));
+        chapter.setVisibility(ChapterVisibility.PRIVATE);
+        authenticateAs(UUID.randomUUID(), UUID.randomUUID(), false);
+        chapterFilePointsTo("private-page.jpg", chapter);
+
+        ChapterFileAccessGuard.AccessDecision decision = guard.evaluate("private-page.jpg");
 
         assertFalse(decision.allowed());
         assertTrue(decision.privateContent());

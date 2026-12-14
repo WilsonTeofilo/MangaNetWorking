@@ -50,6 +50,7 @@ export function useCreatorWorks() {
   const [createdWorkId, setCreatedWorkId] = useState<string | null>(null);
   const [updatingPublicationTypeId, setUpdatingPublicationTypeId] = useState<string | null>(null);
   const successTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const savingLockRef = useRef(false);
 
   useEffect(() => {
     return () => {
@@ -190,6 +191,9 @@ export function useCreatorWorks() {
   const save = useCallback(
     async (event: React.FormEvent) => {
       event.preventDefault();
+      if (savingLockRef.current || createdWorkId) {
+        return;
+      }
       if (!title.trim() || !synopsis.trim()) {
         setError('Título e sinopse são obrigatórios.');
         return;
@@ -202,6 +206,7 @@ export function useCreatorWorks() {
         setError('A declaração de autoria original é obrigatória.');
         return;
       }
+      savingLockRef.current = true;
       setSaving(true);
       setError(null);
       setMessage(null);
@@ -248,10 +253,11 @@ export function useCreatorWorks() {
       } catch (err: unknown) {
         setError(err instanceof Error ? err.message : 'Não foi possível salvar a obra.');
       } finally {
+        savingLockRef.current = false;
         setSaving(false);
       }
     },
-    [title, synopsis, cover, declared, editingId, banner, genres, format, publicationType, status, works.length, resetForm, loadWorks]
+    [title, synopsis, cover, declared, editingId, createdWorkId, banner, genres, format, publicationType, status, works.length, resetForm, loadWorks]
   );
 
   const requestRemove = useCallback((work: CreatorWorkSummaryDto) => {

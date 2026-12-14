@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { ProseReaderView } from '../ProseReaderView';
 import { ChapterEndPanel } from '../ChapterEndPanel';
@@ -6,6 +6,10 @@ import { ReaderNavigationFooter } from '../ReaderNavigationFooter';
 import { ReaderProseSettingsBar } from '../ReaderProseSettingsBar';
 import { DEFAULT_PROSE_SETTINGS, ProseBlock } from '../readerTypes';
 import { Work, Chapter } from '../../../types';
+
+vi.mock('../../../context/AuthContext', () => ({
+  useAuth: () => ({ user: { uid: 'guest' }, isAuthenticated: false }),
+}));
 
 const noop = () => {};
 

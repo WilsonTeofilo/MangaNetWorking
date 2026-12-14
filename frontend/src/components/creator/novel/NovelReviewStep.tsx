@@ -25,6 +25,8 @@ interface NovelReviewStepProps {
   blocks: EditorBlock[];
   editorial: ValidationResult;
   structureErrors: string[];
+  privateChapter?: boolean;
+  scheduleError?: string | null;
   isScheduled: boolean;
   scheduledDate: () => Date;
   onOpenPreview: () => void;
@@ -47,6 +49,8 @@ export function NovelReviewStep({
   blocks,
   editorial,
   structureErrors,
+  privateChapter,
+  scheduleError,
   isScheduled,
   scheduledDate,
   onOpenPreview,
@@ -57,8 +61,12 @@ export function NovelReviewStep({
     : chapterType === 'REGULAR'
       ? PROSE_EDITORIAL_POLICY.minimum
       : PROSE_EDITORIAL_POLICY.specialMinimum;
-  const targetMin = PROSE_EDITORIAL_POLICY.recommendedMinimum;
-  const targetMax = PROSE_EDITORIAL_POLICY.recommendedMaximum;
+  const targetMin =
+    chapterType === 'REGULAR' ? PROSE_EDITORIAL_POLICY.recommendedMinimum : minChars;
+  const targetMax =
+    chapterType === 'REGULAR'
+      ? PROSE_EDITORIAL_POLICY.recommendedMaximum
+      : PROSE_EDITORIAL_POLICY.maximum;
   const maxChars = PROSE_EDITORIAL_POLICY.maximum;
 
   return (
@@ -93,7 +101,8 @@ export function NovelReviewStep({
             </span>{' '}
             {!isFrontispiece && (
               <span className="text-[var(--mn-mute)] tabular-nums">
-                ({targetMin.toLocaleString('pt-BR')}–{targetMax.toLocaleString('pt-BR')} rec.)
+                ({chapterType === 'REGULAR' ? 'recomendado' : 'permitido'}:{' '}
+                {targetMin.toLocaleString('pt-BR')}–{targetMax.toLocaleString('pt-BR')})
               </span>
             )}
           </div>
@@ -132,7 +141,7 @@ export function NovelReviewStep({
           <div className="sm:col-span-2">
             <span className="text-[var(--mn-mute)] block">LANÇAMENTO:</span>
             <span className="text-[var(--mn-paper)]">
-              {isScheduled
+              {privateChapter ? 'Privado · acesso por link beta' : scheduleError ? scheduleError : isScheduled
                 ? `Agendado para ${scheduledDate().toLocaleString('pt-BR')}`
                 : 'Imediato (ao clicar em publicar)'}
             </span>
@@ -211,12 +220,13 @@ export function NovelReviewStep({
             ) : (
               <AlertTriangle className="w-4 h-4 text-[var(--mn-red)] shrink-0" />
             )}
-            <span>Estrutura de blocos, notas e mídias prontas para publicação</span>
+            <span>Estrutura do capítulo, notas e ilustrações</span>
           </li>
         </ul>
 
         {!editorial.valid && editorial.errors.length > 0 && (
-          <div className="mt-3 p-3 bg-[var(--mn-red)]/10 border border-[var(--mn-red)] text-xs font-body text-[var(--mn-red)] space-y-1">
+          <div className="mt-3 p-3 bg-[var(--mn-red)]/10 border border-[var(--mn-red)] text-sm font-body text-[var(--mn-paper)] space-y-1">
+            {privateChapter && <p>Para publicar em público mais tarde</p>}
             {editorial.errors.map((err: string, idx: number) => (
               <p key={idx}>• {err}</p>
             ))}
@@ -225,13 +235,13 @@ export function NovelReviewStep({
       </div>
 
       {/* 3. Botão de Prévia Fiel */}
-      <div className="p-4 border-2 border-[var(--mn-line)] bg-[var(--mn-ink-2)] flex items-center justify-between gap-4">
+      <div className="p-4 border-2 border-[var(--mn-line)] bg-[var(--mn-ink-2)] flex flex-wrap items-center justify-between gap-4">
         <div>
           <h4 className="font-display text-sm text-[var(--mn-paper)] uppercase">
             PRÉVIA DO LEITOR
           </h4>
           <p className="text-xs font-body text-[var(--mn-mute)]">
-            Veja exatamente como os leitores visualizarão a formatação, caixas RPG, notas e imagens.
+            Confira texto, ilustrações e notas em diferentes larguras.
           </p>
         </div>
         <Button variant="ghost" onClick={onOpenPreview} className="inline-flex items-center gap-1.5 shrink-0">

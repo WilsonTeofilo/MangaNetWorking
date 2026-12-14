@@ -1,3 +1,5 @@
+import { chapterSchedule } from '../chapterSchedule';
+import { useDraftFlush } from '../useDraftFlush';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChecklistItem,
@@ -31,7 +33,7 @@ export interface UseMangaChapterEditorProps {
   publicationType?: WorkPublicationType;
   draft?: ChapterDraft | null;
   existingChapterNumbers?: number[];
-  onPublished?: () => void;
+  onPublished?: (message: string) => void;
 }
 
 export function useMangaChapterEditor({
@@ -74,7 +76,7 @@ export function useMangaChapterEditor({
   const [visibility, setVisibility] = useState<ChapterVisibility>(
     () => draft?.visibility ?? 'PUBLISHED'
   );
-  const [releaseDate, setReleaseDate] = useState(() => toBackendLocalDateTime(new Date()));
+  const [releaseDate, setReleaseDate] = useState('');
   const [chapterCoverCropOpen, setChapterCoverCropOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -86,17 +88,35 @@ export function useMangaChapterEditor({
   const [dirty, setDirty] = useState(false);
   const [recoverable, setRecoverable] = useState<MangaRecoverableDraft | null>(null);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
+  const [autosaveError, setAutosaveError] = useState<string | null>(null);
+
+  const markDirty = useCallback(() => {
+    setDirty(true);
+    // Editar invalida o snapshot do mount: o estado em tela é mais novo.
+    setRecoverable(null);
+    setAutosaveError(null);
+  }, []);
 
   const pagesInputRef = useRef<HTMLInputElement | null>(null);
   const coverInputRef = useRef<HTMLInputElement | null>(null);
   const pageRefs = useRef<Record<string, HTMLLIElement | null>>({});
 
   const draftKey = `mn:manga-draft:${user.uid}:${workId}`;
+  const pending = useDraftFlush(draftKey);
   const prologueTaken = (existingChapterNumbers ?? []).includes(0) && (!isEditing || draft?.chapterNumber !== 0);
   const effectiveChapterNumber = isEditing
     ? (draft?.chapterNumber ?? nextChapterNumber)
     : (chapterType === 'PROLOGUE' ? 0 : nextChapterNumber);
 
+  const { min, max } = MANGA_PAGE_LIMITS[chapterType];
+  const required = visibility === 'PRIVATE' ? 1 : min;
+  const { scheduled, error: dateError } = chapterSchedule(releaseDate, visibility, draft?.releaseDate);
+  const pageError = pages.length < required || pages.length > max
+    ? 'Você selecionou ' + pages.length + ' página(s). Envie de ' + required + ' a ' + max +
+      (pages.length < min && visibility !== 'PRIVATE' ? ' ou salve como privado para continuar depois.' : '.')
+    : null;
+  const issue = !chapterTitle.trim() ? 'Informe o título.' :
+    chapterType === 'PROLOGUE' && prologueTaken ? 'Esta obra já possui um prólogo.' : pageError ?? dateError;
   const uploadReady = pages.length > 0;
   const organizeReady = uploadReady;
   const coverReady = true;
@@ -108,9 +128,9 @@ export function useMangaChapterEditor({
       { id: 2, label: 'Organizar páginas', ok: organizeReady },
       { id: 3, label: 'Capa do capítulo', ok: coverReady },
       { id: 4, label: 'Revisar', ok: reviewReady },
-      { id: 5, label: 'Publicar', ok: uploadReady && organizeReady && reviewReady },
+      { id: 5, label: 'Publicar', ok: !issue },
     ],
-    [uploadReady, organizeReady, reviewReady]
+    [uploadReady, organizeReady, reviewReady, issue]
   );
 
   const maxStep = useMemo(() => {
@@ -128,25 +148,30 @@ export function useMangaChapterEditor({
 
   const updateChapterTitle = (title: string) => {
     setChapterTitle(title);
-    setDirty(true);
+    markDirty();
   };
 
   const updateReleaseDate = (date: string) => {
     setReleaseDate(date);
-    setDirty(true);
+    markDirty();
   };
 
   const updateChapterType = (type: MangaChapterType) => {
     if (!availableChapterTypes(publicationType).includes(type)) {
       return;
     }
+    if (pages.length > MANGA_PAGE_LIMITS[type].max) {
+      setError('Remova páginas antes de trocar o tipo. Limite de ' + MANGA_PAGE_LIMITS[type].max + ' páginas.');
+      return;
+    }
+    setError(null);
     setChapterType(type);
-    setDirty(true);
+    markDirty();
   };
 
   const updateVisibility = (next: ChapterVisibility) => {
     setVisibility(next);
-    setDirty(true);
+    markDirty();
   };
 
   // Draft persistence: checa rascunho de metadados ao montar (< 24h)
@@ -159,15 +184,27 @@ export function useMangaChapterEditor({
   // Draft persistence: salva debounced apenas os metadados (não as imagens)
   useEffect(() => {
     if (user.uid === 'guest' || isEditing || !dirty) return;
-    const handle = window.setTimeout(() => {
+    const persist = () => {
       const saved = saveStoredMangaDraft(draftKey, {
         chapterTitle,
         releaseDate,
         chapterType,
         visibility,
       });
-      if (saved) setSavedAt(saved);
-    }, 1000);
+      if (saved) {
+        pending.current = null;
+        setSavedAt(saved);
+        setAutosaveError(null);
+        setDirty(false);
+        setRecoverable(null);
+      } else {
+        setAutosaveError(
+          'Falha ao salvar o rascunho local de metadados (armazenamento cheio ou bloqueado). As páginas só são gravadas ao publicar.'
+        );
+      }
+    };
+    pending.current = persist;
+    const handle = window.setTimeout(persist, 1000);
     return () => clearTimeout(handle);
   }, [user.uid, isEditing, dirty, chapterTitle, releaseDate, chapterType, visibility, draftKey]);
 
@@ -213,8 +250,10 @@ export function useMangaChapterEditor({
 
     const rejectedBySize = selected.length - filesWithinSizeLimit.length;
     const rejectedByCount = Math.max(0, filesWithinSizeLimit.length - availableSlots);
-    if (rejectedBySize > 0 || rejectedByCount > 0) {
+    const rejectedByFormat = sorted.length - selected.length;
+    if (rejectedByFormat || rejectedBySize > 0 || rejectedByCount > 0) {
       const details = [
+        rejectedByFormat ? rejectedByFormat + ' em formato incompatível' : null,
         rejectedBySize > 0 ? `${rejectedBySize} acima do tamanho permitido` : null,
         rejectedByCount > 0 ? `${rejectedByCount} acima do limite de páginas` : null,
       ].filter(Boolean).join(' e ');
@@ -237,8 +276,6 @@ export function useMangaChapterEditor({
 
   const removePage = (key: string) => {
     setPages((current) => {
-      const target = current.find((item) => item.key === key);
-      if (target) URL.revokeObjectURL(target.previewUrl);
       return current.filter((item) => item.key !== key);
     });
   };
@@ -277,6 +314,14 @@ export function useMangaChapterEditor({
     setJumpTo('');
   };
 
+  const previews = useRef(new Set<string>());
+  useEffect(() => {
+    const next = new Set(pages.map(page => page.previewUrl).concat(coverPreview ?? '').filter(url => url.startsWith('blob:')));
+    previews.current.forEach(url => { if (!next.has(url)) URL.revokeObjectURL(url); });
+    previews.current = next;
+  }, [pages, coverPreview]);
+  useEffect(() => () => previews.current.forEach(url => URL.revokeObjectURL(url)), []);
+
   const appliedDraftKey = useRef<string | null>(null);
   useEffect(() => {
     const key = draft ? `edicao-${draft.chapterNumber}` : 'novo';
@@ -299,21 +344,21 @@ export function useMangaChapterEditor({
     setCoverFile(null);
     setCoverUrl(draft?.coverUrl ?? null);
     setCoverPreview(draft?.coverUrl ?? null);
-    setReleaseDate(draft?.releaseDate || toBackendLocalDateTime(new Date()));
+    setReleaseDate(draft?.releaseDate?.slice(0, 16) ?? '');
     setError(null);
   }, [draft, nextChapterNumber, publicationType]);
 
   const pickCover = (file: File | undefined) => {
     if (!file) return;
     setError(null);
-    if (coverPreview) URL.revokeObjectURL(coverPreview);
+    setCoverUrl(null);
     setCoverFile(file);
     setCoverPreview(URL.createObjectURL(file));
   };
 
   const publish = async () => {
-    if (!uploadReady) {
-      setError('Envie pelo menos uma página do capítulo.');
+    if (issue) {
+      setError(issue);
       return;
     }
     setBusy(true);
@@ -338,6 +383,8 @@ export function useMangaChapterEditor({
         chapterCoverUrl = storedCover.url;
       }
 
+      const timing = chapterSchedule(releaseDate, visibility, draft?.releaseDate);
+      if (timing.error) throw new Error(timing.error);
       const chapterNumber = effectiveChapterNumber;
       if (isEditing) {
         await workApi.updateChapter(workId, chapterNumber, {
@@ -362,18 +409,20 @@ export function useMangaChapterEditor({
         });
       }
 
-      clearStoredMangaDraft(draftKey);
+      pending.current = null;
+      if (!isEditing) clearStoredMangaDraft(draftKey);
+      setSavedAt(null);
       setDirty(false);
 
-      setSuccess(
-        visibility === 'PRIVATE'
+      const message = visibility === 'PRIVATE'
           ? `Capítulo salvo como privado (Beta Reader) em "${workTitle}".`
-          : releaseDate
+          : timing.scheduled
             ? `Capítulo agendado para ${new Date(releaseDate).toLocaleDateString('pt-BR')} em "${workTitle}".`
-            : `Capítulo publicado em "${workTitle}".`
-      );
+            : `Capítulo publicado em "${workTitle}".`;
+      setSuccess(message);
       setPages([]);
-      onPublished?.();
+      setStep(1);
+      onPublished?.(message);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err ?? '');
       if (msg.toLowerCase().includes('prólogo') || msg.toLowerCase().includes('prologue')) {
@@ -388,6 +437,7 @@ export function useMangaChapterEditor({
 
   return {
     isEditing,
+    issue, scheduled, dirty,
     step,
     goToStep,
     checklist,
@@ -436,6 +486,7 @@ export function useMangaChapterEditor({
     publish,
     recoverable,
     savedAt,
+    autosaveError,
     restoreDraft,
     discardStoredDraft,
   };

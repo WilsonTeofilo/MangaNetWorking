@@ -96,6 +96,25 @@ describe('useLightNovelEditor', () => {
     vi.clearAllMocks();
   });
 
+  it('grava na saída rápida e restaura notas, capa, volume e data', () => {
+    const first = renderHook(() => useLightNovelEditor(defaultProps));
+    act(() => {
+      first.result.current.setChapterTitle('Última versão');
+      first.result.current.setAuthorNoteTop('Nota');
+      first.result.current.setCoverUrl('/api/storage/capa.jpg');
+      first.result.current.setSelectedVolumeId('volume');
+      first.result.current.setReleaseDate('2031-01-20T12:15');
+    });
+    first.unmount();
+    const second = renderHook(() => useLightNovelEditor(defaultProps));
+    act(() => second.result.current.restoreDraft());
+    expect(second.result.current).toMatchObject({
+      chapterTitle: 'Última versão', authorNoteTop: 'Nota', coverPreview: '/api/storage/capa.jpg',
+      selectedVolumeId: 'volume', releaseDate: '2031-01-20T12:15',
+    });
+    second.unmount();
+  });
+
   it('recupera rascunho de light novel com blocos válidos (< 24h) sob mn:ln-draft:${userId}:${workId}:novo', () => {
     const draftKey = `mn:ln-draft:user-ln-1:work-novel-200:novo`;
     const savedTime = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(); // 3h atrás
@@ -158,7 +177,7 @@ describe('useLightNovelEditor', () => {
     unmount();
   });
 
-  it('ignora e expurga do localStorage rascunho expirado (> 24h) ou timestamp inválido', () => {
+  it('não mostra recuperação automática para rascunho expirado, mas preserva o arquivo local', () => {
     const draftKey = `mn:ln-draft:user-ln-1:work-novel-200:novo`;
     const expiredTime = new Date(Date.now() - 28 * 60 * 60 * 1000).toISOString(); // 28h atrás
 
@@ -175,8 +194,43 @@ describe('useLightNovelEditor', () => {
     const { result, unmount } = renderHook(() => useLightNovelEditor(defaultProps));
 
     expect(result.current.recoverable).toBeNull();
-    // Expurgo automático do storage quando expirado
-    expect(localStorage.getItem(draftKey)).toBeNull();
+    // A biblioteca de rascunhos continua sendo a fonte durável até o autor excluir.
+    expect(localStorage.getItem(draftKey)).not.toBeNull();
+
+    unmount();
+  });
+
+  it('troca de tipo mantém o rascunho e recalcula o limite: 500 caracteres válidos como PROLOGUE ficam bloqueados como REGULAR', () => {
+    const { result, unmount } = renderHook(() => useLightNovelEditor(defaultProps));
+
+    act(() => {
+      result.current.setChapterTitle('Prólogo curto');
+    });
+    act(() => {
+      result.current.updateBlock(result.current.blocks[0].key, (block) => ({
+        ...block,
+        text: 'x'.repeat(500),
+      }));
+    });
+
+    act(() => {
+      result.current.setChapterType('PROLOGUE');
+    });
+    expect(result.current.editorial.valid).toBe(true);
+    expect(result.current.canProceedToPublish).toBe(true);
+    expect(result.current.maxStep).toBe(4);
+
+    act(() => {
+      result.current.setChapterType('REGULAR');
+    });
+
+    // O texto continua no rascunho; só o limite muda.
+    const textBlock = result.current.blocks[0];
+    expect(textBlock.type === 'text' ? textBlock.text.length : 0).toBe(500);
+    expect(result.current.editorial.valid).toBe(false);
+    expect(result.current.canProceedToPublish).toBe(false);
+    expect(result.current.maxStep).toBe(2);
+    expect(result.current.editorial.errors.join(' ')).toMatch(/1\.000|1000/);
 
     unmount();
   });
@@ -463,8 +517,7 @@ describe('useLightNovelEditor', () => {
     unmount();
   });
 
-  it('TASK-LN-04B: exibe typeError e bloqueia avanço/publicação ao tentar escolher PROLOGUE quando capítulo 0 já existe', async () => {
-    const { result, unmount } = renderHook(() =>
+  it('TASK-LN-04B: exibe typeError e bloqueia avanço/publicação ao tentar escolher PROLOGUE quando capítulo 0 já existe', async () => {    const { result, unmount } = renderHook(() =>
       useLightNovelEditor({
         workId: 'work-novel-200',
         nextChapterNumber: 3,
@@ -499,6 +552,110 @@ describe('useLightNovelEditor', () => {
 
     expect(vi.mocked(workApi.createChapter)).not.toHaveBeenCalled();
     expect(result.current.error).toMatch(/capítulo 0/i);
+
+    unmount();
+  });
+
+  it('autosave: grava no localStorage, zera dirty e invalida o snapshot obsoleto de restauração', () => {
+    vi.useFakeTimers();
+    const draftKey = `mn:ln-draft:user-ln-1:work-novel-200:novo`;
+    localStorage.setItem(
+      draftKey,
+      JSON.stringify({
+        title: 'Rascunho Antigo',
+        chapterType: 'REGULAR',
+        blocks: [{ key: 'b-antigo', type: 'text', text: 'conteúdo antigo' }],
+        savedAt: new Date().toISOString(),
+      })
+    );
+
+    const { result, unmount } = renderHook(() => useLightNovelEditor(defaultProps));
+
+    // Banner de restauração visível no mount.
+    expect(result.current.recoverable).not.toBeNull();
+
+    act(() => {
+      result.current.setChapterTitle('Título Novo');
+    });
+
+    // Editar invalida o snapshot do mount (evita sobrescrever texto mais novo).
+    expect(result.current.dirty).toBe(true);
+    expect(result.current.recoverable).toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(1300);
+    });
+
+    expect(result.current.dirty).toBe(false);
+    expect(result.current.savedAt).not.toBeNull();
+    expect(result.current.autosaveError).toBeNull();
+
+    const stored = JSON.parse(localStorage.getItem(draftKey) as string);
+    expect(stored.title).toBe('Título Novo');
+
+    unmount();
+    vi.useRealTimers();
+  });
+
+  it('autosave: expõe autosaveError e mantém dirty quando o localStorage falha', () => {
+    vi.useFakeTimers();
+    const { result, unmount } = renderHook(() => useLightNovelEditor(defaultProps));
+
+    act(() => {
+      result.current.setChapterTitle('Falha de Storage');
+    });
+
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+
+    act(() => {
+      vi.advanceTimersByTime(1300);
+    });
+
+    expect(result.current.autosaveError).toMatch(/rascunho local/i);
+    expect(result.current.dirty).toBe(true);
+
+    spy.mockRestore();
+    unmount();
+    vi.useRealTimers();
+  });
+
+  it('edição de bloco descarta imediatamente o snapshot de restauração obsoleto', () => {
+    const draftKey = `mn:ln-draft:user-ln-1:work-novel-200:novo`;
+    localStorage.setItem(
+      draftKey,
+      JSON.stringify({
+        title: 'Snapshot Antigo',
+        chapterType: 'REGULAR',
+        blocks: [{ key: 'b-old', type: 'text', text: 'conteúdo antigo' }],
+        savedAt: new Date().toISOString(),
+      })
+    );
+
+    const { result, unmount } = renderHook(() => useLightNovelEditor(defaultProps));
+    expect(result.current.recoverable).not.toBeNull();
+
+    const key = result.current.blocks[0].key;
+    act(() => {
+      result.current.updateBlock(key, (b) => ({ ...b, text: 'conteúdo novo digitado' }));
+    });
+
+    // Não há janela para restaurar um snapshot que já ficou para trás.
+    expect(result.current.recoverable).toBeNull();
+    expect(result.current.dirty).toBe(true);
+
+    unmount();
+  });
+
+  it('setters públicos marcam dirty sem depender de markDirty manual', () => {    const { result, unmount } = renderHook(() => useLightNovelEditor(defaultProps));
+
+    expect(result.current.dirty).toBe(false);
+
+    act(() => {
+      result.current.setAuthorNoteTop('Nota de abertura.');
+    });
+    expect(result.current.dirty).toBe(true);
 
     unmount();
   });
