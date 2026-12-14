@@ -129,6 +129,8 @@ class MobileOfflineApplicationServiceTest {
         assertEquals(work.getTitle(), manifest.workTitle());
         assertEquals(2, manifest.pages().size());
         assertTrue(manifest.requiresSecureWindow());
+        assertEquals(vipUser.getVipExpiresAt().atZone(java.time.ZoneId.systemDefault()).toInstant(),
+                manifest.offlineLicenseExpiresAt());
         assertNotNull(manifest.clientEncryptionKeyId());
     }
 
@@ -161,6 +163,8 @@ class MobileOfflineApplicationServiceTest {
         assertNotNull(manifest);
         assertEquals(earlyAccessChapter.getId(), manifest.chapterId());
         assertTrue(manifest.requiresSecureWindow());
+        assertEquals(vipUser.getVipExpiresAt().atZone(java.time.ZoneId.systemDefault()).toInstant(),
+                manifest.offlineLicenseExpiresAt());
     }
 
     @Test

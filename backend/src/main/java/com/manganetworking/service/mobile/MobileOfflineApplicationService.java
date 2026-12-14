@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
@@ -134,7 +135,7 @@ public class MobileOfflineApplicationService {
                 pages,
                 encryptionKeyId,
                 true, // requiresSecureWindow: obriga o app móvel a ativar FLAG_SECURE
-                user.getVipExpiresAt(),
+                user.getVipExpiresAt().atZone(ZoneId.systemDefault()).toInstant(),
                 "MangaNetWorking DRM: Conteúdo protegido para leitura offline exclusiva neste dispositivo. Proibida a redistribuição."
         );
     }
