@@ -43,6 +43,7 @@ function validMeta(value: unknown): value is OfflineChapterMeta {
     && typeof item.workTitle === 'string' && typeof item.chapterTitle === 'string'
     && Number.isInteger(item.chapterNumber) && Array.isArray(item.pages)
     && item.pages.length > 0 && item.pages.length <= 300 && item.pages.every(pageUrl)
+    && typeof item.expiresAt === 'string' && /(?:Z|[+-]\d{2}:\d{2})$/.test(item.expiresAt)
     && Date.parse(item.expiresAt) > Date.now();
 }
 
