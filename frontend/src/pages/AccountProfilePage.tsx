@@ -34,7 +34,7 @@ export function AccountProfilePage({
   onSelectWork,
   onOpenChapter,
   onExploreCatalog,
-  initialTab = 'collection',
+  initialTab = 'profile',
 }: AccountProfilePageProps) {
   const { user, saveProfile } = useAuth();
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -79,7 +79,7 @@ export function AccountProfilePage({
   };
 
   return (
-    <div className="mn-container py-8 space-y-8 select-none pb-20">
+    <div className="mn-container py-8 space-y-8 pb-20">
       {/* Header Unificado com Avatar e Abas */}
       <AccountProfileHeader
         user={user}

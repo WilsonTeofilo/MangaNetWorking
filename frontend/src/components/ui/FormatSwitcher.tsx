@@ -64,9 +64,9 @@ export function FormatSwitcher({ value, onChange, counts, size = 'lg', className
             onKeyDown={(event) => handleKeyDown(event, index)}
             onClick={() => onChange(option.value)}
             className={[
-              'flex-1 sm:flex-none inline-flex items-center justify-center gap-2 uppercase tracking-wide transition-colors cursor-pointer',
+              'flex-1 min-w-0 sm:flex-none inline-flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 uppercase tracking-wide transition-colors cursor-pointer',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mn-yellow)]',
-              size === 'lg' ? 'px-4 sm:px-5 py-2 text-[12px]' : 'px-3 py-1.5 text-[11px]',
+              size === 'lg' ? 'px-1 sm:px-3 py-2 text-[12px]' : 'px-1 sm:px-3 py-1.5 text-xs',
               'font-pixel',
               active
                 ? 'bg-[var(--mn-yellow)] text-[var(--mn-ink)] font-bold shadow-[inset_0_0_0_1px_var(--mn-ink)]'
@@ -77,7 +77,7 @@ export function FormatSwitcher({ value, onChange, counts, size = 'lg', className
             <span>{option.label}</span>
             {count !== null && (
               <span
-                className={`tabular-nums text-[10px] px-1 py-0.2 border ${
+                className={`tabular-nums text-xs px-1 py-0.2 border ${
                   active
                     ? 'border-[var(--mn-ink)] bg-[var(--mn-ink)] text-[var(--mn-yellow)]'
                     : 'border-[var(--mn-line)] bg-[var(--mn-ink-3)] text-[var(--mn-mute)]'

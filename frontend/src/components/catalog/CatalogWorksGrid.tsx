@@ -59,7 +59,7 @@ export function CatalogWorksGrid({
   return (
     <div className="mn-container pt-6 space-y-5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b-2 border-[var(--mn-line)] pb-3">
-        <span className="font-pixel text-[12px] text-[var(--mn-paper)] uppercase">
+        <span role="status" className="font-pixel text-[12px] text-[var(--mn-paper)] uppercase">
           {loading && !data ? 'Carregando…' : `Exibindo ${totalLabel}`}
         </span>
 
@@ -106,8 +106,8 @@ export function CatalogWorksGrid({
           ))}
         </div>
       ) : error ? (
-        <div className="p-10 text-center border-2 border-[var(--mn-red)] bg-[var(--mn-ink-2)] space-y-3 max-w-lg mx-auto">
-          <h3 className="font-display text-2xl text-[var(--mn-red)] uppercase">DEU RUIM NA BANCA</h3>
+        <div role="alert" className="p-5 sm:p-10 text-center border-2 border-[var(--mn-red)] bg-[var(--mn-ink-2)] space-y-3 max-w-lg mx-auto">
+          <h3 className="font-display text-2xl text-[var(--mn-red)] uppercase">Não foi possível carregar as obras</h3>
           <p className="font-body text-sm text-[var(--mn-mute)]">{error}</p>
           <button
             type="button"

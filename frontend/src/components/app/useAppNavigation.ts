@@ -112,7 +112,7 @@ export function useAppNavigation() {
         if (!active) return;
         const restoredWork = mapWorkDetailsToWork(dto);
         setSelectedWork(restoredWork);
-        if (pendingRestore.chapterNumber) {
+        if (pendingRestore.chapterNumber != null) {
           const chapter = restoredWork.chapters?.find((c) => c.number === pendingRestore.chapterNumber);
           if (chapter) {
             setReadingChapter(chapter);
@@ -195,7 +195,7 @@ export function useAppNavigation() {
           .then((dto) => {
             const restored = mapWorkDetailsToWork(dto);
             setSelectedWork(restored);
-            if (state.chapterNumber) {
+            if (state.chapterNumber != null) {
               const chap = restored.chapters?.find((c) => c.number === state.chapterNumber);
               setReadingChapter(chap || null);
             } else {
@@ -278,6 +278,8 @@ export function useAppNavigation() {
 
       if (tab !== 'creator-dashboard' && searchParams.has('aba')) {
         searchParams.delete('aba');
+        searchParams.delete('obra');
+        searchParams.delete('secao');
         paramsChanged = true;
       }
 
@@ -317,7 +319,7 @@ export function useAppNavigation() {
     try {
       const dto = await workApi.getWorkBySlug(target.slug);
       const restoredWork = mapWorkDetailsToWork(dto);
-      const chapter = target.chapterNumber
+      const chapter = target.chapterNumber != null
         ? restoredWork.chapters?.find((item) => item.number === target.chapterNumber) ?? null
         : null;
       setCurrentTab('feed');

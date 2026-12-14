@@ -56,7 +56,7 @@ export function Header({
   return (
     <>
       <header className="sticky top-0 z-50 w-full min-h-[70px] md:min-h-[82px] flex items-center bg-[var(--mn-ink)] border-b-2 border-[var(--mn-line)] select-none">
-        <div className="w-full max-w-[1440px] 2xl:max-w-[1680px] mx-auto px-3 sm:px-5 2xl:px-10 flex items-center justify-between gap-4 sm:gap-6 lg:gap-4">
+        <div className="w-full max-w-[1440px] 2xl:max-w-[1680px] mx-auto px-3 sm:px-5 2xl:px-10 flex items-center justify-between gap-1 sm:gap-4 lg:gap-2 xl:gap-4">
           {/* Logo e Marca */}
           <HeaderBrand onGoHome={() => handleNavigate('feed')} />
 

@@ -55,9 +55,13 @@ export function BibliotecaPage({
   const [entries, setEntries] = useState<LibraryWorkDto[]>([]);
   const [progress, setProgress] = useState<ReadingProgressDto[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [inProgress, setInProgress] = useState(false);
   const [formato, setFormato] = useState<FormatFilter>('all');
 
   useEffect(() => {
+    setFailed(false);
     if (!isAuthenticated) {
       setEntries([]);
       setProgress([]);
@@ -74,6 +78,7 @@ export function BibliotecaPage({
       })
       .catch(() => {
         if (active) {
+          setFailed(true);
           setEntries([]);
           setProgress([]);
         }
@@ -84,7 +89,7 @@ export function BibliotecaPage({
     return () => {
       active = false;
     };
-  }, [isAuthenticated, user.uid, libraryVersion]);
+  }, [isAuthenticated, user.uid, libraryVersion, retry]);
 
   const allCards = useMemo<LibraryCardData[]>(() => {
     const byWork = new Map(progress.map((item) => [item.workId, item]));
@@ -113,15 +118,13 @@ export function BibliotecaPage({
   );
 
   const cards = useMemo(
-    () =>
-      formato === 'all'
-        ? allCards
-        : allCards.filter((card) => card.work.format === formato),
-    [allCards, formato]
+    () => allCards.filter(card => (formato === 'all' || card.work.format === formato) &&
+      (!inProgress || (card.progress && !card.finished))),
+    [allCards, formato, inProgress]
   );
 
   return (
-    <div className="mn-container py-8 space-y-8 select-none">
+    <div className="mn-container py-8 space-y-8">
       <header className="border-b-2 border-[var(--mn-line)] pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <span className="font-pixel text-[12px] text-[var(--mn-yellow)] tracking-widest block uppercase font-bold">
@@ -143,23 +146,32 @@ export function BibliotecaPage({
       </header>
 
       {allCards.length > 0 && (
-        <section className="flex flex-col sm:flex-row sm:items-center gap-3 border-b-2 border-[var(--mn-line)] pb-4">
+        <section className="flex flex-wrap items-center gap-3 border-b-2 border-[var(--mn-line)] pb-4">
           <span className="font-pixel text-[12px] uppercase tracking-wider text-[var(--mn-mute)]">
             Ver por formato
           </span>
           <FormatSwitcher value={formato} onChange={setFormato} counts={counts} />
+          <button type="button" aria-pressed={inProgress} onClick={() => setInProgress(!inProgress)}
+            className="min-h-11 px-3 border-2 border-[var(--mn-line)] aria-pressed:bg-[var(--mn-yellow)] aria-pressed:text-[var(--mn-ink)] font-semibold">
+            {inProgress ? '✓ ' : ''}Só capítulos em andamento
+          </button>
         </section>
       )}
 
-      {loading ? (
+      {failed ? (
+        <section role="alert" className="space-y-4 p-5 border border-[var(--mn-line)]">
+          <p>Não conseguimos carregar a biblioteca e o progresso de leitura.</p>
+          <Button variant="primary" onClick={() => setRetry(value => value + 1)}>Tentar novamente</Button>
+        </section>
+      ) : loading ? (
         <p className="font-pixel text-xs text-[var(--mn-mute)] uppercase">Carregando sua biblioteca...</p>
       ) : allCards.length === 0 ? (
-        <section className="p-12 text-center border-2 border-dashed border-[var(--mn-line)] bg-[var(--mn-ink-2)] space-y-4 max-w-lg mx-auto">
+        <section className="p-5 sm:p-12 text-center border-2 border-dashed border-[var(--mn-line)] bg-[var(--mn-ink-2)] space-y-4 max-w-lg mx-auto">
           <img src={mascotSvg} alt="Mascote Nanquim" className="w-20 h-24 mx-auto opacity-80" />
           <h2 className="font-display text-2xl text-[var(--mn-yellow)] uppercase">NADA POR AQUI AINDA</h2>
           <p className="font-body text-xs text-[var(--mn-mute)]">
             {isAuthenticated
-              ? 'Favorita uma obra no catálogo (coração na capa) e ela cai direto aqui na sua banca pessoal.'
+              ? 'Use a estrela na capa de uma obra do catálogo para guardá-la aqui.'
               : 'Entre na sua conta para guardar obras e continuar a leitura de onde parou.'}
           </p>
           <div className="pt-2">
@@ -167,6 +179,11 @@ export function BibliotecaPage({
               EXPLORAR CATÁLOGO
             </Button>
           </div>
+        </section>
+      ) : cards.length === 0 && inProgress ? (
+        <section className="space-y-4">
+          <p role="status">Nenhum capítulo em andamento neste filtro.</p>
+          <Button variant="primary" onClick={() => setInProgress(false)}>Mostrar todos os salvos deste formato</Button>
         </section>
       ) : cards.length === 0 ? (
         <section className="p-10 text-center border-2 border-dashed border-[var(--mn-line)] bg-[var(--mn-ink-2)] space-y-3 max-w-lg mx-auto">

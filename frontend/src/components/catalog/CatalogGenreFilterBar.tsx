@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Check, SlidersHorizontal } from 'lucide-react';
-import { FormatSwitcher } from '../ui/FormatSwitcher';
 import { CATALOG_GENRES, CatalogFilters } from '../../utils/catalogFilters';
 
 const GENRES_VISIBLE = 6;
@@ -36,20 +35,8 @@ export function CatalogGenreFilterBar({
   };
 
   return (
-    <section className="w-full bg-[var(--mn-ink-2)]/95 backdrop-blur-sm border-b-2 border-[var(--mn-line)] py-2.5 sticky top-[70px] md:top-[82px] z-30">
+    <section className="w-full bg-[var(--mn-ink-2)] border-b-2 border-[var(--mn-line)] py-2.5 sticky top-[70px] md:top-[82px] z-30">
       <div className="mn-container space-y-2">
-        {/* No mobile o formato fica fixo no topo ao rolar a lista. */}
-        <div className="lg:hidden">
-          <FormatSwitcher
-            value={filters.formato}
-            onChange={(formato) =>
-              onApply({ formato, page: 0, ...(formato === 'MANGA' ? { ilustracoes: false } : {}) })
-            }
-            size="md"
-            className="w-full"
-          />
-        </div>
-
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none flex-1">
             {visibleGenres.map((genre) => {
