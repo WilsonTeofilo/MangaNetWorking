@@ -64,7 +64,8 @@ describe('SEC-06 — cópias offline e exclusão por conta', () => {
 
   it('manifesto externo, vencido ou de outro capítulo é rejeitado', async () => {
     for (const change of [{ pages: ['https://evil.test/a.jpg'] },
-      { offlineLicenseExpiresAt: '2000-01-01' }, { chapterId: 'other' }]) {
+      { offlineLicenseExpiresAt: '2000-01-01' },
+      { offlineLicenseExpiresAt: new Date(Date.now() + 60_000).toISOString().slice(0, -1) }, { chapterId: 'other' }]) {
       const original = await mobileOfflineApi.getDownloadManifest('chapter');
       vi.mocked(mobileOfflineApi.getDownloadManifest).mockResolvedValueOnce({ ...original, ...change });
       await expect(offlineStorage.downloadChapterOffline('chapter', 'work', 'invalid')).rejects.toThrow();

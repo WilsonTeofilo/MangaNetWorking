@@ -1,6 +1,6 @@
 package com.manganetworking.service.mobile.dto;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -12,6 +12,6 @@ public record OfflineDownloadManifestDto(
         List<String> pages,
         String clientEncryptionKeyId,
         boolean requiresSecureWindow,
-        LocalDateTime offlineLicenseExpiresAt,
+        Instant offlineLicenseExpiresAt,
         String notice
 ) {}
