@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { workApi } from '../../api/workApi';
 import { parsePagesJson } from '../../utils/apiMappers';
 import { offlineStorage } from '../../services/offlineStorage';
+import { ApiError } from '../../api/client';
 import {
   MangaFitMode,
   MangaReadingDirection,
@@ -50,7 +51,9 @@ export function useReaderState({
   initialPage,
   onRequireAuth,
 }: UseReaderStateProps) {
-  const { isAuthenticated } = useAuth();
+  const { user, isAuthenticated } = useAuth();
+  const accountId = isAuthenticated ? user?.uid : null;
+  const [pageAccount, setPageAccount] = useState(accountId);
 
   const [currentPage, setCurrentPage] = useState(1);
   const [cumulativePages, setCumulativePages] = useState(0);
@@ -184,12 +187,11 @@ export function useReaderState({
     initialPageAppliedRef.current = null;
     setAdSlot(FEATURE_FLAGS.adsEnabled ? 'start' : null);
 
-    const offlineMeta = offlineStorage.getOfflineChapters().find((c) => c.chapterId === chapter.id);
-    if (offlineMeta && offlineMeta.pages.length > 0) {
-      setPages(offlineMeta.pages);
-    } else {
-      setPages(chapter.pages ?? []);
-    }
+    setPageAccount(accountId);
+    setPages(chapter.pages ?? []);
+    const offlineMeta = offlineStorage.getOfflineChapters(accountId).find((c) => c.chapterId === chapter.id);
+    const blobUrls: string[] = [];
+    let expiryTimer: ReturnType<typeof setTimeout> | undefined;
 
     workApi
       .readChapter(work.slug, chapter.number)
@@ -219,21 +221,35 @@ export function useReaderState({
         setProseContent(null);
         setProseBlocks([]);
         const realPages = parsePagesJson(resp.pagesJson);
-        if (realPages.length > 0) {
-          setPages(realPages);
-        }
+        setPages(realPages);
       })
-      .catch(() => {
+      .catch(async (error: unknown) => {
         if (!active) return;
-        if (offlineMeta && offlineMeta.pages.length > 0) {
-          setPages(offlineMeta.pages);
+        // Recusa explícita do servidor não pode ser contornada pelo offline.
+        if (error instanceof ApiError) { setPages([]); return; }
+        if (offlineMeta) {
+          for (const page of offlineMeta.pages) {
+            const blob = await offlineStorage.getOfflinePageBlobUrl(page, accountId);
+            if (blob) blobUrls.push(blob);
+          }
+          if (active && blobUrls.length === offlineMeta.pages.length && Date.parse(offlineMeta.expiresAt) > Date.now()) {
+            setPages([...blobUrls]);
+            expiryTimer = setTimeout(() => {
+              blobUrls.forEach(url => URL.revokeObjectURL(url));
+              setPages([]);
+            }, Math.min(Date.parse(offlineMeta.expiresAt) - Date.now(), 2_147_483_647));
+          } else {
+            blobUrls.forEach(url => URL.revokeObjectURL(url));
+          }
         }
       });
 
     return () => {
       active = false;
+      clearTimeout(expiryTimer);
+      blobUrls.forEach(url => URL.revokeObjectURL(url));
     };
-  }, [work.slug, chapter.number, chapter.pages, chapter.format, chapter.content, chapter.blocksJson]);
+  }, [accountId, work.slug, chapter.id, chapter.number, chapter.pages, chapter.format, chapter.content, chapter.blocksJson]);
 
   // Retomada da página salva (Manga)
   useEffect(() => {
@@ -381,7 +397,7 @@ export function useReaderState({
     adSlot,
     setAdSlot,
     chapterFinished,
-    pages,
+    pages: pageAccount === accountId ? pages : [],
     chapterFormat,
     proseContent,
     proseBlocks,

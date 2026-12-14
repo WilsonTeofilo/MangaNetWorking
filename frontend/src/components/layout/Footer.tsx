@@ -55,7 +55,7 @@ export function Footer() {
             <ul className="font-body text-xs text-[var(--mn-mute)] space-y-1.5 break-words">
               <li><span>Termos de Uso</span></li>
               <li><span>Política de Privacidade (LGPD)</span></li>
-              <li><span>DPO: privacidade@manganetworking.com.br</span></li>
+              <li><span>Canal de privacidade em definição</span></li>
               <li><span className="text-[var(--mn-red)] font-bold">Canal Anti-Pirataria</span></li>
             </ul>
           </div>

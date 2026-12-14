@@ -6,6 +6,7 @@ import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
 import { Modal } from '../common/Modal';
 import { sanitizeUsernameInput, validateUsername } from '../../utils/usernameRules';
+import { offlineStorage } from '../../services/offlineStorage';
 
 export interface AccountSecurityTabProps {
   onSaved?: () => void;
@@ -115,6 +116,10 @@ export function AccountSecurityTab({ onSaved }: AccountSecurityTabProps) {
     setError(null);
     try {
       await userApi.deleteMyAccount();
+      const localCleanupComplete = await offlineStorage.clearAccountData(user.uid);
+      if (!localCleanupComplete) {
+        window.alert('Sua conta foi excluída no servidor, mas o navegador impediu a limpeza completa dos dados locais. Limpe os dados deste site nas configurações do navegador.');
+      }
       setShowDeleteModal(false);
       window.location.reload();
     } catch {

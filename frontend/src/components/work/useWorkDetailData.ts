@@ -18,6 +18,7 @@ export function useWorkDetailData({
   onRequireAuth,
 }: UseWorkDetailDataProps) {
   const { user, toggleFavorite, isAuthenticated } = useAuth();
+  const accountId = isAuthenticated ? user.uid : null;
 
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [readingProgress, setReadingProgress] = useState<ReadingProgressDto | null>(null);
@@ -28,16 +29,17 @@ export function useWorkDetailData({
   const [removingOffline, setRemovingOffline] = useState(false);
   const [offlineError, setOfflineError] = useState<string | null>(null);
   const [offlineChapterIds, setOfflineChapterIds] = useState<Set<string>>(() =>
-    new Set(offlineStorage.getOfflineChapters().map((c) => c.chapterId))
+    new Set(offlineStorage.getOfflineChapters(accountId).map((c) => c.chapterId))
   );
 
   useEffect(() => {
     const handleUpdate = () => {
-      setOfflineChapterIds(new Set(offlineStorage.getOfflineChapters().map((c) => c.chapterId)));
+      setOfflineChapterIds(new Set(offlineStorage.getOfflineChapters(accountId).map((c) => c.chapterId)));
     };
+    handleUpdate();
     window.addEventListener('offline-storage-updated', handleUpdate);
     return () => window.removeEventListener('offline-storage-updated', handleUpdate);
-  }, []);
+  }, [accountId]);
 
   const handleDownloadOffline = async (e: React.MouseEvent, chapter: Chapter) => {
     e.stopPropagation();
@@ -51,7 +53,7 @@ export function useWorkDetailData({
     }
     try {
       setDownloadingChapterId(chapter.id);
-      await offlineStorage.downloadChapterOffline(chapter.id, work.id);
+      await offlineStorage.downloadChapterOffline(chapter.id, work.id, accountId);
     } catch (err: unknown) {
       setOfflineError(err instanceof Error ? err.message : 'Falha ao baixar capítulo para leitura offline.');
     } finally {
@@ -67,7 +69,7 @@ export function useWorkDetailData({
     if (!offlinePendingRemoval) return;
     setRemovingOffline(true);
     try {
-      await offlineStorage.removeOfflineChapter(offlinePendingRemoval.id);
+      await offlineStorage.removeOfflineChapter(offlinePendingRemoval.id, accountId);
       setOfflinePendingRemoval(null);
     } catch (err: unknown) {
       setOfflineError(err instanceof Error ? err.message : 'Falha ao remover capítulo offline.');

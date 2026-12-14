@@ -4,16 +4,19 @@ import { createRoot } from 'react-dom/client';
 import { useReaderState } from '../useReaderState';
 import { workApi } from '../../../api/workApi';
 import { Work, Chapter } from '../../../types';
+import { offlineStorage, OfflineChapterMeta } from '../../../services/offlineStorage';
+import { ApiError } from '../../../api/client';
+
+const authState = vi.hoisted(() => ({ isAuthenticated: false, user: { uid: 'guest' } }));
 
 vi.mock('../../../context/AuthContext', () => ({
-  useAuth: () => ({
-    isAuthenticated: false,
-  }),
+  useAuth: () => authState,
 }));
 
 vi.mock('../../../services/offlineStorage', () => ({
   offlineStorage: {
-    getOfflineChapters: () => [],
+    getOfflineChapters: vi.fn((): OfflineChapterMeta[] => []),
+    getOfflinePageBlobUrl: vi.fn(async () => 'blob:private-page'),
   },
 }));
 
@@ -118,6 +121,49 @@ describe('useReaderState (TASK-LN-04B: fallback listVolumes)', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    authState.isAuthenticated = false;
+    authState.user.uid = 'guest';
+    vi.mocked(offlineStorage.getOfflineChapters).mockReturnValue([]);
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() });
+  });
+
+  it('offline: falha de conexão usa somente blob da conta atual; logout revoga a URL', async () => {
+    authState.isAuthenticated = true;
+    authState.user.uid = 'owner-a';
+    vi.mocked(offlineStorage.getOfflineChapters).mockImplementation(owner => owner === 'owner-a' ? [{
+      chapterId: baseChapter.id, workId: 'w-1', workTitle: 'Work', chapterTitle: 'Chapter', chapterNumber: 2,
+      pages: ['/api/storage/one.jpg'], totalPages: 1, downloadedAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    }] : []);
+    vi.mocked(workApi.readChapter).mockRejectedValueOnce(new TypeError('offline'));
+    const props = { work: { ...baseWorkEmpty, chapters: [baseChapter] }, chapter: baseChapter };
+    const hook = renderHook(useReaderState, props);
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    expect(hook.result.current.pages).toEqual(['blob:private-page']);
+    expect(offlineStorage.getOfflinePageBlobUrl).toHaveBeenCalledWith('/api/storage/one.jpg', 'owner-a');
+    authState.isAuthenticated = false;
+    authState.user.uid = 'guest';
+    hook.rerender(props);
+    expect(hook.result.current.pages).not.toContain('blob:private-page');
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:private-page');
+    await act(async () => { await Promise.resolve(); });
+    hook.unmount();
+  });
+
+  it('offline: 403 explícito do servidor não recupera cópia em cache', async () => {
+    authState.isAuthenticated = true;
+    authState.user.uid = 'owner-a';
+    vi.mocked(offlineStorage.getOfflineChapters).mockReturnValue([{
+      chapterId: baseChapter.id, workId: 'w-1', workTitle: 'Work', chapterTitle: 'Chapter', chapterNumber: 2,
+      pages: ['/api/storage/one.jpg'], totalPages: 1, downloadedAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    }]);
+    vi.mocked(workApi.readChapter).mockRejectedValueOnce(new ApiError(403, 'Forbidden'));
+    const hook = renderHook(useReaderState, { work: { ...baseWorkEmpty, chapters: [baseChapter] }, chapter: baseChapter });
+    await act(async () => { await Promise.resolve(); });
+    expect(hook.result.current.pages).toEqual([]);
+    expect(offlineStorage.getOfflinePageBlobUrl).not.toHaveBeenCalled();
+    hook.unmount();
   });
 
   it('busca workApi.listVolumes(work.id) quando work.volumes e work.chapters estão vazios e ordena por volumeNumber e chapterNumber', async () => {
