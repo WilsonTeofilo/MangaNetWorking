@@ -3,6 +3,7 @@ package com.manganetworking.service.storage;
 import com.manganetworking.config.security.SecurityContextUtils;
 import com.manganetworking.domain.relational.ChapterEntity;
 import com.manganetworking.domain.relational.ChapterFileEntity;
+import com.manganetworking.domain.enums.ChapterVisibility;
 import com.manganetworking.domain.enums.WorkStatus;
 import com.manganetworking.domain.relational.CreatorEntity;
 import com.manganetworking.domain.relational.WorkEntity;
@@ -34,9 +35,6 @@ import java.util.UUID;
  */
 @Service
 public class ChapterFileAccessGuard {
-
-    private static final String STATUS_SUSPENDED = "suspended";
-    private static final String STATUS_ARCHIVED_LGPD = "archived_lgpd";
 
     private final ChapterRepository chapterRepository;
     private final ChapterFileRepository chapterFileRepository;
@@ -91,12 +89,12 @@ public class ChapterFileAccessGuard {
         }
 
         WorkEntity work = chapter.getWork();
-        CreatorEntity author = work != null ? work.getAuthor() : null;
-
         // A exclusão LGPD despublica a obra; URLs antigas não podem contornar o arquivo.
-        if (work != null && work.getStatus() == WorkStatus.ARCHIVED_LGPD) {
+        // Associação/status ausente também falha fechada: não é conteúdo público confirmado.
+        if (work == null || work.getStatus() == null || work.getStatus() == WorkStatus.ARCHIVED_LGPD) {
             return new AccessDecision(false, true);
         }
+        CreatorEntity author = work.getAuthor();
 
         SessionService.UserSession session = SecurityContextUtils.getCurrentSession().orElse(null);
         UUID userId = session != null ? session.userId() : null;
@@ -104,12 +102,20 @@ public class ChapterFileAccessGuard {
         boolean isModerator = session != null && session.isModerator();
         boolean isAuthor = sessionCreatorId != null && author != null && sessionCreatorId.equals(author.getId());
 
-        // Obra suspensa cautelarmente: acessível apenas ao autor e à moderação.
-        if (work != null && work.getStatus() == WorkStatus.SUSPENDED) {
+        // Rascunho ou suspensão da obra prevalece sobre visibilidade/data do capítulo.
+        if (work.getStatus() == WorkStatus.DRAFT || work.getStatus() == WorkStatus.SUSPENDED) {
+            return new AccessDecision(isAuthor || isModerator, true);
+        }
+
+        // Capítulo privado: apenas autor e moderação têm acesso direto.
+        // O Beta Reader acessa o conteúdo via endpoint dedicado que valida o token,
+        // não por URL direta de arquivo. Imagens de capítulo privado não são publicamente cacheáveis.
+        if (chapter.getVisibility() == ChapterVisibility.PRIVATE) {
             return new AccessDecision(isAuthor || isModerator, true);
         }
 
         // Capítulo agendado / Early access: antes da liberação pública só o autor (ou membro ativo se monetização estiver ligada) pode ler.
+
         if (chapter.isEarlyAccessForMembers()) {
             if (isAuthor || isModerator) {
                 return new AccessDecision(true, true);
