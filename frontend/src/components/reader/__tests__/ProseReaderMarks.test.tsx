@@ -1,9 +1,13 @@
 import { act } from 'react';
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, Root } from 'react-dom/client';
 import { ProseReaderView } from '../ProseReaderView';
 import { DEFAULT_PROSE_SETTINGS, ProseBlock } from '../readerTypes';
-import { loadProseMarks } from '../proseMarksStorage';
+import { loadProseMarks as loadForAccount } from '../proseMarksStorage';
+
+const auth = vi.hoisted(() => ({ user: { uid: 'reader-a' }, isAuthenticated: true }));
+vi.mock('../../../context/AuthContext', () => ({ useAuth: () => auth }));
+const loadProseMarks = (chapter: string) => loadForAccount(chapter, 'reader-a');
 
 const noop = () => {};
 
@@ -35,10 +39,13 @@ describe('TASK-LN-08: marcador de parágrafo no leitor de prosa', () => {
 
   beforeEach(() => {
     window.localStorage.clear();
+    auth.user.uid = 'reader-a';
+    auth.isAuthenticated = true;
     mounted = [];
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     mounted.forEach(({ root }) => {
       act(() => {
         root.unmount();
@@ -47,11 +54,14 @@ describe('TASK-LN-08: marcador de parágrafo no leitor de prosa', () => {
     mounted.forEach(({ container }) => container.remove());
   });
 
-  function renderReader(chapterId: string, proseBlocks: ProseBlock[]): HTMLDivElement {
-    const container = document.createElement('div');
-    document.body.appendChild(container);
-    const root = createRoot(container);
-    mounted.push({ root, container });
+  function renderReader(chapterId: string, proseBlocks: ProseBlock[], reuse = false): HTMLDivElement {
+    const previous = reuse ? mounted.at(-1) : undefined;
+    const container = previous?.container ?? document.createElement('div');
+    const root = previous?.root ?? createRoot(container);
+    if (!previous) {
+      document.body.appendChild(container);
+      mounted.push({ root, container });
+    }
 
     act(() => {
       root.render(
@@ -142,5 +152,39 @@ describe('TASK-LN-08: marcador de parágrafo no leitor de prosa', () => {
 
     const third = renderReader('cap-1', textBlocks(2));
     expect(buttonsByText(third, 'Marcadores (1)')).toHaveLength(1);
+  });
+
+  it('troca A→B→visitante→A sem manter trechos no componente montado', () => {
+    const blocks = textBlocks(2);
+    const container = renderReader('cap-1', blocks);
+    click(buttonsByText(container, 'Marcar')[0]);
+    click(buttonsByText(container, 'Marcadores (1)')[0]);
+    auth.user.uid = 'reader-b';
+    renderReader('cap-1', blocks, true);
+    expect(buttonsByText(container, 'Marcadores (0)')).toHaveLength(1);
+    expect(container.textContent).not.toContain('Trechos salvos');
+    click(buttonsByText(container, 'Marcar')[1]);
+    auth.user.uid = 'guest';
+    auth.isAuthenticated = false;
+    renderReader('cap-1', blocks, true);
+    expect(buttonsByText(container, 'Marcadores (0)')).toHaveLength(1);
+    click(buttonsByText(container, 'Marcar')[0]);
+    expect(buttonsByText(container, 'Marcadores (1)')).toHaveLength(1);
+    auth.user.uid = 'reader-a';
+    auth.isAuthenticated = true;
+    renderReader('cap-1', blocks, true);
+    expect(buttonsByText(container, 'Marcado')).toHaveLength(1);
+    expect(loadForAccount('cap-1', 'reader-b')[0].blockIndex).toBe(1);
+    expect(loadProseMarks('cap-1')[0].blockIndex).toBe(0);
+  });
+
+  it('mantém interação em memória quando o navegador recusa persistência', () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota'); });
+    const container = renderReader('cap-1', textBlocks(2));
+    click(buttonsByText(container, 'Marcar')[0]);
+    expect(buttonsByText(container, 'Marcado')).toHaveLength(1);
+    expect(window.localStorage.length).toBe(0);
+    click(buttonsByText(container, 'Marcado')[0]);
+    expect(buttonsByText(container, 'Marcadores (0)')).toHaveLength(1);
   });
 });

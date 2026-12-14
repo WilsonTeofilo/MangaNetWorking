@@ -1,17 +1,21 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   MAX_PROSE_MARKS,
   PROSE_MARKS_KEY_PREFIX,
   addProseMark,
   excerptFromProseText,
-  loadProseMarks,
-  proseMarksStorageKey,
+  loadProseMarks as loadForAccount,
+  proseMarksStorageKey as keyForAccount,
   removeProseMark,
-  saveProseMarks,
+  saveProseMarks as saveForAccount,
 } from '../proseMarksStorage';
 import type { ProseMark } from '../readerTypes';
 
 const CHAPTER_ID = 'cap-123';
+const ACCOUNT_ID = 'reader-a';
+const proseMarksStorageKey = (chapter: string) => keyForAccount(chapter, ACCOUNT_ID);
+const loadProseMarks = (chapter: string) => loadForAccount(chapter, ACCOUNT_ID);
+const saveProseMarks = (chapter: string, marks: ProseMark[]) => saveForAccount(chapter, marks, ACCOUNT_ID);
 
 function mark(blockIndex: number): ProseMark {
   return {
@@ -23,12 +27,13 @@ function mark(blockIndex: number): ProseMark {
 }
 
 describe('TASK-LN-08: proseMarksStorage', () => {
+  afterEach(() => vi.restoreAllMocks());
   beforeEach(() => {
     window.localStorage.clear();
   });
 
-  it('usa a chave mn:prose-marks-{chapterId}', () => {
-    expect(proseMarksStorageKey(CHAPTER_ID)).toBe(`${PROSE_MARKS_KEY_PREFIX}${CHAPTER_ID}`);
+  it('usa uma chave versionada por conta e capítulo', () => {
+    expect(proseMarksStorageKey(CHAPTER_ID)).toBe(`${PROSE_MARKS_KEY_PREFIX}v2:${ACCOUNT_ID}:${CHAPTER_ID}`);
     expect(PROSE_MARKS_KEY_PREFIX).toBe('mn:prose-marks-');
   });
 
@@ -104,5 +109,37 @@ describe('TASK-LN-08: proseMarksStorage', () => {
 
     expect(loadProseMarks('cap-a')).toHaveLength(1);
     expect(loadProseMarks('cap-b')).toHaveLength(2);
+  });
+
+  it('isola A→B→A e não migra registros legados sem dono', () => {
+    const legacy = `${PROSE_MARKS_KEY_PREFIX}${CHAPTER_ID}`;
+    window.localStorage.setItem(legacy, JSON.stringify([mark(3)]));
+    expect(loadProseMarks(CHAPTER_ID)).toEqual([]);
+    saveProseMarks(CHAPTER_ID, [mark(0)]);
+    expect(loadForAccount(CHAPTER_ID, 'reader-b')).toEqual([]);
+    saveForAccount(CHAPTER_ID, [mark(1)], 'reader-b');
+    expect(loadProseMarks(CHAPTER_ID).map(item => item.id)).toEqual(['id-0']);
+    expect(loadForAccount(CHAPTER_ID, 'reader-b').map(item => item.id)).toEqual(['id-1']);
+    expect(window.localStorage.getItem(legacy)).toBe(JSON.stringify([mark(3)]));
+  });
+
+  it('visitante nunca persiste ou recupera trechos, inclusive sob guest', () => {
+    for (const account of [undefined, null, '', 'guest']) {
+      expect(saveForAccount(CHAPTER_ID, [mark(0)], account)).toHaveLength(1);
+      expect(loadForAccount(CHAPTER_ID, account)).toEqual([]);
+    }
+    expect(window.localStorage.length).toBe(0);
+  });
+
+  it('falhas de leitura e cota não quebram o leitor nem recuperam outra conta', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('denied'); });
+    expect(loadProseMarks(CHAPTER_ID)).toEqual([]);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota'); });
+    expect(saveProseMarks(CHAPTER_ID, [mark(0)])).toHaveLength(1);
+  });
+
+  it('não expira nem apaga trechos antigos silenciosamente', () => {
+    saveProseMarks(CHAPTER_ID, [mark(0)]);
+    expect(loadProseMarks(CHAPTER_ID)[0].createdAt).toBe('2026-11-26T00:00:00.000Z');
   });
 });

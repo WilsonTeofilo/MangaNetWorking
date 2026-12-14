@@ -11,9 +11,9 @@ export interface AddProseMarkResult {
   reason: AddProseMarkReason | null;
 }
 
-/** Chave única de marcações por capítulo (sem backend, sem conta). */
-export function proseMarksStorageKey(chapterId: string): string {
-  return `${PROSE_MARKS_KEY_PREFIX}${chapterId}`;
+/** Registros antigos sem dono não são lidos nem atribuídos à conta atual. */
+export function proseMarksStorageKey(chapterId: string, accountId?: string | null): string {
+  return `${PROSE_MARKS_KEY_PREFIX}v2:${encodeURIComponent(accountId ?? '')}:${encodeURIComponent(chapterId)}`;
 }
 
 /** Normaliza espaços e limita o trecho salvo, evitando armazenar o capítulo inteiro. */
@@ -49,12 +49,12 @@ function createMarkId(blockIndex: number): string {
 }
 
 /** Leitura defensiva: JSON inválido, tipo errado ou item corrompido nunca quebram o leitor. */
-export function loadProseMarks(chapterId: string): ProseMark[] {
-  if (!chapterId || typeof window === 'undefined') {
+export function loadProseMarks(chapterId: string, accountId?: string | null): ProseMark[] {
+  if (!chapterId || !accountId || accountId === 'guest' || typeof window === 'undefined') {
     return [];
   }
   try {
-    const raw = window.localStorage.getItem(proseMarksStorageKey(chapterId));
+    const raw = window.localStorage.getItem(proseMarksStorageKey(chapterId, accountId));
     if (!raw) {
       return [];
     }
@@ -69,13 +69,13 @@ export function loadProseMarks(chapterId: string): ProseMark[] {
 }
 
 /** Persiste no máximo 5; falha de quota/modo privado não interrompe a leitura. */
-export function saveProseMarks(chapterId: string, marks: ProseMark[]): ProseMark[] {
+export function saveProseMarks(chapterId: string, marks: ProseMark[], accountId?: string | null): ProseMark[] {
   const limited = marks.slice(0, MAX_PROSE_MARKS);
-  if (!chapterId || typeof window === 'undefined') {
+  if (!chapterId || !accountId || accountId === 'guest' || typeof window === 'undefined') {
     return limited;
   }
   try {
-    window.localStorage.setItem(proseMarksStorageKey(chapterId), JSON.stringify(limited));
+    window.localStorage.setItem(proseMarksStorageKey(chapterId, accountId), JSON.stringify(limited));
   } catch {
     // localStorage indisponível (modo privado/cota): mantém apenas em memória.
   }

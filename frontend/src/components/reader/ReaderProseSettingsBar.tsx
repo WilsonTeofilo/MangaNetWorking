@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+﻿import { useRef, useState } from 'react';
 import { Minus, Plus, Settings2, X } from 'lucide-react';
 import { PROSE_THEME_STYLES, ProseSettings, ProseTheme } from './readerTypes';
 import { VALID_PROSE_THEMES, saveProseTheme } from './proseSettingsStorage';
@@ -13,16 +13,28 @@ interface ReaderProseSettingsBarProps {
 export function ReaderProseSettingsBar({ settings, onUpdate }: ReaderProseSettingsBarProps) {
   const [open, setOpen] = useState(false);
 
+  const trigger = useRef<HTMLButtonElement>(null);
+  const close = () => {
+    setOpen(false);
+    trigger.current?.focus();
+  };
+
   return (
-    <div className="relative">
+    <div className="relative" onKeyDown={event => {
+      if (event.key === 'Escape' && open) {
+        event.stopPropagation();
+        close();
+      }
+    }}>
       <button
         type="button"
+        ref={trigger}
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
         aria-controls="prose-reading-settings"
         aria-label="Configuração de leitura"
         title="Configuração de leitura"
-        className={`p-1.5 border transition-colors ${
+        className={`p-2.5 border transition-colors ${
           open
             ? 'border-[var(--mn-yellow)] text-[var(--mn-yellow)] bg-[var(--mn-ink-2)]'
             : 'border-[var(--mn-line)] bg-[var(--mn-ink-2)] text-[var(--mn-mute)] hover:text-[var(--mn-paper)] hover:border-[var(--mn-paper)]'
@@ -36,13 +48,13 @@ export function ReaderProseSettingsBar({ settings, onUpdate }: ReaderProseSettin
           id="prose-reading-settings"
           role="dialog"
           aria-label="Configuração de leitura"
-          className="absolute right-0 top-full mt-2 w-64 border border-[var(--mn-line)] bg-[var(--mn-ink-2)] p-3 space-y-3 z-50 shadow-[4px_4px_0_rgba(0,0,0,0.4)]"
+          className="fixed right-2 top-16 sm:absolute sm:right-0 sm:top-full mt-2 w-72 max-w-[calc(100vw-1rem)] max-h-[70dvh] overflow-y-auto overscroll-contain border border-[var(--mn-line)] bg-[var(--mn-ink-2)] p-3 space-y-3 z-50 shadow-[4px_4px_0_rgba(0,0,0,0.4)]"
         >
           <div className="flex items-center justify-between">
-            <p className="font-pixel text-[11px] uppercase text-[var(--mn-yellow)]">Leitura</p>
+            <p className="font-pixel text-sm uppercase text-[var(--mn-yellow)]">Leitura</p>
             <button
               type="button"
-              onClick={() => setOpen(false)}
+              onClick={close}
               aria-label="Fechar configuração de leitura"
               className="text-[var(--mn-mute)] hover:text-[var(--mn-paper)]"
             >
@@ -51,7 +63,7 @@ export function ReaderProseSettingsBar({ settings, onUpdate }: ReaderProseSettin
           </div>
 
           <div className="space-y-1">
-            <p className="font-body text-[11px] text-[var(--mn-mute)]">Tema de leitura</p>
+            <p className="font-body text-sm text-[var(--mn-mute)]">Tema de leitura</p>
             <div className="grid grid-cols-2 gap-1.5">
               {THEME_ORDER.map((themeKey) => {
                 const palette = PROSE_THEME_STYLES[themeKey];
@@ -89,13 +101,13 @@ export function ReaderProseSettingsBar({ settings, onUpdate }: ReaderProseSettin
           </div>
 
           <div className="space-y-1">
-            <p className="font-body text-[11px] text-[var(--mn-mute)]">Fonte</p>
+            <p className="font-body text-sm text-[var(--mn-mute)]">Fonte</p>
             <div className="flex border border-[var(--mn-line)]">
               <button
                 type="button"
                 aria-pressed={settings.serif}
                 onClick={() => onUpdate({ serif: true })}
-                className={`flex-1 px-2 py-1 font-body text-xs ${
+                className={`flex-1 px-2 min-h-10 py-1 font-body text-xs ${
                   settings.serif ? 'bg-[var(--mn-yellow)] text-[var(--mn-ink)]' : 'text-[var(--mn-paper)]'
                 }`}
                 style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
@@ -106,7 +118,7 @@ export function ReaderProseSettingsBar({ settings, onUpdate }: ReaderProseSettin
                 type="button"
                 aria-pressed={!settings.serif}
                 onClick={() => onUpdate({ serif: false })}
-                className={`flex-1 px-2 py-1 font-body text-xs border-l border-[var(--mn-line)] ${
+                className={`flex-1 px-2 min-h-10 py-1 font-body text-xs border-l border-[var(--mn-line)] ${
                   !settings.serif ? 'bg-[var(--mn-yellow)] text-[var(--mn-ink)]' : 'text-[var(--mn-paper)]'
                 }`}
               >
@@ -116,7 +128,7 @@ export function ReaderProseSettingsBar({ settings, onUpdate }: ReaderProseSettin
           </div>
 
           <div className="space-y-1">
-            <p className="font-body text-[11px] text-[var(--mn-mute)]">
+            <p className="font-body text-sm text-[var(--mn-mute)]">
               Tamanho do texto · <span className="tabular-nums">{settings.fontSize}px</span>
             </p>
             <div className="flex items-center gap-2">
@@ -125,7 +137,7 @@ export function ReaderProseSettingsBar({ settings, onUpdate }: ReaderProseSettin
                 onClick={() => onUpdate({ fontSize: Math.max(15, settings.fontSize - 1) })}
                 disabled={settings.fontSize <= 15}
                 aria-label="Diminuir tamanho do texto"
-                className="p-1.5 border border-[var(--mn-line)] text-[var(--mn-paper)] disabled:opacity-40"
+                className="p-2.5 border border-[var(--mn-line)] text-[var(--mn-paper)] disabled:opacity-40"
               >
                 <Minus size={13} />
               </button>
@@ -137,7 +149,7 @@ export function ReaderProseSettingsBar({ settings, onUpdate }: ReaderProseSettin
                 onClick={() => onUpdate({ fontSize: Math.min(26, settings.fontSize + 1) })}
                 disabled={settings.fontSize >= 26}
                 aria-label="Aumentar tamanho do texto"
-                className="p-1.5 border border-[var(--mn-line)] text-[var(--mn-paper)] disabled:opacity-40"
+                className="p-2.5 border border-[var(--mn-line)] text-[var(--mn-paper)] disabled:opacity-40"
               >
                 <Plus size={13} />
               </button>
@@ -145,7 +157,7 @@ export function ReaderProseSettingsBar({ settings, onUpdate }: ReaderProseSettin
           </div>
 
           <div className="space-y-1">
-            <p className="font-body text-[11px] text-[var(--mn-mute)]">Entrelinha</p>
+            <p className="font-body text-sm text-[var(--mn-mute)]">Entrelinha</p>
             <div className="flex border border-[var(--mn-line)]">
               {[1.6, 1.9, 2.2].map((value) => (
                 <button
@@ -153,7 +165,7 @@ export function ReaderProseSettingsBar({ settings, onUpdate }: ReaderProseSettin
                   type="button"
                   aria-pressed={settings.lineHeight === value}
                   onClick={() => onUpdate({ lineHeight: value })}
-                  className={`flex-1 px-2 py-1 font-body text-xs tabular-nums ${
+                  className={`flex-1 px-2 min-h-10 py-1 font-body text-xs tabular-nums ${
                     settings.lineHeight === value
                       ? 'bg-[var(--mn-yellow)] text-[var(--mn-ink)]'
                       : 'text-[var(--mn-paper)]'
@@ -166,7 +178,7 @@ export function ReaderProseSettingsBar({ settings, onUpdate }: ReaderProseSettin
           </div>
 
           <div className="space-y-1">
-            <p className="font-body text-[11px] text-[var(--mn-mute)]">Largura da coluna</p>
+            <p className="font-body text-sm text-[var(--mn-mute)]">Largura da coluna</p>
             <div className="flex border border-[var(--mn-line)]">
               {[620, 720, 820].map((value) => (
                 <button
@@ -174,7 +186,7 @@ export function ReaderProseSettingsBar({ settings, onUpdate }: ReaderProseSettin
                   type="button"
                   aria-pressed={settings.maxWidth === value}
                   onClick={() => onUpdate({ maxWidth: value })}
-                  className={`flex-1 px-2 py-1 font-body text-xs tabular-nums ${
+                  className={`flex-1 px-2 min-h-10 py-1 font-body text-xs tabular-nums ${
                     settings.maxWidth === value
                       ? 'bg-[var(--mn-yellow)] text-[var(--mn-ink)]'
                       : 'text-[var(--mn-paper)]'

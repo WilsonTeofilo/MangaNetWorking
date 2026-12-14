@@ -35,7 +35,7 @@ export function ChapterEndPanel({
   const targetNextChapter = nextChapterNumber ?? chapterNumber + 1;
 
   return (
-    <div className="w-full bg-[var(--mn-ink-2)] border-t-2 border-[var(--mn-line)] p-8 text-center space-y-4 mt-4">
+    <div className="w-full bg-[var(--mn-ink-2)] border-t-2 border-[var(--mn-line)] p-4 sm:p-8 text-center space-y-4 mt-4">
       <span className="font-pixel text-[12px] text-[var(--mn-yellow)] uppercase tracking-widest block">
         FIM DO CAPÍTULO
       </span>
@@ -96,11 +96,11 @@ export function ChapterEndPanel({
           aria-pressed={chapterLiked}
           className={`inline-flex items-center gap-2 px-4 py-2 font-display text-sm uppercase border-2 transition-all disabled:opacity-60 ${
             chapterLiked
-              ? 'bg-[var(--mn-red)] text-[var(--mn-paper)] border-[var(--mn-ink)]'
+              ? 'bg-[var(--mn-paper)] text-[var(--mn-ink)] border-[var(--mn-ink)]'
               : 'bg-[var(--mn-ink)] text-[var(--mn-paper)] border-[var(--mn-line)] hover:border-[var(--mn-red)]'
           }`}
         >
-          <Heart size={15} className={chapterLiked ? 'fill-[var(--mn-paper)]' : ''} />
+          <Heart size={15} className={chapterLiked ? 'fill-[var(--mn-red)]' : ''} />
           <span>{chapterLiked ? 'CAPÍTULO CURTIDO' : 'CURTIR CAPÍTULO'}</span>
           <span className="tabular-nums opacity-80">{Number(chapterLikes).toLocaleString('pt-BR')}</span>
         </button>

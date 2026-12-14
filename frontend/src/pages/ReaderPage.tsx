@@ -62,7 +62,7 @@ export function ReaderPage({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-      if (state.adSlot !== null) return;
+      if (state.adSlot !== null || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
 
       const target = e.target as HTMLElement | null;
       if (target) {
@@ -198,6 +198,7 @@ export function ReaderPage({
 
       {/* 3. Footer com Favoritar e Navegação */}
       <ReaderNavigationFooter
+        finished={state.chapterFinished}
         work={work}
         chapter={chapter}
         isFavorited={isFavorited}

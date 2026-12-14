@@ -75,6 +75,8 @@ export function MangaVerticalPages({
               src={pageUrl}
               alt={`Página ${idx + 1} de ${workTitle}`}
               className="w-full h-auto object-contain select-none"
+              decoding="async"
+              fetchPriority={idx === 0 ? 'high' : 'auto'}
               loading={idx < 2 ? 'eager' : 'lazy'}
             />
           </div>

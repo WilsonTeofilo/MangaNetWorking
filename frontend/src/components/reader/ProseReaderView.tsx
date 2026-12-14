@@ -10,6 +10,7 @@ import {
   estimateReadingMinutes,
 } from './ProseInlineRenderer';
 import { ProseImageLightbox } from './ProseImageLightbox';
+import { useAuth } from '../../context/AuthContext';
 import {
   MAX_PROSE_MARKS,
   addProseMark,
@@ -66,19 +67,27 @@ export function ProseReaderView({
   onReplay,
   onToggleLike,
 }: ProseReaderViewProps) {
+  const { user, isAuthenticated } = useAuth();
+  const accountId = isAuthenticated && user.uid !== 'guest' ? user.uid : null;
+  const marksScope = JSON.stringify([accountId, chapterId]);
   const [lightboxImage, setLightboxImage] = useState<LightboxState | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const [marks, setMarks] = useState<ProseMark[]>([]);
+  const [marksState, setMarksState] = useState<{ scope: string; marks: ProseMark[] }>({
+    scope: marksScope, marks: [],
+  });
+  // Não expõe trechos da sessão anterior nem durante o render antes do efeito.
+  const marks = marksState.scope === marksScope ? marksState.marks : [];
+  const setMarks = (next: ProseMark[]) => setMarksState({ scope: marksScope, marks: next });
   const [marksOpen, setMarksOpen] = useState(false);
   const [marksNotice, setMarksNotice] = useState<string | null>(null);
   const markedIndexes = useMemo(() => new Set(marks.map((mark) => mark.blockIndex)), [marks]);
   const palette = PROSE_THEME_STYLES[proseSettings.theme] ?? PROSE_THEME_STYLES.dark;
 
   useEffect(() => {
-    setMarks(chapterId ? loadProseMarks(chapterId) : []);
+    setMarksState({ scope: marksScope, marks: chapterId ? loadProseMarks(chapterId, accountId) : [] });
     setMarksOpen(false);
     setMarksNotice(null);
-  }, [chapterId]);
+  }, [chapterId, accountId, marksScope]);
 
   const handleToggleMark = (blockIndex: number, text: string) => {
     if (!chapterId) {
@@ -86,7 +95,7 @@ export function ProseReaderView({
     }
     const existing = marks.find((mark) => mark.blockIndex === blockIndex);
     if (existing) {
-      setMarks(saveProseMarks(chapterId, removeProseMark(marks, existing.id)));
+      setMarks(saveProseMarks(chapterId, removeProseMark(marks, existing.id), accountId));
       setMarksNotice(null);
       return;
     }
@@ -99,7 +108,7 @@ export function ProseReaderView({
       setMarksNotice('Este parágrafo já está marcado.');
       return;
     }
-    setMarks(saveProseMarks(chapterId, result.marks));
+    setMarks(saveProseMarks(chapterId, result.marks, accountId));
     setMarksNotice(null);
   };
 
@@ -107,7 +116,7 @@ export function ProseReaderView({
     if (!chapterId) {
       return;
     }
-    setMarks(saveProseMarks(chapterId, removeProseMark(marks, id)));
+    setMarks(saveProseMarks(chapterId, removeProseMark(marks, id), accountId));
     setMarksNotice(null);
   };
 
@@ -149,7 +158,7 @@ export function ProseReaderView({
         {(wordCount > 0 || proseBlocks.length > 0) && (
           <div
             style={{ borderColor: palette.border, color: 'var(--prose-mute)' }}
-            className="flex flex-wrap items-center justify-between gap-2 pb-4 mb-6 border-b font-pixel text-[11px] uppercase tabular-nums"
+            className="flex flex-wrap items-center justify-between gap-2 pb-4 mb-6 border-b font-pixel text-xs uppercase tabular-nums"
           >
             {proseBlocks.length > 0 ? (
               <button
@@ -176,7 +185,7 @@ export function ProseReaderView({
         )}
 
         {marksNotice && (
-          <p role="status" className="mb-4 font-body text-sm" style={{ color: 'var(--mn-yellow)' }}>
+          <p role="status" className="mb-4 font-body text-sm" style={{ color: palette.systemBoxTitle }}>
             {marksNotice}
           </p>
         )}
@@ -189,7 +198,7 @@ export function ProseReaderView({
             className="mb-6 border p-3 sm:p-4"
           >
             <div className="mb-2 flex items-center justify-between">
-              <span className="font-pixel text-[11px] uppercase" style={{ color: palette.muted }}>
+              <span className="font-pixel text-xs uppercase" style={{ color: palette.muted }}>
                 {`Trechos salvos (${marks.length}/${MAX_PROSE_MARKS})`}
               </span>
               <button
@@ -202,6 +211,11 @@ export function ProseReaderView({
                 <X size={14} aria-hidden="true" />
               </button>
             </div>
+            <p className="mb-3 font-body text-sm" style={{ color: palette.muted }}>
+              {accountId
+                ? 'Trechos locais desta conta neste navegador. Remova os que não quiser guardar.'
+                : 'Como visitante, seus trechos ficam apenas nesta leitura e não são salvos no navegador.'}
+            </p>
             {marks.length === 0 ? (
               <p className="font-body text-sm" style={{ color: palette.muted }}>
                 Nenhum trecho salvo neste capítulo. Use o botão “Marcar” ao lado de um parágrafo.
@@ -226,7 +240,7 @@ export function ProseReaderView({
                         type="button"
                         onClick={() => handleRemoveMark(mark.id)}
                         className="inline-flex items-center gap-1 hover:opacity-80 focus-visible:outline focus-visible:outline-2"
-                        style={{ color: 'var(--mn-red)' }}
+                        style={{ color: palette.text }}
                       >
                         <Trash2 size={12} aria-hidden="true" />
                         Remover
@@ -279,7 +293,7 @@ export function ProseReaderView({
                       aria-pressed={markedIndexes.has(idx)}
                       style={{
                         borderColor: palette.border,
-                        color: markedIndexes.has(idx) ? 'var(--mn-yellow)' : palette.muted,
+                        color: markedIndexes.has(idx) ? palette.systemBoxTitle : palette.muted,
                       }}
                       className="inline-flex items-center gap-1 border px-1.5 py-0.5 font-pixel text-[10px] uppercase hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                     >
@@ -329,7 +343,7 @@ export function ProseReaderView({
               )}
 
               {block.type === 'separator' && (
-                <div className="my-8 text-center font-display tracking-[0.4em] text-[var(--mn-yellow)]">
+                <div className="my-8 text-center font-display tracking-[0.4em]" style={{ color: palette.systemBoxTitle }}>
                   <span>{getSeparatorGlyph(block.content?.style)}</span>
                 </div>
               )}

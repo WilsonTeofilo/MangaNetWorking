@@ -122,34 +122,39 @@ export function ProseInlineRenderer({ text = '', block, onImageClick }: ProseInl
       (content?.fileId ? illustrationSrc(content.fileId) : '');
     const alt =
       ('altText' in block ? block.altText : undefined) || content?.altText || 'Ilustração';
-    const widthPct = content?.width || 50;
+    const rawWidth = Number(content?.width);
+    const widthPct = Number.isFinite(rawWidth)
+      ? Math.min(100, Math.max(10, rawWidth))
+      : 100;
 
     if (!rawSrc) return null;
 
     return (
       <div className="my-6 text-center">
-        <button
-          type="button"
-          onClick={() => onImageClick?.(rawSrc, alt)}
-          title="Clique para ampliar a ilustração"
-          className="group relative inline-block mx-auto cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-[var(--mn-yellow)]"
-        >
-          <img
-            src={rawSrc}
-            alt={alt}
-            loading="lazy"
-            style={{
-              maxWidth: `${widthPct}%`,
-              height: 'auto',
-              maxHeight: '50vh',
-            }}
-            className="mx-auto border border-[var(--prose-mute,var(--mn-line))]"
-          />
-          <span className="mt-1.5 inline-flex items-center gap-1 font-pixel text-[10px] uppercase opacity-70 group-hover:opacity-100">
-            <ZoomIn size={11} aria-hidden="true" />
-            <span>Ampliar</span>
-          </span>
-        </button>
+        <div style={{ width: `${widthPct}%` }} className="mx-auto">
+          <button
+            type="button"
+            onClick={() => onImageClick?.(rawSrc, alt)}
+            title="Clique para ampliar a ilustração"
+            className="group relative block w-full cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-[var(--mn-yellow)]"
+          >
+            <img
+              src={rawSrc}
+              alt={alt}
+              loading="lazy"
+              style={{
+                width: '100%',
+                height: 'auto',
+                maxHeight: '50vh',
+              }}
+              className="mx-auto border border-[var(--prose-mute,var(--mn-line))] object-contain"
+            />
+            <span className="mt-1.5 inline-flex items-center gap-1 font-pixel text-xs uppercase">
+              <ZoomIn size={11} aria-hidden="true" />
+              <span>Ampliar</span>
+            </span>
+          </button>
+        </div>
         {alt && alt !== 'Ilustração' && (
           <p
             style={{ color: 'var(--prose-mute, var(--mn-mute))' }}
