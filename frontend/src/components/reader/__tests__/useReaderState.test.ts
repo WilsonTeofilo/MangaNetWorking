@@ -150,6 +150,30 @@ describe('useReaderState (TASK-LN-04B: fallback listVolumes)', () => {
     hook.unmount();
   });
 
+  it('mantém a cópia por 30 dias e revoga no instante de expiração', async () => {
+    vi.useFakeTimers();
+    const duration = 30 * 86_400_000;
+    authState.isAuthenticated = true;
+    authState.user.uid = 'owner-a';
+    vi.mocked(offlineStorage.getOfflineChapters).mockReturnValue([{
+      chapterId: baseChapter.id, workId: 'w-1', workTitle: 'Work', chapterTitle: 'Chapter', chapterNumber: 2,
+      pages: ['/api/storage/one.jpg'], totalPages: 1, downloadedAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + duration).toISOString(),
+    }]);
+    vi.mocked(workApi.readChapter).mockRejectedValueOnce(new TypeError('offline'));
+    const hook = renderHook(useReaderState, { work: { ...baseWorkEmpty, chapters: [baseChapter] }, chapter: baseChapter });
+    try {
+      await act(async () => { await vi.advanceTimersByTimeAsync(duration - 1); });
+      expect(hook.result.current.pages).toEqual(['blob:private-page']);
+      await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+      expect(hook.result.current.pages).toEqual([]);
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:private-page');
+    } finally {
+      hook.unmount();
+      vi.useRealTimers();
+    }
+  });
+
   it('offline: 403 explícito do servidor não recupera cópia em cache', async () => {
     authState.isAuthenticated = true;
     authState.user.uid = 'owner-a';

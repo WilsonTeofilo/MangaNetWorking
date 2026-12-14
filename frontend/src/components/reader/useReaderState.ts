@@ -234,10 +234,18 @@ export function useReaderState({
           }
           if (active && blobUrls.length === offlineMeta.pages.length && Date.parse(offlineMeta.expiresAt) > Date.now()) {
             setPages([...blobUrls]);
-            expiryTimer = setTimeout(() => {
+            const expiresAt = Date.parse(offlineMeta.expiresAt);
+            const checkExpiry = () => {
+              const remaining = expiresAt - Date.now();
+              if (remaining > 0) {
+                // Uma licença mensal pode ultrapassar o limite de 32 bits do setTimeout.
+                expiryTimer = setTimeout(checkExpiry, Math.min(remaining, 2_147_483_647));
+                return;
+              }
               blobUrls.forEach(url => URL.revokeObjectURL(url));
               setPages([]);
-            }, Math.min(Date.parse(offlineMeta.expiresAt) - Date.now(), 2_147_483_647));
+            };
+            checkExpiry();
           } else {
             blobUrls.forEach(url => URL.revokeObjectURL(url));
           }
