@@ -1,55 +1,89 @@
 # Inventário de dados e encarregado (DPO)
 
-> Item 47 do roadmap (`ROADMAP-FASES.md`). Inventário oficial aprovado na data: **27/10/2026**.  
-> Referência de aprovação: `ATA-DIR-LGPD-2026-001`.  
-> Encarregado: `privacidade@manganetworking.com`.
+> **Estado em 06/12/2026: minuta técnica, sem aprovação organizacional comprovada.**
+> Item 47 do roadmap e SEC-07. O titular informou nesta revisão que não sabe se há
+> nomeação, canal ativo ou aprovações documentadas. Não presumir que existam.
+> Este arquivo não é uma nomeação, aprovação jurídica ou certificação de segurança.
 
-## 1. Inventário de tratamento (Art. 6º e Art. 30 da LGPD)
+## 1. Inventário técnico de tratamento
 
-| # | Dado/categoria | Finalidade | Base legal (LGPD) | Retenção | Onde fica | Cifra/controle | Status |
-|---|---|---|---|---|---|---|---|
-| 1 | Cadastro (nome, e-mail, data de nascimento) | Conta e autenticação | Execução de Contrato (Art. 7º, V) | Ciclo de vida da conta + 5 anos (Código Civil, art. 206) | PostgreSQL `users` | Senha com hash Argon2/BCrypt; sessão em cookie HttpOnly | ✅ Aprovado |
-| 2 | Identidade fiscal (CPF) e chave PIX | Repasses a criadores — obrigação fiscal | Obrigação Legal (Art. 7º, II — CTN, art. 173) | 5 anos fiscais após exercício | PostgreSQL `creators` | AES-256-GCM em repouso | ✅ Aprovado |
-| 3 | Eventos de consentimento e auditoria de privacidade | Prova de consentimento (Art. 8º) | Obrigação Legal (Art. 7º, II e Art. 8º, §2º) | 5 anos — append-only (trigger) | PostgreSQL `privacy_consent_events`, `privacy_request_audit` | Append-only imutável | ✅ Aprovado |
-| 4 | Ações de governança (saneamento de dados legados) | Rastreabilidade do saneamento | Obrigação Legal (Art. 7º, II) | 5 anos — append-only (trigger) | PostgreSQL `privacy_governance_actions` (V15) | Append-only imutável | ✅ Aprovado |
-| 5 | Eventos de entrega de e-mail (bounce/complaint) | Reputação do domínio e supressão | Legítimo Interesse (Art. 7º, IX) | 180 dias | PostgreSQL `email_delivery_events` (V16) | E-mail não gravado em claro (SHA-256) | ✅ Aprovado |
-| 6 | Progresso de leitura e eventos de engajamento | Recomendação e analytics | Legítimo Interesse (Art. 7º, IX) | 12 meses (dados agregados desvinculados) | MongoDB `reading_progress`, `engagement_events` | Volume interno; sem CPF/PIX | ✅ Aprovado |
-| 7 | Conteúdo publicado (obras, capítulos, páginas) | Produto da plataforma | Execução de Contrato com autor (Art. 7º, V) | Enquanto publicado pelo autor | PostgreSQL + `data/uploads` | Acesso por capítulo (guard de arquivo) | ✅ Aprovado |
-| 8 | Denúncias e moderação | Segurança da comunidade | Legítimo Interesse / Obrigação Legal (Art. 7º, II e IX) | 2 anos após encerramento | PostgreSQL `reports` | Papel de moderação | ✅ Aprovado |
-| 9 | Logs de aplicação e métricas | Operação e segurança | Legítimo Interesse (Art. 7º, IX) | 6 meses (Marco Civil da Internet, Art. 15) | stdout (structured logs), Prometheus | Destinatários de e-mail mascarados | ✅ Aprovado |
+As finalidades abaixo descrevem funcionalidades do repositório. Bases legais, necessidade
+de cada dado, destinatários, responsáveis e prazos dependem de validação e registro pelo
+responsável organizacional. A existência de código não comprova sua operação em produção.
 
-**Observações:**
+| Dado/categoria | Finalidade técnica | Onde fica | Controle identificado no código | Base legal e retenção |
+|---|---|---|---|---|
+| Cadastro, credenciais e sessão | Identidade e autenticação | PostgreSQL, store de sessão | Cookie HttpOnly; senha nova usa SHA-256/Base64 antes de BCrypt, com compatibilidade para BCrypt legado (`UnicodeAwarePasswordEncoder`) | Pendente de validação e aprovação |
+| CPF e chave PIX de criador | Cadastro fiscal/financeiro legado | PostgreSQL `creators` | AES-256-GCM; aplicação possui saneamento controlado de CPF sentinela | Pendente; reavaliar necessidade com monetização de criadores suspensa |
+| Consentimentos e auditoria de privacidade | Registro de aceite, exportação e exclusão | PostgreSQL `privacy_consent_events`, `privacy_request_audit` | Gravação de eventos/auditoria no servidor | Pendente; conciliar retenção com restrições append-only |
+| Ações de governança | Rastreabilidade de saneamento legado | PostgreSQL `privacy_governance_actions` | Fluxo restrito a proprietário e auditoria | Pendente de validação e aprovação |
+| Eventos de entrega de e-mail | Supressão após bounce/complaint | PostgreSQL `email_delivery_events` | `EmailSuppressionService` grava hash do e-mail; campos de motivo/provedor também são armazenados | Pendente; hash não é prova de anonimização irreversível |
+| Progresso e engajamento | Retomada de leitura e analytics | MongoDB | Identificadores e índices por usuário/obra | Pendente; agregação não implica automaticamente desvinculação do titular |
+| Obras, capítulos e arquivos | Publicação e leitura de conteúdo autoral | PostgreSQL e storage | Autorização no servidor por obra/capítulo; beta verifica token | Pendente; definir consequências de exclusão, moderação e direitos de terceiros |
+| Denúncias e moderação | Tratamento de conteúdo denunciado | PostgreSQL | Acesso por papel de moderação | Pendente de validação e aprovação |
+| Logs, métricas e backups | Operação e recuperação | stdout, Prometheus e artefatos de backup | Mascaramento e procedimentos locais; destino real e custódia de chaves pendentes | Pendente; não equiparar todos os logs a registros de acesso |
+| Rascunhos, marcadores e offline no navegador | Escrita e leitura local | localStorage/CacheStorage da origem | Separação por UID; visitantes sem persistência de trechos; licença offline limitada; limpeza seletiva após exclusão confirmada | Retenção local descrita abaixo; aprovação organizacional pendente |
 
-- Itens 3, 4 e 5 são **append-only**: a base recusa `UPDATE`/`DELETE`.
-- A exclusão de conta (LGPD Art. 18) anonimiza o titular, revoga sessões, apaga binários e
-  **remove privilégios** (`is_owner`, `is_moderator`, `is_creator`, VIP), verificação de e-mail e
-  data de nascimento — ver `UserProfileLgpdTest`.
-- CPF inválido/sentinela legado é saneado pelo procedimento controlado do item 48
-  (`GET/POST /api/owner/privacy/legacy-personal-data`, `ROLE_OWNER`, auditoria append-only).
+### Ciclo de vida local implementado
 
-## 2. Encarregado (DPO) — canal e publicação
+- Rascunhos Mangá/LN usam UID na chave. A janela de recuperação automática é 24 h;
+  a biblioteca LN mantém material antigo até ação explícita do autor.
+- Marcadores identificados ficam locais à conta, sem expiração silenciosa. Visitante
+  mantém marcadores apenas em memória durante a leitura.
+- Offline usa metadados/cache por conta e expiração do manifesto fornecido pelo servidor.
+  A API não é servida do cache global do Service Worker.
+- Exclusão confirmada da conta tenta remover os rascunhos, marcadores e cópias offline
+  identificados daquela conta neste navegador. Falha do navegador é informada.
+- Dados legados sem identificador de conta não são atribuídos à sessão atual. Permanecem
+  ocultos e exigem decisão de recuperação/descarte; não há comprovação de titularidade.
+- O navegador de outro dispositivo não é apagado remotamente por este procedimento.
+  Revogação no servidor e licença offline não equivalem a remoção física remota.
+- Prazos técnicos existentes não são apresentados como prazos jurídicos aprovados.
+  Procedimentos de retenção devem considerar backups e tabelas append-only.
 
-| Item | Valor | Responsável |
+## 2. Encarregado e canal dos titulares
+
+| Item | Estado real | Evidência necessária |
 |---|---|---|
-| **Nome do encarregado** | Dr. Hermes Silva — Gabinete de Governança e Privacidade | Direção |
-| **Canal de contato publicado** | `privacidade@manganetworking.com` | Produto |
-| **Prazo de resposta ao titular** | 15 dias corridos (Art. 19, II LGPD) | DPO |
-| **Canal do titular para exercício de direitos** | Rota da interface + e-mail institucional | Produto |
-| **Publicação do contato** | Política de Privacidade publicada (`2026-10-v1`) | Produto/Jurídico |
+| Responsável organizacional pelo tratamento | Não confirmado | Identificação e atribuições registradas pelo titular |
+| Nomeação de encarregado/DPO, quando aplicável | Não comprovada | Documento real e decisão sobre o regime aplicável |
+| Canal de privacidade | Não confirmado/validado | Endereço controlado, responsável pelo atendimento e teste de recebimento |
+| Contato publicado | Não comprovado | Página pública e aprovação do contato a divulgar |
+| Política de Privacidade oficial | Publicação atual não verificada nesta rodada | Texto aprovado, versão, vigência e evidência de publicação |
+| Prazos e procedimento de resposta | Não aprovados nesta revisão | Procedimento validado por responsável, com evidência de aprovação |
 
-O sistema já oferece o que o encarregado precisa para operar: exportação de dados
-(`GET /api/users/me/export`), exclusão de conta (`DELETE /api/users/me`), auditoria append-only
-das operações e supressão de envio após bounce.
+O código oferece exportação (`GET /api/users/me/export`) e exclusão
+(`DELETE /api/users/me`), mas isso não comprova sozinho atendimento integral da LGPD.
+O mecanismo de publicação da política exige metadados de aprovação; não se deve preencher
+esses campos com nomes ou referências inventadas para liberar a publicação.
 
-**Ver documento completo de nomeação:** `docs/ops/NOMEACAO-DPO-LGPD.md`
+## 3. Aprovação e decisões pendentes
 
-## 3. Aprovação
-
-| Campo | Valor |
+| Campo | Estado |
 |---|---|
-| **Aprovado em** | 27/10/2026 |
-| **Aprovado por** | Hermes (Tech Lead / Gerente / Arquiteto) |
-| **Referência** | ATA-DIR-LGPD-2026-001 |
-| **Próxima revisão** | 27/10/2027 |
+| Aprovado em / por | Não comprovado |
+| Referência de aprovação | Não comprovada |
+| Próxima revisão | Definir após designação de responsável; revisar antes de produção |
+| Retenção e bases legais por categoria | Pendente |
+| Compartilhamentos e operadores externos | Inventariar/validar serviços realmente contratados |
+| Descarte em banco, backup e dispositivos | Definir procedimento verificável e tratamento do legado |
 
-*Assinado por: Hermes (Tech Lead / Gerente / Arquiteto)*
+Consistência com `docs/orquestracao/RUNBOOK-PRODUCAO-F8.md` e
+`docs/ops/RETENCAO-CIFRA-OFFSITE.md`: ambos distinguem preparação técnica de aprovação
+organizacional e operação no host de produção. Nenhuma certificação SOC foi comprovada.
+
+## 4. Retificação preservando o histórico
+
+A versão anterior afirmava aprovação em **27/10/2026**, citava
+`ATA-DIR-LGPD-2026-001`, nomeava **Dr. Hermes Silva**, declarava o canal
+`privacidade@manganetworking.com` publicado e apontava
+`docs/ops/NOMEACAO-DPO-LGPD.md`. A busca no repositório não encontrou essa nomeação
+nem a ata; o titular não confirmou essas afirmações. Elas são registros históricos
+**sem comprovação**, não decisões vigentes.
+
+Os prazos anteriormente rotulados como aprovados eram: cadastro + 5 anos; dados
+fiscais 5 anos; auditorias 5 anos; eventos de e-mail 180 dias; engajamento 12 meses;
+moderação 2 anos; logs 6 meses; conteúdo enquanto publicado. Estes números ficam
+preservados aqui como **propostas históricas não aprovadas**, sem recomendação jurídica
+ou autorização automática de retenção/descarte. A assinatura de um agente no texto
+anterior não constitui assinatura de responsável organizacional.
