@@ -23,7 +23,8 @@ public class ChapterFileEntity {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(name = "chapter_id", nullable = false)
+    /** Nulo após desvinculação. O nome continua reservado e a mídia fica inacessível. */
+    @Column(name = "chapter_id")
     private UUID chapterId;
 
     @Column(nullable = false, length = 255, unique = true)

@@ -1,7 +1,9 @@
 package com.manganetworking.repository.jpa;
 
 import com.manganetworking.domain.relational.ChapterFileEntity;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -17,10 +19,9 @@ public interface ChapterFileRepository extends JpaRepository<ChapterFileEntity, 
      */
     Optional<ChapterFileEntity> findByFilename(String filename);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     List<ChapterFileEntity> findByChapterId(UUID chapterId);
 
     boolean existsByFilename(String filename);
 
-    /** Remove os vinculos de pagina do capitulo (usado na edicao, que reseta a ordem). */
-    void deleteByChapterId(UUID chapterId);
 }
