@@ -214,8 +214,13 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, Object>> handleGeneralException(
             Exception ex, HttpServletRequest request
     ) {
-        // Loga a stack trace completa; o cliente recebe apenas uma mensagem genérica (não vaza detalhe interno).
-        log.error("Erro interno inesperado em {} {}", request.getMethod(), request.getRequestURI(), ex);
+        String path = responsePath(request);
+        if (isBetaRequest(request)) {
+            // Mensagens e causas também podem conter o caminho original com o token.
+            log.error("Erro interno inesperado em {} {} ({})", request.getMethod(), path, ex.getClass().getName());
+        } else {
+            log.error("Erro interno inesperado em {} {}", request.getMethod(), path, ex);
+        }
         return build(HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error",
                 "Ocorreu um erro interno inesperado no servidor", request);
     }
@@ -236,7 +241,16 @@ public class GlobalExceptionHandler {
         body.put(KEY_STATUS, status.value());
         body.put(KEY_ERROR, error);
         body.put(KEY_MESSAGE, message);
-        body.put(KEY_PATH, request.getRequestURI());
+        body.put(KEY_PATH, responsePath(request));
         return body;
+    }
+
+    private String responsePath(HttpServletRequest request) {
+        return isBetaRequest(request) ? "/api/beta-reader/[redacted]" : request.getRequestURI();
+    }
+
+    private boolean isBetaRequest(HttpServletRequest request) {
+        String path = org.springframework.web.util.UrlPathHelper.defaultInstance.getPathWithinApplication(request);
+        return path.equals("/api/beta-reader") || path.startsWith("/api/beta-reader/");
     }
 }
