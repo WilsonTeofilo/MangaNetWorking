@@ -65,6 +65,10 @@ jobs:
         working-directory: ./frontend
         run: npm ci
 
+      - name: Executar testes do frontend (Vitest)
+        working-directory: ./frontend
+        run: npm test
+
       - name: Compilar Frontend (tsc + vite build)
         working-directory: ./frontend
         run: npm run build
@@ -155,7 +159,7 @@ jobs:
 
       - name: Executar smoke ponta a ponta 12/12
         shell: pwsh
-        run: ./smoke_test_e2e.ps1
+        run: ./ops/scripts/smoke_test_e2e.ps1 -BaseUrl http://localhost:5180
 
       - name: Logs da stack em falha
         if: failure()

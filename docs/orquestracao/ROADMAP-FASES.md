@@ -1,5 +1,15 @@
 # ROADMAP DE FASES — MangaNetWorking
 
+## 15/12/2026 — Logs beta e verificação de CI
+
+O Nginx mascara os caminhos beta e o Spring omite os detalhes brutos dessas exceções. O workflow roda Vitest e chama o smoke pelo caminho correto, via Nginx. A validação local passou com 605 testes de backend, 208 de frontend, build, smoke 12/12, configuração Nginx e verificação com marcadores fictícios. A revisão dos logs históricos permanece em aberto.
+
+## 14/12/2026 — Revisão de segurança e manutenção
+
+Fila após SEC-08. Prioridade imediata para ocultar tokens nos logs e recuperar o smoke remoto. Depois, revisar titularidade e descarte de mídia, atualizar Vite e remover dependências órfãs do lockfile. Em seguida, tratar a exclusão de conta entre sistemas e o offline com a aplicação reiniciada. Extrair responsabilidades dos serviços e do leitor junto às correções que as exigem.
+
+Critérios, evidências e pendências operacionais da SEC-07 em [AUDITORIA-ATUAL.md](AUDITORIA-ATUAL.md). Os dois primeiros itens foram corrigidos e validados localmente em 15/12/2026. O restante segue aberto.
+
 ## 14/12/2026 — SEC-08 concluída na stack local
 
 Chrome com fuso de São Paulo e Service Worker ativo, na mesma aba com duas sessões de teste alternadas por cookie. A conta A recebeu licença local de 70 segundos e baixou um capítulo de 14 páginas. Sem rede, abriu o capítulo, voltou à ficha e reabriu. A conta B ficou sem acesso à cópia de A. De volta a A, o vencimento pelo relógio real removeu as páginas abertas e bloqueou nova leitura offline. O servidor recusou a renovação com HTTP 403. As duas contas descartáveis foram excluídas com HTTP 200.

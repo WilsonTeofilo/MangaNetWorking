@@ -2,6 +2,9 @@ package com.manganetworking.config.exception;
 
 import com.manganetworking.service.storage.FilePolicyException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -12,9 +15,25 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@ExtendWith(OutputCaptureExtension.class)
 class GlobalExceptionHandlerTest {
 
     private final GlobalExceptionHandler handler = new GlobalExceptionHandler();
+
+    @Test
+    void shouldRedactBetaTokenFromPathAndExceptionDetails(CapturedOutput output) {
+        String marker = "qa-fake-beta-marker";
+        MockHttpServletRequest request = new MockHttpServletRequest("GET",
+                "/api/beta-reader/" + marker + "/files/page.png");
+        var response = handler.handleGeneralException(new IllegalStateException("Falha: " + marker), request);
+
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals("/api/beta-reader/[redacted]", response.getBody().get("path"));
+        assertTrue(output.toString().contains("/api/beta-reader/[redacted]"));
+        assertTrue(output.toString().contains("IllegalStateException"));
+        assertFalse(output.toString().contains(marker));
+    }
 
     @Test
     void shouldFormatSecurityExceptionWithOrderedLinkedHashMap() {
