@@ -1,10 +1,12 @@
 package com.manganetworking.config.exception;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.manganetworking.service.storage.FilePolicyException;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.springframework.boot.test.system.CapturedOutput;
-import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -15,24 +17,38 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@ExtendWith(OutputCaptureExtension.class)
 class GlobalExceptionHandlerTest {
 
     private final GlobalExceptionHandler handler = new GlobalExceptionHandler();
 
     @Test
-    void shouldRedactBetaTokenFromPathAndExceptionDetails(CapturedOutput output) {
+    void shouldRedactBetaTokenFromPathAndExceptionDetails() {
         String marker = "qa-fake-beta-marker";
         MockHttpServletRequest request = new MockHttpServletRequest("GET",
                 "/api/beta-reader/" + marker + "/files/page.png");
-        var response = handler.handleGeneralException(new IllegalStateException("Falha: " + marker), request);
+        Logger logger = (Logger) LoggerFactory.getLogger(GlobalExceptionHandler.class);
+        Level previousLevel = logger.getLevel();
+        ListAppender<ILoggingEvent> events = new ListAppender<>();
+        events.start();
+        logger.addAppender(events);
+        logger.setLevel(Level.ERROR);
+        try {
+            var response = handler.handleGeneralException(new IllegalStateException("Falha: " + marker), request);
 
-        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals("/api/beta-reader/[redacted]", response.getBody().get("path"));
-        assertTrue(output.toString().contains("/api/beta-reader/[redacted]"));
-        assertTrue(output.toString().contains("IllegalStateException"));
-        assertFalse(output.toString().contains(marker));
+            assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+            assertNotNull(response.getBody());
+            assertEquals("/api/beta-reader/[redacted]", response.getBody().get("path"));
+            assertEquals(1, events.list.size());
+            ILoggingEvent event = events.list.getFirst();
+            assertTrue(event.getFormattedMessage().contains("/api/beta-reader/[redacted]"));
+            assertTrue(event.getFormattedMessage().contains("IllegalStateException"));
+            assertFalse(event.getFormattedMessage().contains(marker));
+            assertNull(event.getThrowableProxy());
+        } finally {
+            logger.detachAppender(events);
+            logger.setLevel(previousLevel);
+            events.stop();
+        }
     }
 
     @Test
