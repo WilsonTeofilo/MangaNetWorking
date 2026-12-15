@@ -18,6 +18,8 @@ import java.util.UUID;
 @Entity
 @Table(name = "chapter_files")
 public class ChapterFileEntity {
+    public static final int PENDING_CHAPTER_UPLOAD = -1;
+    public static final int PUBLIC_UPLOAD = -2;
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -33,6 +35,9 @@ public class ChapterFileEntity {
     /** Ordem da página dentro do capítulo (0-based). */
     @Column(nullable = false)
     private Integer position;
+
+    @Column(name = "uploader_id")
+    private UUID uploaderId;
 
     public ChapterFileEntity() {}
 
@@ -53,4 +58,6 @@ public class ChapterFileEntity {
 
     public Integer getPosition() { return position; }
     public void setPosition(Integer position) { this.position = position; }
+    public UUID getUploaderId() { return uploaderId; }
+    public void setUploaderId(UUID uploaderId) { this.uploaderId = uploaderId; }
 }

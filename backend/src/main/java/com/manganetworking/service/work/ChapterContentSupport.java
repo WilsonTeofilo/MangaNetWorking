@@ -9,27 +9,18 @@ import com.manganetworking.domain.enums.ChapterType;
 import com.manganetworking.domain.enums.ChapterVisibility;
 import com.manganetworking.domain.enums.WorkFormat;
 import com.manganetworking.domain.relational.ChapterEntity;
-import com.manganetworking.domain.relational.ChapterFileEntity;
 import com.manganetworking.domain.relational.CreatorEntity;
 import com.manganetworking.domain.relational.WorkEntity;
-import com.manganetworking.repository.jpa.ChapterFileRepository;
-import com.manganetworking.service.storage.FileStorageService;
 import com.manganetworking.service.work.dto.ChapterBlockDto;
 import com.manganetworking.service.work.dto.ChapterReadResponseDto;
 import com.manganetworking.service.work.dto.CreateChapterRequestDto;
 import com.manganetworking.service.work.dto.UpdateChapterRequestDto;
-import com.manganetworking.util.StorageFileNames;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.UUID;
 
 /**
  * Suporte para validação, sanitização, serialização e vínculo de arquivos de capítulos.
@@ -46,17 +37,9 @@ public class ChapterContentSupport {
             String pagesJson
     ) {}
 
-    private final ChapterFileRepository chapterFileRepository;
-    private final FileStorageService fileStorageService;
     private final ObjectMapper objectMapper;
 
-    public ChapterContentSupport(
-            ChapterFileRepository chapterFileRepository,
-            FileStorageService fileStorageService,
-            ObjectMapper objectMapper
-    ) {
-        this.chapterFileRepository = chapterFileRepository;
-        this.fileStorageService = fileStorageService;
+    public ChapterContentSupport(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
     }
 
@@ -268,77 +251,6 @@ public class ChapterContentSupport {
         } catch (JsonProcessingException ignored) {
         }
         return files;
-    }
-
-    public void replaceChapterFiles(UUID chapterId, List<String> pages) {
-        if (chapterId == null) {
-            return;
-        }
-        Map<String, ChapterFileEntity> existing = new LinkedHashMap<>();
-        for (ChapterFileEntity file : chapterFileRepository.findByChapterId(chapterId)) {
-            existing.put(file.getFilename(), file);
-        }
-        Map<String, Integer> next = new LinkedHashMap<>();
-        if (pages == null) {
-            pages = List.of();
-        }
-        for (int i = 0; i < pages.size(); i++) {
-            String filename = StorageFileNames.fromPageToken(pages.get(i));
-            if (filename != null) {
-                next.putIfAbsent(filename, i);
-            }
-        }
-
-        List<ChapterFileEntity> newFiles = new ArrayList<>();
-        for (var entry : next.entrySet()) {
-            ChapterFileEntity file = existing.remove(entry.getKey());
-            if (file != null) {
-                file.setPosition(entry.getValue());
-            } else {
-                if (chapterFileRepository.existsByFilename(entry.getKey())) {
-                    throw new IllegalArgumentException("A mídia já pertence a outro capítulo ou foi retirada. Envie o arquivo novamente.");
-                }
-                newFiles.add(new ChapterFileEntity(chapterId, entry.getKey(), entry.getValue()));
-            }
-        }
-        // Preserva o registro na mesma transação que remove a referência editorial.
-        existing.values().forEach(file -> file.setChapterId(null));
-        if (!newFiles.isEmpty()) {
-            chapterFileRepository.saveAll(newFiles);
-        }
-        chapterFileRepository.flush();
-        deleteRetiredFilesAfterCommit(List.copyOf(existing.keySet()));
-    }
-
-    public void removeChapterFiles(UUID chapterId) {
-        replaceChapterFiles(chapterId, List.of());
-    }
-
-    private void deleteRetiredFilesAfterCommit(List<String> filenames) {
-        if (filenames.isEmpty()) {
-            return;
-        }
-
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    deleteSafely(filenames);
-                }
-            });
-        } else {
-            deleteSafely(filenames);
-        }
-    }
-
-    private void deleteSafely(List<String> filenames) {
-        for (String filename : filenames) {
-            try {
-                fileStorageService.deleteFile(filename);
-            } catch (RuntimeException ex) {
-                log.warn("[STORAGE] Falha ao remover arquivo órfão {}: {}", filename, ex.getMessage());
-            }
-        }
     }
 
     public static ChapterReadResponseDto buildReadResponseDto(

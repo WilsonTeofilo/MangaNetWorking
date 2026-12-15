@@ -24,4 +24,7 @@ public interface ChapterFileRepository extends JpaRepository<ChapterFileEntity, 
 
     boolean existsByFilename(String filename);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<ChapterFileEntity> findOneByFilename(String filename);
+
 }

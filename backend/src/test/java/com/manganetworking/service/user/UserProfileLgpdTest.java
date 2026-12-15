@@ -143,6 +143,7 @@ class UserProfileLgpdTest {
 
         assertTrue(user.getName().contains("Usuário Removido"));
         assertTrue(user.getEmail().contains("anon-"));
+        assertTrue(user.getUsername().matches("~[0-9a-f]{29}"));
         assertNull(user.getPasswordHash());
         assertNull(user.getEmailVerifiedAt());
         assertNull(user.getBirthDate());
@@ -155,7 +156,7 @@ class UserProfileLgpdTest {
         assertNull(user.getVipExpiresAt());
 
         verify(userRepository).save(user);
-        verify(progressRepository).deleteAllByUserId(userId.toString());
+        verify(jdbcTemplate).update("INSERT INTO account_cleanup_pending (user_id) VALUES (?) ON CONFLICT DO NOTHING", userId);
     }
 
     @Test

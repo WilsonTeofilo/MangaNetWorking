@@ -342,7 +342,7 @@ Write-Host " SUCESSO (Work ID: $workId, Slug: $($workResp.slug))" -ForegroundCol
 Write-Host "[9/12] Publicando capítulo e vinculando páginas..." -NoNewline
 # REGULAR exige 14 paginas publicadas; cada upload tem nome proprio no storage real.
 $chapterPages = @(1..14 | ForEach-Object {
-    $pageUpload = Invoke-RestMethod -Uri $uploadUrl -Method Post -Body ([byte[]]$bodyBytes) -ContentType "multipart/form-data; boundary=$boundary" -WebSession $webSession
+    $pageUpload = Invoke-RestMethod -Uri "$uploadUrl/chapter" -Method Post -Body ([byte[]]$bodyBytes) -ContentType "multipart/form-data; boundary=$boundary" -WebSession $webSession
     $pageUpload.url
 })
 $chapBody = @{

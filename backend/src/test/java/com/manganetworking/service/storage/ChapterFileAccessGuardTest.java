@@ -102,6 +102,19 @@ class ChapterFileAccessGuardTest {
     }
 
     @Test
+    void pendingChapterImageIsOnlyReadableByUploader() {
+        UUID uploaderId = UUID.randomUUID();
+        var pending = new ChapterFileEntity(null, "pending.jpg", ChapterFileEntity.PENDING_CHAPTER_UPLOAD);
+        pending.setUploaderId(uploaderId);
+        when(chapterFileRepository.findByFilename("pending.jpg")).thenReturn(Optional.of(pending));
+        assertFalse(guard.evaluate("pending.jpg").allowed());
+        authenticateAs(UUID.randomUUID(), authorCreatorId, false);
+        assertFalse(guard.evaluate("pending.jpg").allowed());
+        authenticateAs(uploaderId, authorCreatorId, false);
+        assertEquals(new ChapterFileAccessGuard.AccessDecision(true, true), guard.evaluate("pending.jpg"));
+    }
+
+    @Test
     @DisplayName("Obras ocultas: visitante/terceiro bloqueados; autor/moderação liberados exceto LGPD")
     void enforcesHiddenWorkPolicyForEveryViewerAndChapterState() {
         for (WorkStatus status : java.util.List.of(WorkStatus.DRAFT, WorkStatus.SUSPENDED, WorkStatus.ARCHIVED_LGPD)) {
@@ -147,7 +160,8 @@ class ChapterFileAccessGuardTest {
     @Test
     @DisplayName("Arquivos que não são página de capítulo (capa/avatar) permanecem públicos e cacheáveis")
     void allowsNonChapterFilesPublicly() {
-        when(chapterFileRepository.findByFilename("capa.jpg")).thenReturn(Optional.empty());
+        when(chapterFileRepository.findByFilename("capa.jpg")).thenReturn(Optional.of(
+                new ChapterFileEntity(null, "capa.jpg", ChapterFileEntity.PUBLIC_UPLOAD)));
 
         ChapterFileAccessGuard.AccessDecision decision = guard.evaluate("capa.jpg");
 
@@ -169,7 +183,7 @@ class ChapterFileAccessGuardTest {
         // "page.jpg" é página de capítulo; "capa-page.jpg" não é. Com LIKE, o segundo casaria com o primeiro.
         when(chapterFileRepository.findByFilename("capa-page.jpg")).thenReturn(Optional.empty());
 
-        assertTrue(guard.canRead("capa-page.jpg"));
+        assertFalse(guard.canRead("capa-page.jpg"));
 
         verify(chapterFileRepository).findByFilename("capa-page.jpg");
         verifyNoInteractions(chapterRepository);

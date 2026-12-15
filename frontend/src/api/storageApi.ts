@@ -74,6 +74,12 @@ export const storageApi = {
     return postMultipart<UploadResult>('/storage/upload', formData, 'Erro no upload de arquivo');
   },
 
+  uploadChapterImage(file: File): Promise<UploadResult> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return postMultipart<UploadResult>('/storage/upload/chapter', formData, 'Erro no upload da ilustração');
+  },
+
   /**
    * Upload em lote de imagens (Páginas de um novo capítulo).
    * Enviado em lotes sequenciais para não estourar o limite de tamanho por requisição;

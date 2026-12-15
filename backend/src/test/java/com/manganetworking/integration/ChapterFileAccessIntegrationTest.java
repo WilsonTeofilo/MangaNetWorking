@@ -149,7 +149,7 @@ class ChapterFileAccessIntegrationTest {
         // Página de capítulo nunca é cacheável por CDN/proxy compartilhado, mesmo liberada.
         assertThat(decision.privateContent()).isTrue();
 
-        // Capa/avatar não têm linha na relação: seguem públicos e cacheáveis.
+        chapterFileRepository.save(new ChapterFileEntity(null, "capa-do-autor.jpg", ChapterFileEntity.PUBLIC_UPLOAD));
         ChapterFileAccessGuard.AccessDecision coverDecision = guard.evaluate("capa-do-autor.jpg");
         assertThat(coverDecision.allowed()).isTrue();
         assertThat(coverDecision.privateContent()).isFalse();
@@ -164,6 +164,10 @@ class ChapterFileAccessIntegrationTest {
         String page = fileStorageService.storeFile(image, "page.jpg", "image/jpeg");
         String cover = fileStorageService.storeFile(image, "cover.jpg", "image/jpeg");
         String avatar = fileStorageService.storeFile(image, "avatar.jpg", "image/jpeg");
+        for (String publicImage : List.of(cover, avatar)) {
+            assertThat(betaGet(HttpClient.newHttpClient(), "/api/storage/" + publicImage).statusCode()).isEqualTo(403);
+            chapterFileRepository.save(new ChapterFileEntity(null, publicImage, ChapterFileEntity.PUBLIC_UPLOAD));
+        }
         try {
             List<String> pages = new java.util.ArrayList<>();
             pages.add("/api/storage/" + page);

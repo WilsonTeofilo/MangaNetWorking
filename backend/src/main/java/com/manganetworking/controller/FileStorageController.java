@@ -51,8 +51,15 @@ public class FileStorageController {
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasRole('CREATOR')")
     public ResponseEntity<StoredFileResponseDto> uploadFile(@RequestParam("file") MultipartFile file) throws IOException {
-        StoredFileResponseDto stored = storeOne(file);
+        StoredFileResponseDto stored = storeOne(file, false);
         return ResponseEntity.ok(stored);
+    }
+
+    @PostMapping(value = "/upload/chapter", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('CREATOR')")
+    public ResponseEntity<StoredFileResponseDto> uploadChapterImage(@RequestParam("file") MultipartFile file) throws IOException {
+        validateChapterPageDimensions(file);
+        return ResponseEntity.ok(storeOne(file, true));
     }
 
     /** Authenticated profile-avatar upload: decode, center-crop, resize and re-encode server-side. */
@@ -62,7 +69,8 @@ public class FileStorageController {
             throw new IllegalArgumentException("Arquivo vazio ou ausente no upload.");
         }
         byte[] normalized = avatarImageProcessor.normalize(file.getBytes());
-        String filename = fileStorageService.storeFile(normalized, "avatar.jpg", MediaType.IMAGE_JPEG_VALUE);
+        String filename = fileStorageService.storeFile(normalized, "avatar.jpg", MediaType.IMAGE_JPEG_VALUE,
+                name -> fileAccessGuard.registerUpload(name, false));
         return ResponseEntity.ok(new StoredFileResponseDto(filename, STORAGE_URL_PREFIX + filename));
     }
 
@@ -90,7 +98,7 @@ public class FileStorageController {
 
         List<StoredFileResponseDto> results = new ArrayList<>(files.size());
         for (MultipartFile file : files) {
-            results.add(storeOne(file));
+            results.add(storeOne(file, true));
         }
         return ResponseEntity.ok(results);
     }
@@ -125,11 +133,12 @@ public class FileStorageController {
         return new ResponseEntity<>(content, headers, HttpStatus.OK);
     }
 
-    private StoredFileResponseDto storeOne(MultipartFile file) throws IOException {
+    private StoredFileResponseDto storeOne(MultipartFile file, boolean forChapter) throws IOException {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("Arquivo vazio ou ausente no upload.");
         }
-        String filename = fileStorageService.storeFile(file.getBytes(), file.getOriginalFilename(), file.getContentType());
+        String filename = fileStorageService.storeFile(file.getBytes(), file.getOriginalFilename(), file.getContentType(),
+                name -> fileAccessGuard.registerUpload(name, forChapter));
         return new StoredFileResponseDto(filename, STORAGE_URL_PREFIX + filename);
     }
 

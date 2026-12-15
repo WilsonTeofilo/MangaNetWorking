@@ -1,5 +1,5 @@
 // MangaNetWorking Service Worker — Suporte a Leitura Offline PWA
-const APP_SHELL_CACHE = 'manganetworking-shell-v9';
+const APP_SHELL_CACHE = 'manganetworking-shell-v10';
 const LEGACY_OFFLINE_CACHE = 'manganetworking-offline-v1';
 
 const STATIC_ASSETS = [
@@ -8,15 +8,17 @@ const STATIC_ASSETS = [
   '/manifest.webmanifest'
 ];
 
+async function prepareShell() {
+  const cache = await caches.open(APP_SHELL_CACHE);
+  await cache.addAll(STATIC_ASSETS);
+  const html = await (await cache.match('/index.html')).text();
+  const assets = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map(match => match[1]);
+  await cache.addAll([...new Set(assets)]);
+  await self.skipWaiting();
+}
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(APP_SHELL_CACHE).then((cache) =>
-      Promise.all(
-        STATIC_ASSETS.map((asset) => cache.add(asset).catch(() => undefined))
-      )
-    )
-  );
-  self.skipWaiting();
+  event.waitUntil(prepareShell());
 });
 
 self.addEventListener('activate', (event) => {
