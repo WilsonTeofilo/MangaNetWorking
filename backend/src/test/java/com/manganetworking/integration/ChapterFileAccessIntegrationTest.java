@@ -36,6 +36,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.testcontainers.containers.MongoDBContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -54,6 +55,8 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doCallRealMethod;
 
 /**
  * Integração real (PostgreSQL + MongoDB efêmeros) da relação {@code chapter_files} criada na migração V4.
@@ -108,7 +111,7 @@ class ChapterFileAccessIntegrationTest {
     @Autowired
     private UserRepository userRepository;
 
-    @Autowired
+    @MockitoSpyBean
     private FileStorageService fileStorageService;
 
     @LocalServerPort
@@ -150,6 +153,46 @@ class ChapterFileAccessIntegrationTest {
         ChapterFileAccessGuard.AccessDecision coverDecision = guard.evaluate("capa-do-autor.jpg");
         assertThat(coverDecision.allowed()).isTrue();
         assertThat(coverDecision.privateContent()).isFalse();
+    }
+
+    @Test
+    @DisplayName("Capítulo excluído: página que ficou no disco continua bloqueada, capa e avatar seguem públicos")
+    void keepsRetiredPagePrivateWhenStorageCannotRemoveIt() throws Exception {
+        CreatorEntity creator = newCreator();
+        WorkEntity work = newWork(creator.getId());
+        byte[] image = Files.readAllBytes(Path.of("../frontend/public/assets/kokuin/shito.jpg"));
+        String page = fileStorageService.storeFile(image, "page.jpg", "image/jpeg");
+        String cover = fileStorageService.storeFile(image, "cover.jpg", "image/jpeg");
+        String avatar = fileStorageService.storeFile(image, "avatar.jpg", "image/jpeg");
+        try {
+            List<String> pages = new java.util.ArrayList<>();
+            pages.add("/api/storage/" + page);
+            for (int i = 2; i <= 14; i++) pages.add("/api/storage/" + UUID.randomUUID() + ".png");
+            chapterApplicationService.createChapter(creator.getId(), work.getId(), new CreateChapterRequestDto(
+                    1, "Capítulo de teste", null, pages, LocalDateTime.now().minusDays(1)));
+            HttpClient client = HttpClient.newHttpClient();
+            assertThat(betaGet(client, "/api/storage/" + page).statusCode()).isEqualTo(200);
+
+            // O adaptador local pode retornar sem remover o arquivo após um erro de I/O.
+            doNothing().when(fileStorageService).deleteFile(page);
+            chapterApplicationService.deleteChapter(creator.getId(), work.getId(), 1);
+
+            assertThat(fileStorageService.exists(page)).isTrue();
+            assertThat(chapterFileRepository.findByFilename(page).orElseThrow().getChapterId()).isNull();
+            for (String route : List.of("/api/storage/", "/api/uploads/")) {
+                var denied = betaGet(client, route + page);
+                assertThat(denied.statusCode()).isEqualTo(403);
+                assertThat(denied.body()).isEmpty();
+                for (String publicFile : List.of(cover, avatar)) {
+                    var allowed = betaGet(client, route + publicFile);
+                    assertThat(allowed.statusCode()).isEqualTo(200);
+                    assertThat(allowed.body()).isEqualTo(image);
+                }
+            }
+        } finally {
+            doCallRealMethod().when(fileStorageService).deleteFile(page);
+            for (String filename : List.of(page, cover, avatar)) fileStorageService.deleteFile(filename);
+        }
     }
 
     @Test

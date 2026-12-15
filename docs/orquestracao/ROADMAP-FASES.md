@@ -1,5 +1,13 @@
 # ROADMAP DE FASES — MangaNetWorking
 
+## 15/12/2026 — Storage de mídia retirada
+
+A V35 preserva o registro de páginas e ilustrações retiradas. A edição e a exclusão desfazem o vínculo em banco antes da limpeza no disco. Se houver falha de limpeza, o arquivo continua indisponível. Capas e avatares públicos seguem acessíveis. Nomes de páginas já vinculadas a outro capítulo ou retiradas ficam reservados.
+
+Validação local com 607 testes Maven sem falhas, erros ou ignorados, smoke 12/12 e V35 registrada no Flyway. Em teste HTTP com falha de limpeza simulada, os bytes permaneceram no disco, a antiga página retornou 403 em /api/storage e /api/uploads, e capa e avatar retornaram 200 nas duas rotas.
+
+A migração protege registros conhecidos. Arquivos antigos que já perderam o vínculo antes da V35 precisam de inventário para classificação. O fluxo de upload e a identificação de titularidade continuam na fila de mídia.
+
 ## 15/12/2026 — Logs beta e verificação de CI
 
 O Nginx mascara os caminhos beta e o Spring omite os detalhes brutos dessas exceções. O workflow roda Vitest e chama o smoke pelo caminho correto, via Nginx. A validação local passou com 605 testes de backend, 208 de frontend, build, smoke 12/12, configuração Nginx e verificação com marcadores fictícios. A revisão dos logs históricos permanece em aberto.

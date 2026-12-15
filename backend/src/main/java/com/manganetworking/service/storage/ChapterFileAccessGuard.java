@@ -74,17 +74,19 @@ public class ChapterFileAccessGuard {
             return new AccessDecision(false, false);
         }
 
-        Optional<UUID> chapterId = chapterFileRepository.findByFilename(filename)
-                .map(ChapterFileEntity::getChapterId);
-        if (chapterId.isEmpty()) {
+        Optional<ChapterFileEntity> file = chapterFileRepository.findByFilename(filename);
+        if (file.isEmpty()) {
             // Não é página de capítulo (capa/banner/avatar): conteúdo público.
             return new AccessDecision(true, false);
         }
 
-        ChapterEntity chapter = chapterRepository.findById(chapterId.get()).orElse(null);
+        UUID chapterId = file.get().getChapterId();
+        if (chapterId == null) {
+            return new AccessDecision(false, true);
+        }
+        ChapterEntity chapter = chapterRepository.findById(chapterId).orElse(null);
         if (chapter == null) {
-            // Referência órfã (não deveria existir: o vínculo é ON DELETE CASCADE). O arquivo é uma
-            // página de capítulo, então a resposta é negar e não cachear — falha fechada.
+            // Associação inconsistente também é tratada como mídia privada indisponível.
             return new AccessDecision(false, true);
         }
 

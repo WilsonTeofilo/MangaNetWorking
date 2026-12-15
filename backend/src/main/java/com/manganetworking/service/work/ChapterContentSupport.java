@@ -26,13 +26,10 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashSet;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 /**
  * Suporte para validação, sanitização, serialização e vínculo de arquivos de capítulos.
@@ -277,67 +274,48 @@ public class ChapterContentSupport {
         if (chapterId == null) {
             return;
         }
-        Set<String> previousFiles = collectChapterFilenames(chapterId);
-        chapterFileRepository.deleteByChapterId(chapterId);
-        chapterFileRepository.flush();
-        Set<String> nextFiles = registerChapterFiles(chapterId, pages);
-        chapterFileRepository.flush();
-
-        previousFiles.removeAll(nextFiles);
-        deleteOrphanFilesAfterCommit(previousFiles);
-    }
-
-    public void removeChapterFiles(UUID chapterId) {
-        if (chapterId == null) {
-            return;
+        Map<String, ChapterFileEntity> existing = new LinkedHashMap<>();
+        for (ChapterFileEntity file : chapterFileRepository.findByChapterId(chapterId)) {
+            existing.put(file.getFilename(), file);
         }
-        Set<String> previousFiles = collectChapterFilenames(chapterId);
-        chapterFileRepository.deleteByChapterId(chapterId);
-        chapterFileRepository.flush();
-        deleteOrphanFilesAfterCommit(previousFiles);
-    }
-
-    private Set<String> collectChapterFilenames(UUID chapterId) {
-        List<ChapterFileEntity> existing = chapterFileRepository.findByChapterId(chapterId);
-        if (existing == null || existing.isEmpty()) {
-            return new LinkedHashSet<>();
+        Map<String, Integer> next = new LinkedHashMap<>();
+        if (pages == null) {
+            pages = List.of();
         }
-        return existing.stream()
-                .map(ChapterFileEntity::getFilename)
-                .filter(name -> name != null && !name.isBlank())
-                .collect(Collectors.toCollection(LinkedHashSet::new));
-    }
-
-    private Set<String> registerChapterFiles(UUID chapterId, List<String> pages) {
-        if (chapterId == null || pages == null || pages.isEmpty()) {
-            return Set.of();
-        }
-
-        List<ChapterFileEntity> files = new ArrayList<>(pages.size());
-        Set<String> registered = new HashSet<>(pages.size());
         for (int i = 0; i < pages.size(); i++) {
             String filename = StorageFileNames.fromPageToken(pages.get(i));
-            if (filename != null
-                    && registered.add(filename)
-                    && !chapterFileRepository.existsByFilename(filename)) {
-                files.add(new ChapterFileEntity(chapterId, filename, i));
+            if (filename != null) {
+                next.putIfAbsent(filename, i);
             }
         }
 
-        if (!files.isEmpty()) {
-            chapterFileRepository.saveAll(files);
+        List<ChapterFileEntity> newFiles = new ArrayList<>();
+        for (var entry : next.entrySet()) {
+            ChapterFileEntity file = existing.remove(entry.getKey());
+            if (file != null) {
+                file.setPosition(entry.getValue());
+            } else {
+                if (chapterFileRepository.existsByFilename(entry.getKey())) {
+                    throw new IllegalArgumentException("A mídia já pertence a outro capítulo ou foi retirada. Envie o arquivo novamente.");
+                }
+                newFiles.add(new ChapterFileEntity(chapterId, entry.getKey(), entry.getValue()));
+            }
         }
-        return registered;
+        // Preserva o registro na mesma transação que remove a referência editorial.
+        existing.values().forEach(file -> file.setChapterId(null));
+        if (!newFiles.isEmpty()) {
+            chapterFileRepository.saveAll(newFiles);
+        }
+        chapterFileRepository.flush();
+        deleteRetiredFilesAfterCommit(List.copyOf(existing.keySet()));
     }
 
-    private void deleteOrphanFilesAfterCommit(Collection<String> candidates) {
-        if (candidates == null || candidates.isEmpty()) {
-            return;
-        }
-        List<String> orphans = candidates.stream()
-                .filter(name -> !chapterFileRepository.existsByFilename(name))
-                .toList();
-        if (orphans.isEmpty()) {
+    public void removeChapterFiles(UUID chapterId) {
+        replaceChapterFiles(chapterId, List.of());
+    }
+
+    private void deleteRetiredFilesAfterCommit(List<String> filenames) {
+        if (filenames.isEmpty()) {
             return;
         }
 
@@ -345,11 +323,11 @@ public class ChapterContentSupport {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    deleteSafely(orphans);
+                    deleteSafely(filenames);
                 }
             });
         } else {
-            deleteSafely(orphans);
+            deleteSafely(filenames);
         }
     }
 
