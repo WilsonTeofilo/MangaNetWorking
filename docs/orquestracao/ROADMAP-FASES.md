@@ -1,5 +1,25 @@
 # ROADMAP DE FASES — MangaNetWorking
 
+## 15/12/2026 — Perfil, auditoria de imagens e governança
+
+- Perfil e onboarding ficam em `UserProfileApplicationService`, biblioteca e progresso em `ReaderLibraryService`, e exportação, consentimento e exclusão em `AccountPrivacyService`. Os endpoints mantêm a identidade por sessão. A exportação usa `Cache-Control: no-store` e a exclusão informa que a limpeza do histórico é assíncrona.
+- Auditoria local em Linux amd64 com Trivy 0.77.0 e bancos de vulnerabilidades e Java atualizados em 15/12/2026. Os números abaixo são ocorrências por pacote e imagem. O workflow publica os relatórios JSON das duas imagens da aplicação e resume as severidades. Os achados ficam visíveis mesmo quando a execução do scanner termina com sucesso.
+
+| Imagem auditada | Identificador | Críticas | Altas |
+|---|---|---:|---:|
+| Backend | `4e7c80679084` | 13 | 56 |
+| Frontend | `718a1cb69edd` | 3 | 77 |
+| PostgreSQL | `721873c34ceb` | 1 | 61 |
+| MongoDB | `9650758f83af` | 1 | 90 |
+| Redis | `858f009f9709` | 0 | 8 |
+| Mailpit | `23fe39e81bde` | 0 | 12 |
+| Alertmanager | `e9733bafb1bd` | 0 | 16 |
+| Prometheus | `efd719c99d83` | 0 | 14 |
+
+- Remediação aberta. No backend, priorizar Spring Boot e as versões compatíveis de Tomcat, Spring Security, Spring MVC e Netty. No frontend, atualizar a base Nginx/Alpine e repetir a auditoria. Atualizar também as imagens de serviços no ambiente de teste antes de validar as imagens destinadas à produção. Os resultados medem imagens locais e não comprovam a composição de um host Oracle.
+- Alertmanager local retornou HTTP 200 para o alerta sintético e o Mailpit confirmou o recebimento. O domínio `manganetworking.com.br` não resolveu na consulta e `manganetworking.pages.dev/api/legal/privacy-policy` devolveu o mesmo HTML da página inicial. Isso confirma a resposta do frontend público, mas não valida a API, a política publicada, a coleta de métricas ou o plantão. Nomeação, canal de privacidade, aprovação de retenção e entrega no plantão institucional continuam sem evidência. O README foi corrigido para refletir esse estado.
+- Validação local com 610 testes Maven sem falhas, erros ou ignorados, 208 testes Vitest, build do frontend e smoke 12/12 na stack reconstruída. O smoke restaurou a configuração original de SMTP.
+
 ## 15/12/2026 — Mídia legada e abertura offline
 
 - A V39 marca como públicas as imagens legadas com referência confirmada de capa, banner ou avatar. Arquivos sem registro ficam inacessíveis. O inventário local após a migração encontrou 114 arquivos sem vínculo. Os bytes foram preservados para recuperação e a amostra devolveu 403 com corpo vazio em ambas as rotas. A amostra de imagens públicas devolveu 200.

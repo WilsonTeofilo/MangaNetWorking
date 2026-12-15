@@ -2,6 +2,9 @@ package com.manganetworking.controller;
 
 import com.manganetworking.config.security.SecurityContextUtils;
 import com.manganetworking.service.user.UserProfileApplicationService;
+import com.manganetworking.service.user.AccountPrivacyService;
+import com.manganetworking.service.user.PublicProfileService;
+import com.manganetworking.service.user.ReaderLibraryService;
 import com.manganetworking.service.user.dto.*;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -18,12 +21,17 @@ import jakarta.servlet.http.HttpServletRequest;
 public class UserProfileController {
 
     private final UserProfileApplicationService profileService;
-    private final com.manganetworking.service.user.PublicProfileService publicProfileService;
+    private final PublicProfileService publicProfileService;
+    private final ReaderLibraryService libraryService;
+    private final AccountPrivacyService privacyService;
 
     public UserProfileController(UserProfileApplicationService profileService,
-                                 com.manganetworking.service.user.PublicProfileService publicProfileService) {
+                                 PublicProfileService publicProfileService,
+                                 ReaderLibraryService libraryService, AccountPrivacyService privacyService) {
         this.profileService = profileService;
         this.publicProfileService = publicProfileService;
+        this.libraryService = libraryService;
+        this.privacyService = privacyService;
     }
 
     @GetMapping("/{userId}/profile")
@@ -57,7 +65,7 @@ public class UserProfileController {
 
     @PostMapping("/library/{workId}/toggle")
     public ResponseEntity<ToggleFavoriteResponseDto> toggleLikeWork(@PathVariable UUID workId) {
-        return ResponseEntity.ok(profileService.toggleLikeWork(SecurityContextUtils.requireCurrentUserId(), workId));
+        return ResponseEntity.ok(libraryService.toggleLikeWork(SecurityContextUtils.requireCurrentUserId(), workId));
     }
 
     /**
@@ -66,39 +74,39 @@ public class UserProfileController {
      */
     @GetMapping("/me/library")
     public ResponseEntity<List<LibraryWorkDto>> getLibrary() {
-        return ResponseEntity.ok(profileService.getLibrary(SecurityContextUtils.requireCurrentUserId()));
+        return ResponseEntity.ok(libraryService.getLibrary(SecurityContextUtils.requireCurrentUserId()));
     }
 
     @GetMapping("/reading-progress")
     public ResponseEntity<List<ReadingProgressResponseDto>> getReadingHistory() {
         // Identidade apenas pela sessão (a rota exige autenticação): sem fallback de header.
-        return ResponseEntity.ok(profileService.getReadingHistory(SecurityContextUtils.requireCurrentUserId().toString()));
+        return ResponseEntity.ok(libraryService.getReadingHistory(SecurityContextUtils.requireCurrentUserId().toString()));
     }
 
     @PostMapping("/reading-progress/track")
     public ResponseEntity<TrackPageResponseDto> trackPage(@Valid @RequestBody TrackPageRequestDto dto) {
-        return ResponseEntity.ok(profileService.trackPage(SecurityContextUtils.requireCurrentUserId().toString(), dto));
+        return ResponseEntity.ok(libraryService.trackPage(SecurityContextUtils.requireCurrentUserId().toString(), dto));
     }
 
     @GetMapping("/me/export")
     public ResponseEntity<UserDataExportDto> exportMyData(HttpServletRequest request) {
-        return ResponseEntity.ok(profileService.exportUserData(
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(privacyService.exportUserData(
                 SecurityContextUtils.requireCurrentUserId(), request.getRemoteAddr()));
     }
 
     @PostMapping("/me/consent")
     public ResponseEntity<Map<String, String>> acceptCurrentPrivacyPolicy(
             @Valid @RequestBody PrivacyConsentRequestDto dto, HttpServletRequest request) {
-        profileService.acceptCurrentPrivacyPolicy(SecurityContextUtils.requireCurrentUserId(), dto.version(),
+        privacyService.acceptCurrentPrivacyPolicy(SecurityContextUtils.requireCurrentUserId(), dto.version(),
                 request.getRemoteAddr(), request.getHeader("User-Agent"));
         return ResponseEntity.ok(Map.of("status", "CONSENT_RECORDED", "version", dto.version()));
     }
 
     @DeleteMapping("/me")
     public ResponseEntity<Map<String, String>> deleteAccount(HttpServletRequest request) {
-        profileService.deleteUserAccountLgpd(SecurityContextUtils.requireCurrentUserId(), request.getRemoteAddr());
+        privacyService.deleteUserAccountLgpd(SecurityContextUtils.requireCurrentUserId(), request.getRemoteAddr());
         return ResponseEntity.ok(Map.of(
-                "message", "Conta anonimizada e dados pessoais removidos com sucesso em conformidade com a LGPD."
+                "message", "Conta anonimizada e sessões revogadas. A limpeza do histórico é processada em segundo plano."
         ));
     }
 }

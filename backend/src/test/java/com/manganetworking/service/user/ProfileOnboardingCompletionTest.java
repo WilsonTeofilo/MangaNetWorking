@@ -30,33 +30,6 @@ class ProfileOnboardingCompletionTest {
     private UserRepository userRepository;
 
     @Mock
-    private CreatorRepository creatorRepository;
-
-    @Mock
-    private com.manganetworking.repository.jpa.WorkRepository workRepository;
-
-    @Mock
-    private com.manganetworking.repository.mongo.ReadingProgressMongoRepository progressRepository;
-
-    @Mock
-    private com.manganetworking.repository.mongo.EngagementEventMongoRepository engagementEventRepository;
-
-    @Mock
-    private com.manganetworking.service.reading.ReadingProgressService readingProgressService;
-
-    @Mock
-    private com.manganetworking.service.storage.FileStorageService fileStorageService;
-
-    @Mock
-    private com.manganetworking.service.session.SessionService sessionService;
-
-    @Mock
-    private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
-
-    @Mock
-    private com.manganetworking.service.user.PrivacyComplianceService privacyComplianceService;
-
-    @Mock
     private AccountIdentityService accountIdentityService;
 
     private UserProfileApplicationService profileService;
@@ -70,18 +43,7 @@ class ProfileOnboardingCompletionTest {
         user.setId(userId);
         user.setEmail("leitor@teste.com");
         user.setName("Leitor");
-        profileService = new UserProfileApplicationService(
-                userRepository,
-                workRepository,
-                progressRepository,
-                engagementEventRepository,
-                readingProgressService,
-                creatorRepository,
-                fileStorageService,
-                sessionService,
-                jdbcTemplate,
-                privacyComplianceService,
-                accountIdentityService);
+        profileService = new UserProfileApplicationService(userRepository, accountIdentityService);
     }
 
     @Test

@@ -82,7 +82,7 @@ O MangaNetWorking trata a privacidade e os dados pessoais como requisitos fundam
 4. **Proteção e Criptografia:**
    - CPF e Chaves PIX são armazenados com criptografia em repouso (AES-256) e nunca são expostos em endpoints públicos da API, DTOs de leitura ou logs de aplicação.
    - Senhas passam por hashing adaptativo irreversível com **BCrypt (fator 12)**.
-   - Canal de Privacidade e Encarregado de Proteção de Dados (DPO): `privacidade@manganetworking.com.br`.
+   - A ativação do canal de privacidade e a designação de encarregado ainda precisam de confirmação. O inventário registra as evidências pendentes. Consulte [Inventário de dados](docs/ops/INVENTARIO-DADOS.md).
 
 ---
 
