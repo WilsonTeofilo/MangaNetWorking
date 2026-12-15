@@ -45,12 +45,6 @@ class UserProfileLgpdTest {
     private ReadingProgressMongoRepository progressRepository;
 
     @Mock
-    private EngagementEventMongoRepository engagementEventRepository;
-
-    @Mock
-    private ReadingProgressService readingProgressService;
-
-    @Mock
     private CreatorRepository creatorRepository;
 
     @Mock
@@ -70,6 +64,9 @@ class UserProfileLgpdTest {
 
     @InjectMocks
     private UserProfileApplicationService profileService;
+
+    @InjectMocks
+    private AccountPrivacyService privacyService;
 
     private UserEntity user;
     private UUID userId;
@@ -118,7 +115,7 @@ class UserProfileLgpdTest {
         when(progressRepository.findAllByUserIdOrderByUpdatedAtDesc(userId.toString()))
                 .thenReturn(Collections.emptyList());
 
-        UserDataExportDto export = profileService.exportUserData(userId);
+        UserDataExportDto export = privacyService.exportUserData(userId);
 
         assertNotNull(export);
         assertEquals(userId, export.userId());
@@ -139,7 +136,7 @@ class UserProfileLgpdTest {
         user.setBirthDate(java.time.LocalDate.of(1990, 1, 1));
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
 
-        profileService.deleteUserAccountLgpd(userId);
+        privacyService.deleteUserAccountLgpd(userId);
 
         assertTrue(user.getName().contains("Usuário Removido"));
         assertTrue(user.getEmail().contains("anon-"));
@@ -165,7 +162,7 @@ class UserProfileLgpdTest {
         user.setAvatarUrl("/api/storage/avatar-user.png");
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
 
-        profileService.deleteUserAccountLgpd(userId);
+        privacyService.deleteUserAccountLgpd(userId);
 
         verify(sessionService).revokeSessionsForUser(userId);
         verify(fileStorageService).deleteFile("avatar-user.png");
@@ -191,7 +188,7 @@ class UserProfileLgpdTest {
         creator.setPixKey("wilson@teste.com");
         when(creatorRepository.findByUserId(userId)).thenReturn(Optional.of(creator));
 
-        profileService.deleteUserAccountLgpd(userId);
+        privacyService.deleteUserAccountLgpd(userId);
 
         verify(fileStorageService).deleteFile("avatar-creator.png");
         assertNull(creator.getAvatarUrl());
@@ -212,7 +209,7 @@ class UserProfileLgpdTest {
         user.setAvatarUrl("https://cdn.example.com/avatar-user.png");
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
 
-        profileService.deleteUserAccountLgpd(userId);
+        privacyService.deleteUserAccountLgpd(userId);
 
         verify(fileStorageService, never()).deleteFile(anyString());
         assertNull(user.getAvatarUrl());
@@ -226,7 +223,7 @@ class UserProfileLgpdTest {
         doThrow(new RuntimeException("storage offline"))
                 .when(fileStorageService).deleteFile("avatar-user.png");
 
-        assertThrows(IllegalStateException.class, () -> profileService.deleteUserAccountLgpd(userId));
+        assertThrows(IllegalStateException.class, () -> privacyService.deleteUserAccountLgpd(userId));
 
         assertEquals("Wilson Teofilo", user.getName());
         verify(userRepository, never()).save(user);

@@ -47,6 +47,12 @@ class UserProfileIdentityTest {
     private UserProfileApplicationService profileService;
 
     @MockitoBean
+    private com.manganetworking.service.user.AccountPrivacyService privacyService;
+
+    @MockitoBean
+    private com.manganetworking.service.user.ReaderLibraryService libraryService;
+
+    @MockitoBean
     private com.manganetworking.service.user.PublicProfileService publicProfileService;
 
     // Bean Filter incluído no slice @WebMvcTest; depende deste serviço.
@@ -73,8 +79,8 @@ class UserProfileIdentityTest {
                         .with(authentication(sessionAuth(sessionUserId))))
                 .andExpect(status().isOk());
 
-        verify(profileService).deleteUserAccountLgpd(sessionUserId, "127.0.0.1");
-        verify(profileService, never()).deleteUserAccountLgpd(eq(spoofedId), anyString());
+        verify(privacyService).deleteUserAccountLgpd(sessionUserId, "127.0.0.1");
+        verify(privacyService, never()).deleteUserAccountLgpd(eq(spoofedId), anyString());
     }
 
     @Test
@@ -88,8 +94,8 @@ class UserProfileIdentityTest {
                         .with(authentication(sessionAuth(sessionUserId))))
                 .andExpect(status().isOk());
 
-        verify(profileService).getReadingHistory(sessionUserId.toString());
-        verify(profileService, never()).getReadingHistory(spoofedId.toString());
+        verify(libraryService).getReadingHistory(sessionUserId.toString());
+        verify(libraryService, never()).getReadingHistory(spoofedId.toString());
     }
 
     @Test
@@ -140,7 +146,7 @@ class UserProfileIdentityTest {
                         .with(authentication(sessionAuth(sessionUserId))))
                 .andExpect(status().isBadRequest());
 
-        verify(profileService, never()).trackPage(anyString(), any());
+        verify(libraryService, never()).trackPage(anyString(), any());
     }
 
     @Test
@@ -155,6 +161,6 @@ class UserProfileIdentityTest {
                         .with(authentication(sessionAuth(sessionUserId))))
                 .andExpect(status().isOk());
 
-        verify(profileService).trackPage(eq(sessionUserId.toString()), any());
+        verify(libraryService).trackPage(eq(sessionUserId.toString()), any());
     }
 }

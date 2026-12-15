@@ -127,6 +127,34 @@ jobs:
             --tag manganetworking/frontend:ci \
             ./frontend
 
+      - name: Auditar imagens de runtime
+        env:
+          TRIVY_IMAGE: aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+        run: |
+          mkdir -p image-audit
+          docker volume create mn-trivy-cache
+          printf '| Imagem | Críticas | Altas |\n| --- | ---: | ---: |\n' >> "$GITHUB_STEP_SUMMARY"
+          for service in backend frontend; do
+            docker run --rm \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              -v mn-trivy-cache:/root/.cache/trivy \
+              -v "${PWD}/image-audit:/reports" \
+              "$TRIVY_IMAGE" image --image-src docker --scanners vuln \
+              --format json --output "/reports/${service}.json" "manganetworking/${service}:ci"
+            jq -r --arg service "$service" '
+              [.Results[]?.Vulnerabilities[]? | .Severity] |
+              [$service, (map(select(. == "CRITICAL")) | length), (map(select(. == "HIGH")) | length)] |
+              map(tostring) | "| " + join(" | ") + " |"
+            ' "image-audit/${service}.json" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: Publicar resultados da auditoria de imagens
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: image-vulnerability-reports
+          path: image-audit/*.json
+
       - name: Remover Imagens de CI
         if: always()
         run: |
