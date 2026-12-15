@@ -54,6 +54,12 @@ public class LocalFileStorageService implements FileStorageService {
 
     @Override
     public String storeFile(byte[] fileBytes, String originalFilename, String contentType) {
+        return storeFile(fileBytes, originalFilename, contentType, filename -> {});
+    }
+
+    @Override
+    public String storeFile(byte[] fileBytes, String originalFilename, String contentType,
+                            java.util.function.Consumer<String> reserveFilename) {
         if (fileBytes == null || fileBytes.length == 0) {
             throw new IllegalArgumentException("Arquivo vazio não é permitido.");
         }
@@ -82,7 +88,8 @@ public class LocalFileStorageService implements FileStorageService {
         }
 
         try {
-            Files.write(targetPath, fileBytes, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+            reserveFilename.accept(safeFilename);
+            Files.write(targetPath, fileBytes, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
             log.info("[STORAGE] Arquivo armazenado com sucesso no filesystem local: {}", safeFilename);
             return safeFilename;
         } catch (IOException e) {

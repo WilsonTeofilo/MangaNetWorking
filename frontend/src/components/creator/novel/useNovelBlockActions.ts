@@ -97,7 +97,7 @@ export function useNovelBlockActions({
       }
 
       try {
-        const uploaded = await storageApi.uploadFile(file);
+        const uploaded = await storageApi.uploadChapterImage(file);
         updateBlock(blockKey, (b) =>
           b.type === 'illustration' && b.previewUrl === localPreview
             ? { ...b, fileId: uploaded.filename, previewUrl: uploaded.url, uploading: false }

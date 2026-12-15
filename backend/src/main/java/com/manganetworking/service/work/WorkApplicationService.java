@@ -49,7 +49,7 @@ public class WorkApplicationService {
     private final VolumeRepository volumeRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final WorkAccessGuard workAccessGuard;
-    private final ChapterContentSupport chapterContentSupport;
+    private final ChapterMediaService chapterMediaService;
     @PersistenceContext
     private EntityManager entityManager;
     private EngagementEventMongoRepository engagementEventRepository;
@@ -66,7 +66,7 @@ public class WorkApplicationService {
             VolumeRepository volumeRepository,
             ApplicationEventPublisher eventPublisher,
             WorkAccessGuard workAccessGuard,
-            ChapterContentSupport chapterContentSupport
+            ChapterMediaService chapterMediaService
     ) {
         this.workRepository = workRepository;
         this.chapterRepository = chapterRepository;
@@ -74,7 +74,7 @@ public class WorkApplicationService {
         this.volumeRepository = volumeRepository;
         this.eventPublisher = eventPublisher;
         this.workAccessGuard = workAccessGuard;
-        this.chapterContentSupport = chapterContentSupport;
+        this.chapterMediaService = chapterMediaService;
     }
 
     @Transactional(readOnly = true)
@@ -158,7 +158,7 @@ public class WorkApplicationService {
         List<ChapterEntity> chapters = chapterRepository.findAllByWorkIdOrderByChapterNumberDesc(work.getId());
         if (chapters != null) {
             for (ChapterEntity chapter : chapters) {
-                chapterContentSupport.removeChapterFiles(chapter.getId());
+                chapterMediaService.removeChapterFiles(chapter.getId());
             }
         }
         if (entityManager != null) {

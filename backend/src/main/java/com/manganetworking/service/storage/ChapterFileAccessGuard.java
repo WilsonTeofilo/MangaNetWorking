@@ -64,9 +64,18 @@ public class ChapterFileAccessGuard {
      */
     public record AccessDecision(boolean allowed, boolean privateContent) {}
 
+    @Transactional
+    public void registerUpload(String filename, boolean forChapter) {
+        UUID owner = SecurityContextUtils.requireCurrentUserId();
+        var file = new ChapterFileEntity(null, filename, forChapter
+                ? ChapterFileEntity.PENDING_CHAPTER_UPLOAD : ChapterFileEntity.PUBLIC_UPLOAD);
+        file.setUploaderId(owner);
+        chapterFileRepository.save(file);
+    }
+
     /**
      * Decide se a requisição corrente pode ler o arquivo informado.
-     * Arquivos que não são páginas de capítulo são tratados como públicos.
+     * Só arquivos com classificação pública são tratados como públicos.
      */
     @Transactional(readOnly = true)
     public AccessDecision evaluate(String filename) {
@@ -76,12 +85,20 @@ public class ChapterFileAccessGuard {
 
         Optional<ChapterFileEntity> file = chapterFileRepository.findByFilename(filename);
         if (file.isEmpty()) {
-            // Não é página de capítulo (capa/banner/avatar): conteúdo público.
-            return new AccessDecision(true, false);
+            return new AccessDecision(false, true);
         }
 
         UUID chapterId = file.get().getChapterId();
         if (chapterId == null) {
+            if (file.get().getPosition() == ChapterFileEntity.PUBLIC_UPLOAD) {
+                return new AccessDecision(true, false);
+            }
+            if (file.get().getPosition() == ChapterFileEntity.PENDING_CHAPTER_UPLOAD) {
+                boolean owner = SecurityContextUtils.getCurrentSession()
+                        .map(session -> session.userId().equals(file.get().getUploaderId()))
+                        .orElse(false);
+                return new AccessDecision(owner, true);
+            }
             return new AccessDecision(false, true);
         }
         ChapterEntity chapter = chapterRepository.findById(chapterId).orElse(null);

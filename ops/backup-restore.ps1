@@ -122,19 +122,19 @@ function Invoke-BackupRetention {
     )
 
     if ([string]::IsNullOrWhiteSpace($Root)) { throw 'A retencao exige -RetentionRoot (diretorio com os backups).' }
-    $resolvedRoot = [System.IO.Path]::GetFullPath($Root)
+    $resolvedRoot = (Resolve-Path -LiteralPath $Root).Path
     if (-not (Test-Path -LiteralPath $resolvedRoot -PathType Container)) { throw "Diretorio de retencao ausente: $resolvedRoot" }
 
-    $candidates = Get-ChildItem -LiteralPath $resolvedRoot -Directory -ErrorAction SilentlyContinue
+    $candidates = Get-ChildItem -LiteralPath $resolvedRoot -Directory -ErrorAction Stop |
+        Where-Object { -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) }
     if (-not $candidates -or $candidates.Count -eq 0) { return @() }
 
     $dated = $candidates | ForEach-Object {
         $manifest = Join-Path $_.FullName 'manifest.json'
-        $created = if (Test-Path -LiteralPath $manifest -PathType Leaf) {
-            [DateTime]::Parse((Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json).createdAtUtc)
-        } else {
-            $_.CreationTimeUtc
-        }
+        if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) { return }
+        $metadata = Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json
+        if (-not $metadata.createdAtUtc -or -not $metadata.composeFile -or -not $metadata.files) { return }
+        $created = ([DateTimeOffset] $metadata.createdAtUtc).UtcDateTime
         [PSCustomObject]@{ Directory = $_; Created = $created }
     } | Sort-Object Created -Descending
 
@@ -144,7 +144,8 @@ function Invoke-BackupRetention {
     foreach ($entry in ($dated | Select-Object -Skip 1)) {
         if ($entry.Created -gt $limit) { continue }
         $target = $entry.Directory.FullName
-        if (-not $target.StartsWith($resolvedRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
+        $parent = Split-Path -Parent (Resolve-Path -LiteralPath $target).Path
+        if ($parent -ne $resolvedRoot) {
             throw "Refusando remover caminho fora da raiz de retencao: $target"
         }
         Remove-Item -LiteralPath $target -Recurse -Force

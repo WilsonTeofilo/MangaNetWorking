@@ -58,11 +58,14 @@ public class PublicProfileService {
                 .or(() -> userRepository.findByNameIgnoreCase(clean).stream().findFirst())
                 .orElseThrow(() -> new ResourceNotFoundException("Perfil não encontrado: @" + clean));
 
+        if (user.getUsername() != null && user.getUsername().startsWith("~")) {
+            throw new ResourceNotFoundException("Perfil não encontrado.");
+        }
         if (!user.isProfilePublic()) {
             // Perfil privado: só o username e a própria informação de que ele é privado.
             return new PublicProfileResponseDto(
                     user.getUsername(), null, null, user.isCreator(), false, null, null,
-                    null, null, null, 0, 0, 0, user.getCreatedAt());
+                    null, null, null, 0, 0, 0, null);
         }
 
         CreatorEntity creator = creatorRepository.findByUserId(user.getId()).orElse(null);

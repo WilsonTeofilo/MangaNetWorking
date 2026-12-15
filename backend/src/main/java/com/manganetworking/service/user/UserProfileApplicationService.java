@@ -305,6 +305,7 @@ public class UserProfileApplicationService {
         // 3. Anonimizar credenciais e dados cadastrais no PostgreSQL
         user.setName("Usuário Removido (LGPD)");
         user.setEmail("anon-" + user.getId() + "@deleted.manganetworking");
+        user.setUsername("~" + UUID.randomUUID().toString().replace("-", "").substring(0, 29));
         user.setAvatarUrl(null);
         user.setPasswordHash(null);
         user.setTwoFactorEnabled(false);
@@ -332,8 +333,7 @@ public class UserProfileApplicationService {
         creatorRepository.findByUserId(currentUserId).ifPresent(creator -> anonymizeCreator(creator));
 
         // 5. Expurgar progresso e eventos de engajamento vinculados ao titular no MongoDB.
-        progressRepository.deleteAllByUserId(currentUserId.toString());
-        engagementEventRepository.deleteAllByUserId(currentUserId.toString());
+        jdbcTemplate.update("INSERT INTO account_cleanup_pending (user_id) VALUES (?) ON CONFLICT DO NOTHING", currentUserId);
         privacyComplianceService.auditRequest(currentUserId, "ACCOUNT_DELETE", remoteIp);
     }
 

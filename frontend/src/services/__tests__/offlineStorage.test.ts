@@ -17,7 +17,9 @@ beforeEach(() => {
       return {
         put: vi.fn(async (key: string, response: Response) => { store.set(key, response.clone()); }),
         match: vi.fn(async (key: string) => store.get(key)?.clone()),
-        delete: vi.fn(async (key: string) => store.delete(key)),
+        delete: vi.fn(async (key: string | Request) => store.delete(typeof key === 'string'
+          ? key : [...store.keys()].find(url => new URL(url, window.location.origin).href === key.url) ?? '')),
+        keys: vi.fn(async () => [...store.keys()].map(key => ({ url: new URL(key, window.location.origin).href }))),
       };
     }),
     delete: vi.fn(async (name: string) => stores.delete(name)),
@@ -52,6 +54,9 @@ describe('SEC-06 — cópias offline e exclusão por conta', () => {
     localStorage.setItem(key, JSON.stringify(data));
     expect(offlineStorage.getOfflineChapters('expired')).toEqual([]);
     expect(await offlineStorage.getOfflinePageBlobUrl(page, 'expired')).toBeNull();
+    await offlineStorage.prune('expired');
+    expect(stores.get(OFFLINE_CACHE_PREFIX + 'expired')?.size).toBe(0);
+    expect(localStorage.getItem(key)).toBe('[]');
   });
 
   it('legado sem dono e conteúdo malformado nunca são promovidos à conta', () => {

@@ -8,6 +8,7 @@ import { PrivacyConsentGate } from './components/app/PrivacyConsentGate';
 import { GlobalAppNotices } from './components/app/GlobalAppNotices';
 import { AppTabRouter } from './components/app/AppTabRouter';
 import { AppErrorBoundary } from './components/common/AppErrorBoundary';
+import { OfflineLibrary } from './components/reader/OfflineLibrary';
 
 const WorkDetailPage = lazy(() => import('./pages/WorkDetailPage').then((m) => ({ default: m.WorkDetailPage })));
 const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })));
@@ -26,8 +27,12 @@ function RouteLoadingFallback() {
 }
 
 function AppContent() {
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, offlineAccountId } = useAuth();
   const nav = useAppNavigation();
+
+  if (offlineAccountId) {
+    return <OfflineLibrary key={offlineAccountId} accountId={offlineAccountId} />;
+  }
 
   if (nav.betaReaderToken) {
     return (

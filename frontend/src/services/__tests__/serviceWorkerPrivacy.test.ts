@@ -5,7 +5,7 @@ function worker() {
   const handlers = new Map<string, (event: any) => void>();
   const cache = { match: vi.fn(), keys: vi.fn(async () => [
     'manganetworking-offline-v1', 'manganetworking-shell-v8', 'manganetworking-offline-v2:A',
-    'manganetworking-offline-v2:B', 'manganetworking-shell-v9', 'cache-de-outro-app',
+    'manganetworking-offline-v2:B', 'manganetworking-shell-v10', 'cache-de-outro-app',
   ]), delete: vi.fn(async (name: string) => Boolean(name)) };
   const self = { location: { origin: 'https://manga.test' }, addEventListener: (name: string, handler: (event: any) => void) => handlers.set(name, handler),
     skipWaiting: vi.fn(), clients: { claim: vi.fn() } };

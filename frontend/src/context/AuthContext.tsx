@@ -2,10 +2,12 @@ import { createContext, useContext, useState, useEffect, ReactNode } from 'react
 import { UserProfile } from '../types';
 import { authApi, SessionUserDto, userApi } from '../api/authApi';
 import { creatorApi } from '../api/creatorApi';
+import { offlineStorage } from '../services/offlineStorage';
 
 interface AuthContextType {
   user: UserProfile;
   isAuthenticated: boolean;
+  offlineAccountId?: string | null;
   /** Transição de leitor para escritor (exige vínculo social no servidor). */
   becomeWriter: (payload: { handle?: string; instagramUrl?: string; youtubeUrl?: string; portfolioUrl?: string; cpf?: string }) => Promise<{ message: string; creatorId: string; creatorHandle: string }>;
   /** Atualiza avatar/visibilidade do perfil e reidrata a sessão. */
@@ -58,16 +60,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserProfile>(GUEST_USER);
   const [favoriteNotice, setFavoriteNotice] = useState<string | null>(null);
   const [libraryVersion, setLibraryVersion] = useState(0);
+  const [offlineAccountId, setOfflineAccountId] = useState<string | null>(null);
 
   const isAuthenticated = Boolean(user.uid && user.uid !== 'guest');
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const prune = () => { void offlineStorage.prune(user.uid).catch(() => {}); };
+    prune();
+    window.addEventListener('focus', prune);
+    return () => window.removeEventListener('focus', prune);
+  }, [isAuthenticated, user.uid]);
 
   const refreshSession = async () => {
     try {
       const session = await authApi.me();
+      setOfflineAccountId(null);
       if (!session) {
+        offlineStorage.rememberAccount(null);
         setUser(GUEST_USER);
         return;
       }
+      offlineStorage.rememberAccount(session.id);
       setUser((prev) => ({ ...applySession(prev, session), isVip: session.isVip, vipExpiresAt: session.vipExpiresAt ?? undefined }));
       // A biblioteca é a fonte da verdade dos favoritos: sem isso o coração "esquece"
       // a obra a cada recarregamento da página (o estado local não é persistência).
@@ -77,19 +91,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch {
         // Biblioteca indisponível: mantém o estado atual em vez de apagar os favoritos.
       }
-    } catch {
+    } catch (error) {
       setUser(GUEST_USER);
+      setOfflineAccountId(error instanceof TypeError && !navigator.onLine
+        ? offlineStorage.rememberedAccount() : null);
     }
   };
 
   // Hidrata a sessão real na primeira renderização (o papel de moderador/criador vem do servidor).
   useEffect(() => {
     void refreshSession();
+    const reconnect = () => {
+      setOfflineAccountId(null);
+      void refreshSession();
+    };
+    window.addEventListener('online', reconnect);
+    return () => window.removeEventListener('online', reconnect);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const logout = async () => {
     await authApi.logout();
+    offlineStorage.rememberAccount(null);
+    setOfflineAccountId(null);
     setUser(GUEST_USER);
   };
 
@@ -163,6 +187,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         user,
         isAuthenticated,
+        offlineAccountId,
         becomeWriter,
         saveProfile,
         toggleFavorite,

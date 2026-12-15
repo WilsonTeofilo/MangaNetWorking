@@ -53,6 +53,7 @@ public class ChapterApplicationService {
     private final NotificationService notificationService;
     private final WorkAccessGuard workAccessGuard;
     private final ChapterContentSupport chapterContentSupport;
+    private final ChapterMediaService chapterMediaService;
     private EngagementEventMongoRepository engagementEventRepository;
     private boolean creatorMonetizationEnabled = false;
 
@@ -78,7 +79,8 @@ public class ChapterApplicationService {
             PlatformProperties properties,
             NotificationService notificationService,
             WorkAccessGuard workAccessGuard,
-            ChapterContentSupport chapterContentSupport
+            ChapterContentSupport chapterContentSupport,
+            ChapterMediaService chapterMediaService
     ) {
         this.workRepository = workRepository;
         this.chapterRepository = chapterRepository;
@@ -90,6 +92,7 @@ public class ChapterApplicationService {
         this.notificationService = notificationService;
         this.workAccessGuard = workAccessGuard;
         this.chapterContentSupport = chapterContentSupport;
+        this.chapterMediaService = chapterMediaService;
     }
 
     @Transactional
@@ -142,7 +145,7 @@ public class ChapterApplicationService {
         chapter.setPublicReleaseAt(dto.publicReleaseAt() != null ? dto.publicReleaseAt() : LocalDateTime.now());
 
         ChapterEntity saved = chapterRepository.save(chapter);
-        chapterContentSupport.replaceChapterFiles(
+        chapterMediaService.replaceChapterFiles(
                 saved.getId(), chapterContentSupport.accessFiles(pages, payload.blocksJson()));
 
         WorkEntity updatedWork = syncWorkAfterChapterSave(work, visibility);
@@ -212,7 +215,7 @@ public class ChapterApplicationService {
         chapter.setPublicReleaseAt(dto.publicReleaseAt() != null ? dto.publicReleaseAt() : LocalDateTime.now());
 
         ChapterEntity saved = chapterRepository.save(chapter);
-        chapterContentSupport.replaceChapterFiles(
+        chapterMediaService.replaceChapterFiles(
                 saved.getId(), chapterContentSupport.accessFiles(pages, payload.blocksJson()));
 
         boolean promotedToPublished = previousVisibility == ChapterVisibility.PRIVATE
@@ -284,7 +287,7 @@ public class ChapterApplicationService {
         long removedLikes = chapter.getLikes() == null ? 0L : chapter.getLikes();
         long removedViews = chapter.getViews() == null ? 0L : chapter.getViews();
 
-        chapterContentSupport.removeChapterFiles(chapter.getId());
+        chapterMediaService.removeChapterFiles(chapter.getId());
         chapterRepository.delete(chapter);
         chapterRepository.flush();
 

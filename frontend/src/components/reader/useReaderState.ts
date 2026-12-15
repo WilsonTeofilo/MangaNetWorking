@@ -6,19 +6,9 @@ import { parsePagesJson } from '../../utils/apiMappers';
 import { offlineStorage } from '../../services/offlineStorage';
 import { ApiError } from '../../api/client';
 import {
-  MangaFitMode,
-  MangaReadingDirection,
   ProseBlock,
-  ProseSettings,
-  ReadingMode,
 } from './readerTypes';
-import { loadProseSettings, saveProseSettings } from './proseSettingsStorage';
-import {
-  loadMangaDirection,
-  loadMangaFitMode,
-  saveMangaDirection,
-  saveMangaFitMode,
-} from './mangaReaderSettingsStorage';
+import { useReaderPreferences } from './useReaderPreferences';
 import { AdSlot } from '../ads/AdOverlay';
 import { FEATURE_FLAGS } from '../../config/featureFlags';
 
@@ -77,45 +67,7 @@ export function useReaderState({
   const [likePending, setLikePending] = useState(false);
   const [likeNotice, setLikeNotice] = useState<string | null>(null);
 
-  const [readingMode, setReadingMode] = useState<ReadingMode>(() => {
-    try {
-      return window.localStorage.getItem('mn-reader-mode') === 'vertical' ? 'vertical' : 'paginated';
-    } catch {
-      return 'paginated';
-    }
-  });
-
-  const [mangaDirection, setMangaDirection] = useState<MangaReadingDirection>(loadMangaDirection);
-
-  const [mangaFitMode, setMangaFitMode] = useState<MangaFitMode>(loadMangaFitMode);
-
-  const [proseSettings, setProseSettings] = useState<ProseSettings>(loadProseSettings);
-
-  const updateProseSettings = (patch: Partial<ProseSettings>) => {
-    setProseSettings((cur) => {
-      const next = { ...cur, ...patch };
-      saveProseSettings(next);
-      return next;
-    });
-  };
-
-  const changeReadingMode = (mode: ReadingMode) => {
-    setReadingMode(mode);
-    try {
-      window.localStorage.setItem('mn-reader-mode', mode);
-    } catch {}
-    window.scrollTo({ top: 0 });
-  };
-
-  const changeMangaDirection = (direction: MangaReadingDirection) => {
-    setMangaDirection(direction);
-    saveMangaDirection(direction);
-  };
-
-  const changeMangaFitMode = (fit: MangaFitMode) => {
-    setMangaFitMode(fit);
-    saveMangaFitMode(fit);
-  };
+  const readerPreferences = useReaderPreferences();
 
   const firstPageRef = useRef<HTMLDivElement | null>(null);
   const lastCountedPageRef = useRef(1);
@@ -419,14 +371,7 @@ export function useReaderState({
     chapterLiked,
     likePending,
     likeNotice,
-    readingMode,
-    changeReadingMode,
-    mangaDirection,
-    changeMangaDirection,
-    mangaFitMode,
-    changeMangaFitMode,
-    proseSettings,
-    updateProseSettings,
+    ...readerPreferences,
     firstPageRef,
     finishChapter,
     replayChapter,

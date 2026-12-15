@@ -1,5 +1,25 @@
 # ROADMAP DE FASES — MangaNetWorking
 
+## 15/12/2026 — Mídia legada e abertura offline
+
+- A V39 marca como públicas as imagens legadas com referência confirmada de capa, banner ou avatar. Arquivos sem registro ficam inacessíveis. O inventário local após a migração encontrou 114 arquivos sem vínculo. Os bytes foram preservados para recuperação e a amostra devolveu 403 com corpo vazio em ambas as rotas. A amostra de imagens públicas devolveu 200.
+- O Service Worker v10 prepara o shell para abrir a biblioteca sem rede. Com licença válida, a biblioteca local lê só os downloads da última conta confirmada. A sessão, a escrita e as demais operações continuam dependendo do servidor. Chrome com dados de teste validou aba fechada, nova abertura sem rede, isolamento entre duas contas e remoção da página ao vencer a licença.
+- `ChapterMediaService` concentra vínculo, retirada e descarte de arquivos. O serviço de conteúdo mantém a validação editorial e a serialização. O leitor tem componentes próprios para preferências e biblioteca offline. A divisão completa dos casos de uso de perfil continua aberta.
+- Validação local com Maven 610 testes sem falhas, erros ou ignorados, Vitest 208 e build de produção. A V39 foi aplicada à stack local. A auditoria de imagens de container e a comprovação de alertas e governança em produção seguem pendentes.
+
+## 15/12/2026 — Titularidade de mídia, dependências, LGPD e operação
+
+| Frente | Evidência e pendência |
+|---|---|
+| Mídia | A V36 registra na sessão o titular das novas páginas de mangá e ilustrações de light novel. O registro precede a escrita no disco. Enquanto o arquivo aguarda vínculo, só o titular pode lê-lo e vinculá-lo. Capas e avatares continuam com entrega pública. Inventário local antes do smoke com 231 arquivos, 92 vinculados a capítulos, 25 referenciados como imagens públicas e 114 sem vínculo conhecido. A classificação dos 114 e o inventário de produção continuam abertos. |
+| Dependências | Vite 6.4.5, lockfile sem React Router e CI com `npm audit --audit-level=moderate`. A instalação limpa encontrou zero vulnerabilidades. Execução remota do workflow e auditoria das imagens continuam pendentes. |
+| LGPD | A V37 substitui usernames de contas já excluídas. Novas exclusões geram um identificador interno e o perfil público deixa de apresentar a data de cadastro de perfis privados. A V38 grava uma fila transacional para repetir o expurgo no Mongo e a revogação de sessões. A remoção de avatar continua síncrona e falha se o arquivo continuar no disco. |
+| Offline | Expurgo por conta ao autenticar, voltar à janela ou falhar um download. O teste automatizado confirma que a licença expirada perde acesso e os bytes são removidos. Reabertura autenticada do zero sem rede continua sem validação no navegador. |
+| Refatoração | Preferências do leitor extraídas para um hook dedicado. O processamento assíncrono da exclusão fica em um componente independente do perfil. Restam a divisão do serviço de capítulos e outras responsabilidades do perfil e leitor. |
+| Operação | Backup e restore isolados de Postgres, Mongo e storage em 9,6 s. Mongo restaurou 27 documentos sem falhas. Os 231 arquivos restaurados conferiram por SHA-256. A retenção local removeu apenas o backup sintético vencido e preservou o recente e a pasta alheia. `promtool` validou 4 regras e `amtool` validou a configuração com 2 receptores. Entrega ao plantão, responsáveis e política aprovada, RPO/RTO e restore em produção seguem pendentes. |
+
+Validação local com V36–V38 registradas no Flyway da stack, Maven 608 testes na suíte completa e 6 na rodada direcionada posterior, Vitest 208 testes, build aprovado e smoke 12/12 pelo proxy. A configuração de SMTP voltou ao estado original e os seis serviços ficaram saudáveis.
+
 ## 15/12/2026 — Storage de mídia retirada
 
 A V35 preserva o registro de páginas e ilustrações retiradas. A edição e a exclusão desfazem o vínculo em banco antes da limpeza no disco. Se houver falha de limpeza, o arquivo continua indisponível. Capas e avatares públicos seguem acessíveis. Nomes de páginas já vinculadas a outro capítulo ou retiradas ficam reservados.

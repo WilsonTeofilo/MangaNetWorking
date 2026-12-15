@@ -2,6 +2,8 @@
 
 ## 14/12/2026 — Revisão de segurança e manutenção
 
+Atualização de 15/12/2026. O [roadmap](ROADMAP-FASES.md) registra a validação das migrações V36–V38, o inventário local de mídia, a atualização do Vite e o restore isolado. Continuam abertos a classificação de arquivos legados, a auditoria de imagens na CI, a reabertura autenticada sem rede e as extrações restantes. A validação local de regras e alertas ainda exige evidência de entrega ao plantão em produção.
+
 Revisão do código em `b750699`, com verificação do Nginx na stack local, auditoria npm e leitura das execuções reais do GitHub Actions. A SEC-08 mantém o aceite do cenário já testado com sessão aberta. O teste offline a partir de uma nova abertura do site continua separado.
 
 | Ordem | Achado | Correção e critério de aceite |

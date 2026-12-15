@@ -69,6 +69,10 @@ jobs:
         working-directory: ./frontend
         run: npm test
 
+      - name: Auditar dependências do frontend
+        working-directory: ./frontend
+        run: npm audit --audit-level=moderate
+
       - name: Compilar Frontend (tsc + vite build)
         working-directory: ./frontend
         run: npm run build
