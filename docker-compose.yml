@@ -3,7 +3,9 @@
 services:
   # Banco Relacional: PostgreSQL (porta externa 25432 para nÃ£o colidir com o Peditto na 15432 nem com o Postgres local na 5432)
   postgres:
-    image: postgres:16-alpine
+    build:
+      context: ./ops/images
+      dockerfile: postgres.Dockerfile
     container_name: manganetworking-postgres
     restart: always
     environment:
@@ -23,7 +25,9 @@ services:
 
   # Banco NÃ£o-Relacional: MongoDB (porta 27017 exclusiva)
   mongodb:
-    image: mongo:7.0
+    build:
+      context: ./ops/images
+      dockerfile: mongo.Dockerfile
     container_name: manganetworking-mongodb
     restart: always
     environment:
@@ -40,7 +44,9 @@ services:
 
   # Cache DistribuÃ­do / SessÃµes: Redis 7 (necessÃ¡rio para PLATFORM_SESSION_STORE=redis e health UP)
   redis:
-    image: redis:7-alpine
+    build:
+      context: ./ops/images
+      dockerfile: redis.Dockerfile
     container_name: manganetworking-redis
     restart: always
     ports:

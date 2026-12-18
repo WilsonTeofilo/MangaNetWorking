@@ -19,7 +19,9 @@ FROM eclipse-temurin:21-jre-alpine
 LABEL maintainer="MangaNetWorking Team"
 
 # Segurança: Criação de usuário não-root (princípio de menor privilégio)
-RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+# IDs fixos preservam acesso ao volume de uploads de instalações existentes.
+RUN addgroup -S -g 101 appgroup && adduser -S -u 100 -G appgroup appuser \
+    && apk upgrade --no-cache
 
 WORKDIR /app
 
