@@ -171,7 +171,8 @@ services:
       - "127.0.0.1:9090:9090"
 
   alertmanager:
-    image: prom/alertmanager:latest
+    # Build upstream fixado por digest com golang.org/x/net atualizado.
+    image: quay.io/prometheus/alertmanager@sha256:d51a8b2433204d3b653c959cb30aa693b14a96dc533a6e92097c2ec4023ce764
     container_name: manganetworking-alertmanager
     profiles: ["monitoring"]
     command:

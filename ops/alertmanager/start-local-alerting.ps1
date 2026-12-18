@@ -58,12 +58,14 @@ if (-not (Test-Path -LiteralPath $tokenDirectory)) {
 $tokenFile = Join-Path $tokenDirectory 'metrics-scrape-token'
 [IO.File]::WriteAllText($tokenFile, $MetricsScrapeToken, (New-Object System.Text.UTF8Encoding($false)))
 
+$alertmanagerImage = docker compose -f (Join-Path $repoRoot 'docker-compose.yml') --profile monitoring config --images alertmanager
+if ($LASTEXITCODE -ne 0 -or -not $alertmanagerImage) { throw 'Imagem do Alertmanager ausente no Compose.' }
 docker rm -f $PrometheusContainer $AlertmanagerContainer 2>$null | Out-Null
 
 docker run -d --name $AlertmanagerContainer --network $Network `
     -p 9093:9093 `
     -v "${RenderedAlertmanagerConfig}:/etc/alertmanager/alertmanager.yml:ro" `
-    prom/alertmanager:latest `
+    $alertmanagerImage `
     --config.file=/etc/alertmanager/alertmanager.yml `
     --storage.path=/alertmanager | Out-Null
 

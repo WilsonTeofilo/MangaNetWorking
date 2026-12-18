@@ -4,8 +4,8 @@
 
 - Backend atualizado para Spring Boot 4.2.0 com Guava 33.8.0-jre. A configuração do Mongo foi ajustada para a nova propriedade do Spring Boot. O UID e o GID do backend foram fixados para preservar a gravação no volume existente.
 - Frontend atualizado para Nginx 1.30. As imagens de PostgreSQL e Redis aplicam atualizações do Alpine. A imagem de MongoDB atualiza os pacotes do Ubuntu, o js-yaml e as ferramentas de backup. PostgreSQL e MongoDB usam gosu recompilado com Go 1.27. Mantidas as versões principais dos bancos e seus volumes.
-- Trivy local em Linux amd64 registrou **0 críticas e 2 altas**, ante 18 críticas e 334 altas. Backend, frontend, PostgreSQL, MongoDB, Redis, Mailpit e Prometheus ficaram com zero críticas e altas. O Alertmanager oficial ainda reporta duas ocorrências altas de `golang.org/x/net`, nos binários `alertmanager` e `amtool`. A CI passou a publicar os relatórios das oito imagens.
-- A suíte Maven passou com 610 testes sem falhas, erros ou ignorados. O Vitest passou com 208 testes e o build do frontend foi aprovado.
+- Trivy local em Linux amd64 registrou **0 críticas e 0 altas** nas oito imagens, ante 18 críticas e 334 altas. O Alertmanager usa um build upstream da branch principal fixado por digest para incorporar a atualização de `golang.org/x/net` antes de uma versão estável equivalente. A CI publica os relatórios das oito imagens.
+- A suíte Maven passou com 610 testes sem falhas, erros ou ignorados. O Vitest passou com 208 testes, o build do frontend foi aprovado e o smoke local passou 12/12 após a recriação dos containers.
 
 ## 15/12/2026 — Perfil, auditoria de imagens e governança
 
