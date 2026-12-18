@@ -135,15 +135,13 @@ jobs:
           docker volume create mn-trivy-cache
           printf '| Imagem | Críticas | Altas |\n| --- | ---: | ---: |\n' >> "$GITHUB_STEP_SUMMARY"
           docker compose build --pull postgres mongodb redis
-          for image in axllent/mailpit:latest prom/prometheus:latest prom/alertmanager:latest; do
-            docker pull "$image"
-          done
+          docker compose --profile monitoring pull mailpit prometheus alertmanager
           for service in backend frontend postgres mongodb redis mailpit prometheus alertmanager; do
             case "$service" in
               backend|frontend) image="manganetworking/${service}:ci" ;;
               postgres|mongodb|redis) image="manganetworking-${service}:latest" ;;
-              mailpit) image="axllent/mailpit:latest" ;;
-              prometheus|alertmanager) image="prom/${service}:latest" ;;
+              mailpit|prometheus|alertmanager)
+                image="$(docker compose --profile monitoring config --images "$service")" ;;
             esac
             docker run --rm \
               -v /var/run/docker.sock:/var/run/docker.sock \

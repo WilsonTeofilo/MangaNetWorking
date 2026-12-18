@@ -88,7 +88,9 @@ if ($rendered -match '\{\{[A-Z_]+\}\}') {
 Write-Output "Configuracao renderizada: $RenderedConfigPath"
 
 Write-Output '== 2/5 validando configuracao do Alertmanager (amtool) =='
-docker run --rm --entrypoint amtool -v "${RenderedConfigPath}:/etc/alertmanager/alertmanager.yml:ro" prom/alertmanager:latest check-config /etc/alertmanager/alertmanager.yml
+$alertmanagerImage = docker compose -f (Join-Path $repoRoot 'docker-compose.yml') --profile monitoring config --images alertmanager
+if ($LASTEXITCODE -ne 0 -or -not $alertmanagerImage) { throw 'Imagem do Alertmanager ausente no Compose.' }
+docker run --rm --entrypoint amtool -v "${RenderedConfigPath}:/etc/alertmanager/alertmanager.yml:ro" $alertmanagerImage check-config /etc/alertmanager/alertmanager.yml
 if ($LASTEXITCODE -ne 0) { throw "amtool reprovou a configuracao (exit $LASTEXITCODE)." }
 
 Write-Output '== 3/5 validando regras Prometheus (promtool) =='
