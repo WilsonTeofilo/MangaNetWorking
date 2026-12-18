@@ -6,6 +6,7 @@
 - Frontend atualizado para Nginx 1.30. As imagens de PostgreSQL e Redis aplicam atualizações do Alpine. A imagem de MongoDB atualiza os pacotes do Ubuntu, o js-yaml e as ferramentas de backup. PostgreSQL e MongoDB usam gosu recompilado com Go 1.27. Mantidas as versões principais dos bancos e seus volumes.
 - Trivy local em Linux amd64 registrou **0 críticas e 0 altas** nas oito imagens, ante 18 críticas e 334 altas. O Alertmanager usa um build upstream da branch principal fixado por digest para incorporar a atualização de `golang.org/x/net` antes de uma versão estável equivalente. A CI publica os relatórios das oito imagens.
 - A suíte Maven passou com 610 testes sem falhas, erros ou ignorados. O Vitest passou com 208 testes, o build do frontend foi aprovado e o smoke local passou 12/12 após a recriação dos containers.
+- Restore isolado de PostgreSQL, MongoDB e storage concluído com as ferramentas atualizadas. O Mailpit recebeu o alerta sintético do Alertmanager corrigido. A execução remota detectou dois novos avisos no npm. O lockfile atualizado para Vite 6.4.6 e semver 6.3.2 voltou a zero no `npm audit`.
 
 ## 15/12/2026 — Perfil, auditoria de imagens e governança
 
