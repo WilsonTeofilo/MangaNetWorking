@@ -236,7 +236,7 @@ public class SecurityConfig {
         return java.security.MessageDigest.isEqual(presented, expected);
     }
 
-    private boolean hasModeratorRole(java.util.function.Supplier<Authentication> authenticationSupplier) {
+    private boolean hasModeratorRole(java.util.function.Supplier<? extends Authentication> authenticationSupplier) {
         Authentication authentication = authenticationSupplier == null ? null : authenticationSupplier.get();
         return authentication != null && authentication.getAuthorities().stream()
                 .anyMatch(authority -> "ROLE_MODERATOR".equals(authority.getAuthority()));

@@ -134,13 +134,23 @@ jobs:
           mkdir -p image-audit
           docker volume create mn-trivy-cache
           printf '| Imagem | Críticas | Altas |\n| --- | ---: | ---: |\n' >> "$GITHUB_STEP_SUMMARY"
-          for service in backend frontend; do
+          docker compose build --pull postgres mongodb redis
+          for image in axllent/mailpit:latest prom/prometheus:latest prom/alertmanager:latest; do
+            docker pull "$image"
+          done
+          for service in backend frontend postgres mongodb redis mailpit prometheus alertmanager; do
+            case "$service" in
+              backend|frontend) image="manganetworking/${service}:ci" ;;
+              postgres|mongodb|redis) image="manganetworking-${service}:latest" ;;
+              mailpit) image="axllent/mailpit:latest" ;;
+              prometheus|alertmanager) image="prom/${service}:latest" ;;
+            esac
             docker run --rm \
               -v /var/run/docker.sock:/var/run/docker.sock \
               -v mn-trivy-cache:/root/.cache/trivy \
               -v "${PWD}/image-audit:/reports" \
               "$TRIVY_IMAGE" image --image-src docker --scanners vuln \
-              --format json --output "/reports/${service}.json" "manganetworking/${service}:ci"
+              --format json --output "/reports/${service}.json" "$image"
             jq -r --arg service "$service" '
               [.Results[]?.Vulnerabilities[]? | .Severity] |
               [$service, (map(select(. == "CRITICAL")) | length), (map(select(. == "HIGH")) | length)] |

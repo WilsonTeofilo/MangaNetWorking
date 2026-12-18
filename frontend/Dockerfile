@@ -15,11 +15,11 @@ RUN npm run build
 # ==========================================
 # STAGE 2: Servidor Nginx Alpine de Produção
 # ==========================================
-FROM nginx:1.27-alpine
+FROM nginx:1.30-alpine
 LABEL maintainer="MangaNetWorking Team"
 
 # Remove configuração padrão do Nginx
-RUN rm -rf /etc/nginx/conf.d/*
+RUN apk upgrade --no-cache && rm -rf /etc/nginx/conf.d/*
 
 # Copia configuração customizada com proxy reverso e SPA fallback
 COPY nginx.conf /etc/nginx/conf.d/default.conf

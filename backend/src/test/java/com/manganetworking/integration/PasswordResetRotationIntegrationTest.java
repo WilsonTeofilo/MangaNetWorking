@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -48,14 +48,14 @@ class PasswordResetRotationIntegrationTest {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
-        registry.add("spring.data.mongodb.uri", MONGO::getReplicaSetUrl);
+        registry.add("spring.mongodb.uri", MONGO::getReplicaSetUrl);
     }
 
     @Autowired private PasswordResetApplicationService service;
     @Autowired private UserRepository users;
     @Autowired private JdbcTemplate jdbcTemplate;
-    @MockBean private OtpIssuanceLimiter limiter;
-    @MockBean private MfaNotificationSender sender;
+    @MockitoBean private OtpIssuanceLimiter limiter;
+    @MockitoBean private MfaNotificationSender sender;
 
     @Test
     void reRequestInvalidatesThePreviousActiveLink() throws Exception {

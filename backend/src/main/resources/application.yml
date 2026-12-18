@@ -9,6 +9,7 @@ spring:
   jackson:
     deserialization:
       fail-on-unknown-properties: true
+      fail-on-null-for-primitives: false
 
   # Carrega o .env da raiz do repositório quando o backend roda fora do Docker
   # (IDE ou `mvn spring-boot:run` a partir de backend/). O prefixo `optional:`
@@ -48,9 +49,10 @@ spring:
         format_sql: true
 
   # Banco de Dados Não-Relacional (MongoDB para Feed, Algoritmo e Eventos de Engajamento)
+  mongodb:
+    uri: ${SPRING_DATA_MONGODB_URI:mongodb://localhost:27017/manganetworking_events}
   data:
     mongodb:
-      uri: ${SPRING_DATA_MONGODB_URI:mongodb://localhost:27017/manganetworking_events}
       # Materializa @Indexed/@CompoundIndex no boot (sem isso os índices ficam só no código).
       auto-index-creation: true
     redis:
